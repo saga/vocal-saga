@@ -16,6 +16,8 @@ import {
   restoreCanonicalMarkersDeep,
 } from './canonicalTermProtection.ts';
 import { getDocumentProjectStore } from './projectStore.ts';
+import { REVIEW_BATCH_MAX_SEGMENTS, REVIEW_BATCH_MAX_SOURCE_CHARS } from '../config.ts';
+import { chunkLiteraryReviewSegments } from './reviewBatchPolicy.ts';
 /**
  * Reviewer 专用的安全合并：保留图谱快照中可能被裁剪的确认译名，并要求名称/别名出现在当前审校源文中。
  */
@@ -205,6 +207,11 @@ function reviewAuditStage(input: Record<string, any>): string {
  * 调用前后都会保护/恢复强规范译名标记；重试只包含 missingIds，不重复提交整批。
  * 此函数只产出修订建议，外层必须再次检查 Run 状态并通过 Store 原子提交候选与 findings。
  */
+/**
+ * 运行文学 Reviewer，并对每个小批次中漏掉的 ID 做一次有界补审。
+ * 一个小批次失败时继续处理其他小批次；有部分成功就返回部分结果并显式标记缺失，
+ * 只有所有小批次都失败时才抛错。调用方据此保留未审校初译并标记 needs_review。
+ */
 export async function runLiteraryReviewWithMissingRetry(input: Record<string, any>, requestId: string, sessionScope?: string): Promise<any> {
   const originalSegments = Array.isArray(input.segments) ? input.segments : [];
   const reviewContextGraph = input.translationBrief && typeof input.translationBrief === 'object'
@@ -215,8 +222,9 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
   const reviewInput = protectedReview.protections.length
     ? { ...input, segments: protectedReview.segments }
     : input;
-  const restoreReview = (result: any) => {
+  const restoreReview = (result: any, scopedSegments: any[]) => {
     if (!protectedReview.protections.length) return result;
+    const scopedIds = new Set(scopedSegments.map((segment: any) => String(segment.id)));
     const rawTranslations = result?.translations && typeof result.translations === 'object'
       ? result.translations as Record<string, unknown>
       : {};
@@ -224,13 +232,12 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
     const fallbackIds: string[] = [];
     const originalById = new Map(originalSegments.map((segment: any) => [String(segment.id), segment]));
     for (const maskedSegment of protectedReview.segments) {
+      if (!scopedIds.has(String(maskedSegment.id))) continue;
       const relevantMarkers = protectedReview.protections.filter((term) => maskedSegment.source.includes(term.marker));
       if (!relevantMarkers.length) continue;
       const rawTranslation = rawTranslations[maskedSegment.id];
       if (typeof rawTranslation === 'string' &&
           canonicalMarkerCountsMatch(maskedSegment.source, rawTranslation, relevantMarkers)) continue;
-      // 不允许审校把有证据的规范名删掉。遇到这种情况保留该 ID 已归一的初译，
-      // 而不是接受一次不兼容的重写。
       const original = originalById.get(maskedSegment.id) as any;
       if (original && typeof original.draft === 'string') {
         safeTranslations[maskedSegment.id] = original.draft;
@@ -245,70 +252,164 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
       ? { ...markCanonicalFallbacksUnreviewed(restored, fallbackIds), canonicalTermFallbackIds: fallbackIds }
       : restored;
   };
+
   const store = getDocumentProjectStore();
   const projectId = typeof input.projectId === 'string' ? input.projectId : '';
   const runId = typeof input.runId === 'string' ? input.runId : '';
-  if (projectId && runId) {
-    store.appendEvent(projectId, runId, 'review.audit.input', {
+  const taskSegments = Array.isArray(reviewInput.segments) ? reviewInput.segments : [];
+  const groups = chunkLiteraryReviewSegments(
+    taskSegments, REVIEW_BATCH_MAX_SEGMENTS, REVIEW_BATCH_MAX_SOURCE_CHARS,
+  );
+  const reviewGroups = groups.length ? groups : [[]];
+  const chunkResults: any[] = [];
+  const chunkErrors: Array<{ chunkIndex: number; segmentIds: string[]; status: 'failed' | 'timeout'; error: string }> = [];
+
+  for (let chunkIndex = 0; chunkIndex < reviewGroups.length; chunkIndex++) {
+    const chunkSegments = reviewGroups[chunkIndex]!;
+    const chunkIds = chunkSegments.map((segment: any) => String(segment.id));
+    const chunkRequestId = reviewGroups.length > 1
+      ? requestId + '-chunk-' + (chunkIndex + 1)
+      : requestId;
+    const chunkInput = { ...reviewInput, segments: chunkSegments };
+    const auditBase = {
       stage: reviewAuditStage(input),
-      requestId, sessionScope,
-      responseShape: 'review-input-snapshot',
-      audit: { input: reviewInput },
-    });
-  }
-  let rawInitial: any;
-  try {
-    rawInitial = await runLiteraryReview(reviewInput, requestId, sessionScope);
-    if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.output', {
-      stage: reviewAuditStage(input),
-      requestId, sessionScope,
-      responseShape: 'parsed-review-result',
-      audit: { response: rawInitial },
-    });
-  } catch (error) {
-    if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.failed', {
-      stage: reviewAuditStage(input),
-      requestId, sessionScope, error: error instanceof Error ? error.message : String(error),
-      audit: { input: reviewInput },
-    });
-    throw error;
-  }
-  const initial = restoreReview(rawInitial);
-  const missingIds = Array.isArray(initial.missingIds) ? initial.missingIds as string[] : [];
-  if (!missingIds.length) return initial;
-  const missing = new Set(missingIds);
-  const retrySegments = (Array.isArray(reviewInput.segments) ? reviewInput.segments : [])
-    .filter((segment: any) => missing.has(segment.id));
-  if (!retrySegments.length) return initial;
-  try {
-    const retryInput = { ...reviewInput, segments: retrySegments };
-    if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-input', {
-      stage: reviewAuditStage(input),
-      requestId: requestId + '-missing-retry', parentRequestId: requestId,
-      sessionScope, missingIds, audit: { input: retryInput },
-    });
-    const rawRetry = await runLiteraryReview(retryInput, requestId + '-missing-retry', sessionScope);
-    if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-output', {
-      stage: reviewAuditStage(input),
-      requestId: requestId + '-missing-retry', parentRequestId: requestId,
-      sessionScope, audit: { response: rawRetry },
-    });
-    const retry = restoreReview(rawRetry);
-    const expectedIds = originalSegments.map((segment: any) => String(segment.id));
-    return mergeLiteraryReviewRetryResults(initial, retry, expectedIds);
-  } catch (error) {
-    const retryError = error instanceof Error ? error.message : String(error);
-    if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-failed', {
-      stage: reviewAuditStage(input),
-      requestId: requestId + '-missing-retry',
+      requestId: chunkRequestId,
       parentRequestId: requestId,
       sessionScope,
-      missingIdCount: retrySegments.length,
-      error: retryError,
-    });
-    return {
-      ...initial,
-      retryError,
+      reviewChunkIndex: chunkIndex + 1,
+      reviewChunkCount: reviewGroups.length,
+      segmentCount: chunkSegments.length,
+      sourceChars: chunkSegments.reduce((sum: number, segment: any) =>
+        sum + String(segment.source ?? segment.text ?? '').length, 0),
     };
+
+    if (projectId && runId) {
+      store.appendEvent(projectId, runId, 'review.audit.input', {
+        ...auditBase,
+        responseShape: 'review-input-snapshot',
+        audit: { input: chunkInput },
+      });
+    }
+
+    let rawInitial: any;
+    try {
+      rawInitial = await runLiteraryReview(chunkInput, chunkRequestId, sessionScope);
+      if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.output', {
+        ...auditBase,
+        responseShape: 'parsed-review-result',
+        audit: { response: rawInitial },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.failed', {
+        ...auditBase, error: message, audit: { input: chunkInput },
+      });
+      chunkErrors.push({
+        chunkIndex: chunkIndex + 1,
+        segmentIds: chunkIds,
+        status: /timeout|timed out|超时/i.test(message) ? 'timeout' : 'failed',
+        error: message,
+      });
+      continue;
+    }
+
+    const initial = restoreReview(rawInitial, chunkSegments);
+    const missingIds = Array.isArray(initial.missingIds) ? initial.missingIds as string[] : [];
+    let chunkResult = initial;
+    if (missingIds.length) {
+      const missing = new Set(missingIds);
+      const retrySegments = chunkSegments.filter((segment: any) => missing.has(segment.id));
+      if (retrySegments.length) {
+        const retryRequestId = chunkRequestId + '-missing-retry';
+        const retryInput = { ...chunkInput, segments: retrySegments };
+        if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-input', {
+          ...auditBase,
+          requestId: retryRequestId,
+          parentRequestId: chunkRequestId,
+          missingIds,
+          audit: { input: retryInput },
+        });
+        try {
+          const rawRetry = await runLiteraryReview(retryInput, retryRequestId, sessionScope);
+          if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-output', {
+            ...auditBase,
+            requestId: retryRequestId,
+            parentRequestId: chunkRequestId,
+            audit: { response: rawRetry },
+          });
+          const retry = restoreReview(rawRetry, retrySegments);
+          chunkResult = mergeLiteraryReviewRetryResults(initial, retry, chunkIds);
+        } catch (error) {
+          const retryError = error instanceof Error ? error.message : String(error);
+          if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-failed', {
+            ...auditBase,
+            requestId: retryRequestId,
+            parentRequestId: chunkRequestId,
+            missingIdCount: retrySegments.length,
+            error: retryError,
+          });
+          chunkResult = { ...initial, retryError };
+        }
+      }
+    }
+    chunkResults.push(chunkResult);
   }
+
+  if (!chunkResults.length) {
+    const allTimedOut = chunkErrors.length > 0 && chunkErrors.every((item) => item.status === 'timeout');
+    const details = chunkErrors.map((item) =>
+      '批次 ' + item.chunkIndex + ' [' + item.segmentIds.join(', ') + ']: ' + item.error,
+    ).join('；');
+    const error = new Error((allTimedOut ? '文学审校全部超时：' : '文学审校全部失败：') + details);
+    error.name = allTimedOut ? 'ReviewTimeoutError' : 'ReviewBatchError';
+    throw error;
+  }
+
+  const translations: Record<string, string> = {};
+  const findings: any[] = [];
+  const reviewed = new Set<string>();
+  const retryErrors: string[] = [];
+  let usage: any = null;
+  let promptChars = 0;
+  let systemPromptChars = 0;
+  let contextChars = 0;
+  for (const result of chunkResults) {
+    Object.assign(translations, result.translations || {});
+    findings.push(...(Array.isArray(result.findings) ? result.findings : []));
+    for (const id of Array.isArray(result.reviewedIds) ? result.reviewedIds : []) {
+      if (typeof id === 'string') reviewed.add(id);
+    }
+    if (result.usage) usage = addTurnUsage(usage, result.usage);
+    promptChars += Number(result.promptChars || 0);
+    systemPromptChars = Math.max(systemPromptChars, Number(result.systemPromptChars || 0));
+    contextChars += Number(result.contextChars || 0);
+    if (result.retryError) retryErrors.push(String(result.retryError));
+  }
+  if (chunkErrors.length) {
+    retryErrors.push(...chunkErrors.map((item) =>
+      '批次 ' + item.chunkIndex + ' 未完成（' + item.status + '）：' + item.error,
+    ));
+  }
+  const expectedIds = originalSegments.map((segment: any) => String(segment.id));
+  const reviewedIds = expectedIds.filter((id) => reviewed.has(id));
+  const missingIds = expectedIds.filter((id) => !reviewed.has(id));
+  const completeChunkCount = chunkResults.filter((result) =>
+    Array.isArray(result.missingIds) && result.missingIds.length === 0 && !result.retryError,
+  ).length;
+  return {
+    ...(chunkResults[0] || {}),
+    translations,
+    reviewedIds,
+    missingIds,
+    findings: findings.slice(0, 240 * reviewGroups.length),
+    promptChars,
+    systemPromptChars,
+    contextChars,
+    usage,
+    usageSummary: summarizeTurnUsage(usage),
+    retryError: retryErrors.length ? retryErrors.join('；').slice(0, 4_000) : undefined,
+    reviewChunkCount: reviewGroups.length,
+    reviewChunkCompletedCount: completeChunkCount,
+    chunkErrors,
+  };
 }

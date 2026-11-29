@@ -76,6 +76,19 @@ export const REQUEST_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_TIMEOUT_MS', 1
 // 审校调用可以开高推理强度，而且要处理更长的多片段提示词。
 // 它们的截止时间要与普通翻译、接口调用分开。
 export const REVIEW_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_TIMEOUT_MS', 300_000, 10_000);
+/** 文学审校按任务类型设独立截止时间。 */
+export const CHINESE_EDITORIAL_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_CHINESE_EDITORIAL_TIMEOUT_MS', 240_000, 10_000);
+export const STYLE_REVIEW_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_STYLE_TIMEOUT_MS', 300_000, 10_000);
+export const ACCURACY_REVIEW_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_ACCURACY_TIMEOUT_MS', 360_000, 10_000);
+/** 仅用于审校子任务；不改变初译批次的段数与字符预算。 */
+export const REVIEW_BATCH_MAX_SEGMENTS = Math.min(8, positiveIntegerEnv('LOCAL_AGENT_REVIEW_BATCH_MAX_SEGMENTS', 4, 1));
+export const REVIEW_BATCH_MAX_SOURCE_CHARS = Math.min(6_000, positiveIntegerEnv('LOCAL_AGENT_REVIEW_BATCH_MAX_SOURCE_CHARS', 3_000, 500));
+export type LiteraryReviewTask = 'chineseEditorial' | 'styleReview' | 'accuracyReview';
+export function getReviewTimeoutMs(task: LiteraryReviewTask): number {
+  if (task === 'chineseEditorial') return CHINESE_EDITORIAL_TIMEOUT_MS;
+  if (task === 'styleReview') return STYLE_REVIEW_TIMEOUT_MS;
+  return ACCURACY_REVIEW_TIMEOUT_MS;
+}
 // 全书预处理要在一个调用里读完数十段样本，输出人物/实体/关系/章节摘要，
 // 单个调用常常超过普通翻译批次的阈值。给这类长任务单独设上限，
 // 避免把「正常的慢」误判成超时；仍然保留硬上限，防止真卡死时无限等待。

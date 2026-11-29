@@ -5,7 +5,7 @@
  * 结果解析与「什么情况下才允许替换初译」这三件事必须各自可读。
  */
 import { runAgentJson } from './agents/runner.ts';
-import { REVIEW_TIMEOUT_MS } from './config.ts';
+import { getReviewTimeoutMs } from './config.ts';
 import { formatTurnUsageLog, summarizeTurnUsage } from './agents/usage.ts';
 import { getCodeBuddyTaskProfile, resolveEffectiveTaskModel } from './agents/taskProfiles.ts';
 import { parseAgentModel } from './json.ts';
@@ -64,7 +64,7 @@ export async function runLiteraryReview(body: any, requestId: string, sessionSco
   const modelRun = await runAgentJson(
     agent, prompt, systemPrompt, LITERARY_REVIEW_SCHEMA, requestId, sessionScope,
     reviewProfile,
-    { timeoutMs: REVIEW_TIMEOUT_MS },
+    { timeoutMs: getReviewTimeoutMs(reviewTask) },
   );
   const parsed = modelRun.result;
   // 审校调用的耗时/轮次/模型必须进日志：它现在占整个 run 的 80%+，

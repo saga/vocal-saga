@@ -5,7 +5,7 @@
  * 波次调度与最终结账。调度方通过 RunBatchScope 提供 Store、Run 身份与审校闸门，
  * 因此同一批代码可以在翻译并发内联执行，也可以被 detach 到审校任务队列里执行。
  */
-import { REVIEW_TIMEOUT_MS } from '../config.ts';
+import { getReviewTimeoutMs } from '../config.ts';
 import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
 import { logError, logInfo, logWarn, summarizeError } from '../log.ts';
 import type { DocumentProjectStore } from './projectStore.ts';
@@ -341,6 +341,9 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
     store.appendEvent(projectId, runId, 'batch.completed', {
       batchIndex, batchCount: batches.length, candidateCount: translations.size,
       failedIds, reviewCompleted: false, reviewStatus: 'partial',
+      reviewDisposition: 'needs_review',
+      qualityAccepted: false,
+      reviewMissingIds: failedIds,
       reviewReason: 'no-translated-segments',
     });
     return;
@@ -443,6 +446,12 @@ function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState)
   } else if (state.reviewTaskOutcomes.some((item) => item.status !== 'completed')) {
     reviewStatus = 'partial';
   }
+  const reviewMissingIds = new Set(state.reviewTaskOutcomes
+    .filter((item) => item.status !== 'completed')
+    .flatMap((item) => item.missingIds));
+  if (reviewStrength !== 'weak' && !accuracy) {
+    for (const item of state.reviewTargets) reviewMissingIds.add(item.id);
+  }
   store.appendEvent(projectId, runId, 'batch.completed', {
     batchIndex: state.batchIndex,
     batchCount: batches.length,
@@ -450,6 +459,9 @@ function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState)
     failedIds: state.failedIds,
     reviewCompleted: reviewStatus === 'completed',
     reviewStatus,
+    reviewDisposition: reviewStatus === 'completed' ? 'reviewed' : 'needs_review',
+    qualityAccepted: reviewStatus === 'completed',
+    reviewMissingIds: Array.from(reviewMissingIds),
     reviewStages: state.reviewTaskOutcomes,
   });
 }
@@ -550,7 +562,7 @@ async function runStyleReview(
       : options.styleReviewScope === 'full' ? '双语文学表达与人物声音审校' : '双语文学表达审校';
   try {
     store.appendEvent(projectId, runId, 'stage.started', {
-      stage, batchIndex, timeoutMs: REVIEW_TIMEOUT_MS, reviewStrength: scope.reviewStrength, label,
+      stage, batchIndex, timeoutMs: getReviewTimeoutMs(task), reviewStrength: scope.reviewStrength, label,
     });
     const taskScope = buildDocumentBatchSessionScope({
       projectId,
@@ -644,6 +656,9 @@ async function runStyleReview(
       contextChars: result.contextChars,
       translationBriefHash: result.translationBriefHash || translationBrief?.contextHash || null,
       status, durationMs,
+      reviewChunkCount: result.reviewChunkCount || 1,
+      reviewChunkCompletedCount: result.reviewChunkCompletedCount || 0,
+      chunkErrors: result.chunkErrors || [],
     });
     if (status !== 'completed') {
       store.appendEvent(projectId, runId, 'stage.warning', {
@@ -706,7 +721,7 @@ async function runBilingualReview(
   const accuracyStartedAt = Date.now();
   store.appendEvent(projectId, runId, 'stage.started', {
     stage: 'accuracy-review', task: 'accuracyReview', batchIndex,
-    timeoutMs: REVIEW_TIMEOUT_MS, reviewStrength: scope.reviewStrength, label: '双语准确性与术语终审',
+    timeoutMs: getReviewTimeoutMs('accuracyReview'), reviewStrength: scope.reviewStrength, label: '双语准确性与术语终审',
   });
   const reviewScope = buildDocumentBatchSessionScope({
     projectId, runId,
@@ -947,6 +962,9 @@ function emitReviewOutcome(
     systemPromptChars: review.systemPromptChars,
     contextChars: review.contextChars,
     translationBriefHash: review.translationBriefHash || translationBrief?.contextHash || null,
+    reviewChunkCount: review.reviewChunkCount || 1,
+    reviewChunkCompletedCount: review.reviewChunkCompletedCount || 0,
+    chunkErrors: review.chunkErrors || [],
     durationMs: reviewDurationMs,
   });
   // 审校耗时是判断「为什么一批要一分多钟」的第一手依据，必须进文件日志。
