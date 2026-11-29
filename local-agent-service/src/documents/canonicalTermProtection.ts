@@ -202,17 +202,8 @@ export function maskCanonicalTermText(text: string, protections: CanonicalTermPr
 }
 
 /**
- * 将文本中的占位标记还原为源形式或目标译名。
- * @param text 含占位标记的文本
- * @param protections 保护列表
- * @param mode 'source' 还原源形式，'target'（默认）还原目标译名
- * @returns 还原后的文本
- */
-/**
- * 判断译文边界是否属于中文/CJK 文本。仅用于规范译名占位符恢复时，
- * 判断占位符两侧由模型添加的横向空格是否属于中文排版噪音。
- *
- * 不使用分词：这里只检查占位符与相邻字符的边界，不改变普通英文或混合语文本。
+ * 判断译文边界是否属于中文/CJK 文本。这里只用于识别规范译名占位符
+ * 与相邻中文之间的排版空格，不对正文执行分词或全局空格归一化。
  */
 const CJK_TEXT_BOUNDARY = /[\\p{Script=Han}\\u3000-\\u303F\\uFF01-\\uFF60\\uFFE0-\\uFFE6\\u2018-\\u201F\\u2026\\u2014]/u;
 
@@ -222,10 +213,6 @@ function isCjkTextBoundary(character: string): boolean {
 
 function isHorizontalSpacing(character: string): boolean {
   return character === ' ' || character === '\\t' || character === '\\u00A0' || character === '\\u3000';
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
 }
 
 /**
@@ -246,10 +233,7 @@ export function restoreCanonicalTermMarkers(
     item.marker,
     mode === 'source' ? item.sourceForm : item.target,
   ]));
-  const markerPattern = new RegExp(
-    Array.from(byMarker.keys()).sort((a, b) => b.length - a.length).map(escapeRegExp).join('|'),
-    'gu',
-  );
+  const markerPattern = /__VSA_TERM_\\d{3}__/gu;
   let restored = '';
   let cursor = 0;
 
@@ -281,7 +265,9 @@ export function restoreCanonicalTermMarkers(
     while (rightSpaceEnd < text.length && isHorizontalSpacing(text.charAt(rightSpaceEnd))) {
       rightSpaceEnd++;
     }
-    const nextMarker = Array.from(byMarker.keys()).find((candidate) => text.startsWith(candidate, rightSpaceEnd));
+    const nextMarkerMatch = markerPattern.exec(text.slice(rightSpaceEnd));
+    const nextMarker = nextMarkerMatch && nextMarkerMatch.index === 0 ? nextMarkerMatch[0] : '';
+    markerPattern.lastIndex = 0;
     const nextCharacter = nextMarker
       ? byMarker.get(nextMarker)?.charAt(0) || ''
       : text.charAt(rightSpaceEnd);
