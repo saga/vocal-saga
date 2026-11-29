@@ -11,7 +11,7 @@ export const evidenceSchema = {
     type: 'object',
     properties: {
       segment_id: { type: 'string', minLength: 1, maxLength: 160 },
-      quote: { type: 'string', minLength: 2, maxLength: 240 },
+      quote: { type: 'string', minLength: 8, maxLength: 240 },
     },
     required: ['segment_id', 'quote'],
     additionalProperties: false,
