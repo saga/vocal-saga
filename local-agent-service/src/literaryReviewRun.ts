@@ -11,7 +11,7 @@ import { getCodeBuddyTaskProfile, resolveEffectiveTaskModel } from './agents/tas
 import { parseAgentModel } from './json.ts';
 import { buildProjectVoiceContext } from './documents/voiceContext.ts';
 import { logInfo } from './log.ts';
-import { LITERARY_REVIEW_SCHEMA, REVIEW_FOCUS_CATEGORIES } from './literarySchemas.ts';
+import { buildLiteraryReviewSchema, REVIEW_FOCUS_CATEGORIES } from './literarySchemas.ts';
 import {
   isChineseLiteraryFindingGrounded,
   isLiteraryReviewFindingGrounded,
@@ -59,10 +59,11 @@ export async function runLiteraryReview(body: any, requestId: string, sessionSco
     ? body.reviewTask
     : reviewFocus === 'style' ? 'styleReview' : 'accuracyReview';
   const reviewProfile = getCodeBuddyTaskProfile(body, reviewTask);
+  const reviewSchema = buildLiteraryReviewSchema(reviewFocus, chineseMonolingualEdit);
   // 解析模型并执行审校调用（带超时保护）。
   const reviewModel = resolveEffectiveTaskModel(agent.model, reviewProfile);
   const modelRun = await runAgentJson(
-    agent, prompt, systemPrompt, LITERARY_REVIEW_SCHEMA, requestId, sessionScope,
+    agent, prompt, systemPrompt, reviewSchema, requestId, sessionScope,
     reviewProfile,
     { timeoutMs: getReviewTimeoutMs(reviewTask) },
   );
