@@ -44,7 +44,7 @@ const schemaObject = (properties: Record<string, unknown>, required: string[]) =
 });
 const contextEvidence = schemaObject({
   segmentId: schemaText(160, 1),
-  quote: schemaText(240, 8),
+  quote: schemaText(240, 1),
 }, ['segmentId', 'quote']);
 const contextEvidenceArray = {
   type: 'array', minItems: 1, maxItems: 12, items: contextEvidence,
