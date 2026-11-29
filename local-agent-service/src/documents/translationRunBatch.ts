@@ -446,6 +446,12 @@ function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState)
   } else if (state.reviewTaskOutcomes.some((item) => item.status !== 'completed')) {
     reviewStatus = 'partial';
   }
+  const reviewMissingIds = new Set(state.reviewTaskOutcomes
+    .filter((item) => item.status !== 'completed')
+    .flatMap((item) => item.missingIds));
+  if (reviewStrength !== 'weak' && !accuracy) {
+    for (const item of state.reviewTargets) reviewMissingIds.add(item.id);
+  }
   store.appendEvent(projectId, runId, 'batch.completed', {
     batchIndex: state.batchIndex,
     batchCount: batches.length,
@@ -455,9 +461,7 @@ function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState)
     reviewStatus,
     reviewDisposition: reviewStatus === 'completed' ? 'reviewed' : 'needs_review',
     qualityAccepted: reviewStatus === 'completed',
-    reviewMissingIds: Array.from(new Set(state.reviewTaskOutcomes
-      .filter((item) => item.status !== 'completed')
-      .flatMap((item) => item.missingIds))),
+    reviewMissingIds: Array.from(reviewMissingIds),
     reviewStages: state.reviewTaskOutcomes,
   });
 }
