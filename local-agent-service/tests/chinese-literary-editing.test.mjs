@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyChineseEditorialProfileReview } from '../src/documents/chineseEditorialProfile.ts';
+import { collectReviewResults } from '../src/literaryReviewRun.ts';
 import { buildChineseLiteraryEditingPrompt, buildChineseTargetOnlyVoiceContext, buildLiteraryReviewPrompt, isChineseLiteraryFindingGrounded } from '../src/literary.ts';
 
 const base = {
@@ -201,4 +202,19 @@ test('independent Chinese editorial prompt preview is generated without source t
   assert.match(systemPrompt, /不会收到外文原文/);
   assert.match(prompt, /只输入译文/);
   assert.doesNotMatch(prompt, /SOURCE_SECRET/);
+});
+
+
+test('review coverage requires a usable complete translation, not merely a returned segment ID', () => {
+  const segments = [{ id: 'p1', source: 'He said nothing.', draft: '他什么也没说。' }];
+  const invalid = collectReviewResults({
+    results: [{ id: 'p1', findings: [] }],
+  }, segments, 'accuracy', false);
+  assert.deepEqual(invalid.reviewedIds, []);
+  assert.equal(invalid.translations.p1, '他什么也没说。');
+
+  const validUnchanged = collectReviewResults({
+    results: [{ id: 'p1', finalTranslation: '他什么也没说。', findings: [] }],
+  }, segments, 'accuracy', false);
+  assert.deepEqual(validUnchanged.reviewedIds, ['p1']);
 });
