@@ -5,14 +5,32 @@
  */
 export const evidenceSchema = {
   type: 'array',
+  minItems: 1,
   maxItems: 4,
   items: {
     type: 'object',
-    properties: { segment_id: { type: 'string' }, quote: { type: 'string' } },    required: ['segment_id', 'quote'],
+    properties: {
+      segment_id: { type: 'string', minLength: 1, maxLength: 160 },
+      quote: { type: 'string', minLength: 8, maxLength: 240 },
+    },
+    required: ['segment_id', 'quote'],
+    additionalProperties: false,
   },
 };
 
-/** 初译调用的结构化输出 schema。改字段必须同步提示词里的字段清单，否则模型会按旧格式回。 */
+const boundedText = (maxLength: number, minLength = 1) => ({
+  type: 'string', minLength, maxLength,
+});
+const stringList = (maxItems: number, maxLength: number) => ({
+  type: 'array', maxItems,
+  items: boundedText(maxLength),
+});
+
+/**
+ * 初译调用的稳定结构化输出 Schema。
+ * 本批具体 ID 和数量由尾部 Prompt 约束、parseTranslations 与缺失片段重试校验，
+ * 不写入此静态 Schema，避免每批改变结构化输出前缀。
+ */
 export const TRANSLATION_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
@@ -21,13 +39,14 @@ export const TRANSLATION_SCHEMA: Record<string, unknown> = {
       items: {
         type: 'object',
         properties: {
-          id: { type: 'string' },
-          translated_text: { type: 'string' },
+          id: boundedText(160),
+          translated_text: boundedText(20000),
         },
         required: ['id', 'translated_text'],
+        additionalProperties: false,
       },
     },
-    // 初译的上下文增量是可选附属数据；即使其缺失或格式错误，也不能丢弃有效译文。
+    // context_delta 是可选附属数据；无值得记忆的信息时可以省略或返回空对象。
     context_delta: {
       type: 'object',
       properties: {
@@ -36,12 +55,20 @@ export const TRANSLATION_SCHEMA: Record<string, unknown> = {
           items: {
             type: 'object',
             properties: {
-              local_id: { type: 'string' }, canonical_source: { type: 'string' },
-              aliases: { type: 'array', items: { type: 'string' }, maxItems: 12 },
-              kind: { type: 'string' }, target_proposal: { type: 'string' },
-              evidence: evidenceSchema, reason: { type: 'string' },
+              local_id: boundedText(64),
+              canonical_source: boundedText(120),
+              aliases: stringList(12, 100),
+              kind: {
+                type: 'string',
+                enum: ['person', 'character', 'human', 'character_epithet', 'nickname', 'place', 'location', 'country', 'nation', 'city', 'region', 'organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company', 'object', 'artifact', 'artefact', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship', 'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft', 'airship', 'submarine', 'train', 'locomotive', 'weapon', 'work', 'book', 'title_of_work', 'concept', 'religion', 'deity', 'language', 'term', 'unit', 'title', 'role', 'rank', 'other'],
+              },
+              target_proposal: boundedText(120),
+              evidence: evidenceSchema,
+              reason: boundedText(180, 0),
+              book_specific_meaning: { type: 'boolean' },
             },
             required: ['local_id', 'canonical_source', 'aliases', 'kind', 'target_proposal', 'evidence'],
+            additionalProperties: false,
           },
         },
         entity_mentions: {
@@ -49,10 +76,13 @@ export const TRANSLATION_SCHEMA: Record<string, unknown> = {
           items: {
             type: 'object',
             properties: {
-              segment_id: { type: 'string' }, source_quote: { type: 'string' },
-              entity_ref: { type: 'string' }, target_surface: { type: 'string' },
+              segment_id: boundedText(160),
+              source_quote: boundedText(240, 2),
+              entity_ref: boundedText(120),
+              target_surface: boundedText(120),
             },
             required: ['segment_id', 'source_quote', 'entity_ref', 'target_surface'],
+            additionalProperties: false,
           },
         },
         relationship_deltas: {
@@ -60,32 +90,47 @@ export const TRANSLATION_SCHEMA: Record<string, unknown> = {
           items: {
             type: 'object',
             properties: {
-              subject_source: { type: 'string' }, predicate: { type: 'string' },
-              object_source: { type: 'string' }, evidence: evidenceSchema,
+              subject_source: boundedText(120),
+              predicate: boundedText(120),
+              object_source: boundedText(120),
+              evidence: evidenceSchema,
             },
             required: ['subject_source', 'predicate', 'object_source', 'evidence'],
+            additionalProperties: false,
           },
         },
         open_questions: {
           type: 'array', maxItems: 20,
           items: {
             type: 'object',
-            properties: { question: { type: 'string' }, evidence: evidenceSchema },
+            properties: {
+              question: boundedText(200),
+              evidence: evidenceSchema,
+            },
             required: ['question', 'evidence'],
+            additionalProperties: false,
           },
         },
         conflicts: {
           type: 'array', maxItems: 20,
           items: {
             type: 'object',
-            properties: { topic: { type: 'string' }, details: { type: 'string' }, evidence: evidenceSchema },
+            properties: {
+              topic: boundedText(120),
+              details: boundedText(200),
+              evidence: evidenceSchema,
+            },
             required: ['topic', 'details', 'evidence'],
+            additionalProperties: false,
           },
         },
       },
+      required: [],
+      additionalProperties: false,
     },
   },
   required: ['translations'],
+  additionalProperties: false,
 };
 
 /** 文学翻译的附加契约：保留作者声音、潜台词与对白差异，不得改写。仅在文学模式下拼进提示词。 */

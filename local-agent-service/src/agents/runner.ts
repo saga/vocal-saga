@@ -1,6 +1,7 @@
 import { runOpenCode } from './opencode.ts';
 import { runWorkbuddy, runWorkbuddyJson, runWorkbuddyStructured } from './workbuddy.ts';
 import { parseJsonValue } from '../json.ts';
+import { validateStructuredOutput } from './schemaValidation.ts';
 import { logError, logInfo } from '../log.ts';
 import { formatTurnUsageLog, type TurnUsage } from './usage.ts';
 import {
@@ -178,6 +179,7 @@ export async function runAgentJson(
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
+    validateStructuredOutput(parsed, schema, 'JSON 对象模型输出');
     logModelSuccess(effectiveAgent, parsed, requestId, sessionScope, startedAt, 'JSON 对象', usage);
     return { result: parsed, usage };
   } catch (error) {
@@ -229,6 +231,7 @@ export async function runAgentStructured(
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
+    validateStructuredOutput(result, schema, '结构化模型输出');
     logModelSuccess(effectiveAgent, result, requestId, sessionScope, startedAt, '结构化 JSON', usage, cacheRetention);
     return {
       result, usage,

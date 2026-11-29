@@ -31,47 +31,116 @@ export const DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT = [
 ].join('\n');
 
 /** 模型结构化输出的 JSON Schema。改这里必须同步 v10 的 ANALYSIS 版本号，否则旧结果会被当成新格式读。 */
-export const ANALYSIS_SCHEMA: Record<string, unknown> = {
-  type: 'object',
-  properties: {
-    bookSummary: { type: 'string' },
-    narrativeStyle: { type: 'string', description: '必须基于样本给出具体的全书叙述声音观察；不要无理由留空。' },
-    styleRegister: { type: 'string', description: '必须描述语域、正式程度以及古典/现代倾向；证据边界不确定时写明不确定性。' },
-    styleRhythm: { type: 'string', description: '必须描述句长、句法、停顿与段落节奏；避免泛化套话。' },
-    styleDialogue: { type: 'string', description: '必须描述对白整体特征及其与叙述的差异；样本不足时指出范围和限制。' },
-    styleDiction: { type: 'string', description: '必须描述词汇选择、修辞、重复意象与措辞习惯；避免泛化套话。' },
-    styleRules: { type: 'array', items: { type: 'string' }, description: '至少一条供用户审核的具体目标语言翻译建议，不是原文事实。' },
-    styleAvoid: { type: 'array', items: { type: 'string' }, description: '仅记录有证据支持或明确偏好支持的应避免风格问题；不得臆造。' },
-    styleEvidence: { type: 'array', items: { type: 'object', properties: { dimension: { type: 'string' }, segmentId: { type: 'string' }, quote: { type: 'string' }, observation: { type: 'string' } }, required: ['dimension', 'segmentId', 'quote', 'observation'] }, description: '每个观察尽可能提供实际输入样本中的 segmentId 与连续短引文。' },
-    characters: { type: 'array', items: { type: 'object', properties: {
-      name: { type: 'string' }, aliases: { type: 'array', items: { type: 'string' } },
-      suggestedTranslation: { type: 'string' },
-      role: { type: 'string' }, traits: { type: 'array', items: { type: 'string' } },
-      voice: { type: 'array', items: { type: 'string' } },
-      evidence: { type: 'array', items: { type: 'object', properties: { segmentId: { type: 'string' }, quote: { type: 'string' } }, required: ['segmentId', 'quote'] } },
-    }, required: ['name', 'aliases', 'suggestedTranslation', 'role', 'traits', 'voice', 'evidence'] } },
-    entities: { type: 'array', items: { type: 'object', properties: {
-      name: { type: 'string' }, aliases: { type: 'array', items: { type: 'string' } },
-      kind: { type: 'string' }, significance: { type: 'string' }, suggestedTranslation: { type: 'string' },
-      evidence: { type: 'array', items: { type: 'object', properties: { segmentId: { type: 'string' }, quote: { type: 'string' } }, required: ['segmentId', 'quote'] } },
-    }, required: ['name', 'aliases', 'kind', 'significance', 'suggestedTranslation', 'evidence'] } },
-    relationships: { type: 'array', items: { type: 'object', properties: {
-      from: { type: 'string' }, to: { type: 'string' }, kind: { type: 'string' },
-      description: { type: 'string' }, voiceRule: { type: 'string' },
-      evidence: { type: 'array', items: { type: 'object', properties: { segmentId: { type: 'string' }, quote: { type: 'string' } }, required: ['segmentId', 'quote'] } },
-    }, required: ['from', 'to', 'kind', 'description', 'voiceRule', 'evidence'] } },
-    chapterSummaries: { type: 'array', items: { type: 'object', properties: {
-      chapter: { type: 'string' }, summary: { type: 'string' },
-      evidence: { type: 'array', items: { type: 'object', properties: { segmentId: { type: 'string' }, quote: { type: 'string' } }, required: ['segmentId', 'quote'] } },
-    }, required: ['chapter', 'summary', 'evidence'] } },
-    openQuestions: { type: 'array', items: { type: 'string' } },
-  },
-  required: [
-    'bookSummary', 'narrativeStyle', 'styleRegister', 'styleRhythm', 'styleDialogue', 'styleDiction',
-    'styleRules', 'styleAvoid', 'styleEvidence', 'characters', 'entities', 'relationships',
-    'chapterSummaries', 'openQuestions',
-  ],
+const schemaText = (maxLength: number, minLength = 0) => ({
+  type: 'string',
+  ...(minLength > 0 ? { minLength } : {}),
+  maxLength,
+});
+const schemaStringArray = (maxItems: number, maxLength: number) => ({
+  type: 'array', maxItems, items: schemaText(maxLength, 1),
+});
+const schemaObject = (properties: Record<string, unknown>, required: string[]) => ({
+  type: 'object', properties, required, additionalProperties: false,
+});
+const contextEvidence = schemaObject({
+  segmentId: schemaText(160, 1),
+  quote: schemaText(240, 1),
+}, ['segmentId', 'quote']);
+const contextEvidenceArray = {
+  type: 'array', minItems: 1, maxItems: 8, items: contextEvidence,
 };
+
+/** 模型结构化输出的 JSON Schema。改这里必须同步 v10 的 ANALYSIS 版本号。 */
+export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
+  bookSummary: schemaText(4000),
+  narrativeStyle: {
+    ...schemaText(1200),
+    description: '必须基于样本给出具体的全书叙述声音观察；不要无理由留空。',
+  },
+  styleRegister: {
+    ...schemaText(1000),
+    description: '必须描述语域、正式程度以及古典/现代倾向；证据边界不确定时写明不确定性。',
+  },
+  styleRhythm: {
+    ...schemaText(1000),
+    description: '必须描述句长、句法、停顿与段落节奏；避免泛化套话。',
+  },
+  styleDialogue: {
+    ...schemaText(1000),
+    description: '必须描述对白整体特征及其与叙述的差异；样本不足时指出范围和限制。',
+  },
+  styleDiction: {
+    ...schemaText(1000),
+    description: '必须描述词汇选择、修辞、重复意象与措辞习惯；避免泛化套话。',
+  },
+  styleRules: {
+    ...schemaStringArray(24, 240),
+    description: '供用户审核的具体目标语言翻译建议，不是原文事实；没有可复用规则时允许为空。',
+  },
+  styleAvoid: {
+    ...schemaStringArray(16, 240),
+    description: '仅记录有证据支持或明确偏好支持的应避免风格问题。',
+  },
+  styleEvidence: {
+    type: 'array', maxItems: 40,
+    items: schemaObject({
+      dimension: schemaText(40, 1),
+      segmentId: schemaText(160, 1),
+      quote: schemaText(240, 8),
+      observation: schemaText(300, 1),
+    }, ['dimension', 'segmentId', 'quote', 'observation']),
+  },
+  characters: {
+    type: 'array', maxItems: 200,
+    items: schemaObject({
+      name: schemaText(120, 1),
+      aliases: schemaStringArray(12, 100),
+      suggestedTranslation: schemaText(120),
+      role: schemaText(240),
+      traits: schemaStringArray(10, 160),
+      voice: schemaStringArray(10, 180),
+      evidence: contextEvidenceArray,
+    }, ['name', 'aliases', 'suggestedTranslation', 'role', 'traits', 'voice', 'evidence']),
+  },
+  entities: {
+    type: 'array', maxItems: 400,
+    items: schemaObject({
+      name: schemaText(120, 1),
+      aliases: schemaStringArray(12, 100),
+      kind: {
+        type: 'string',
+        enum: ['person', 'character', 'human', 'place', 'location', 'country', 'nation', 'city', 'region', 'organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company', 'object', 'artifact', 'artefact', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship', 'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft', 'airship', 'submarine', 'train', 'locomotive', 'weapon', 'work', 'book', 'title_of_work', 'concept', 'religion', 'deity', 'language', 'term', 'unit', 'title', 'role', 'rank', 'other'],
+      },
+      significance: schemaText(360),
+      suggestedTranslation: schemaText(120),
+      evidence: contextEvidenceArray,
+    }, ['name', 'aliases', 'kind', 'significance', 'suggestedTranslation', 'evidence']),
+  },
+  relationships: {
+    type: 'array', maxItems: 100,
+    items: schemaObject({
+      from: schemaText(120, 1),
+      to: schemaText(120, 1),
+      kind: schemaText(80, 1),
+      description: schemaText(500),
+      voiceRule: schemaText(500),
+      evidence: contextEvidenceArray,
+    }, ['from', 'to', 'kind', 'description', 'voiceRule', 'evidence']),
+  },
+  chapterSummaries: {
+    type: 'array', maxItems: 2000,
+    items: schemaObject({
+      chapter: schemaText(160, 1),
+      summary: schemaText(5000, 1),
+      evidence: contextEvidenceArray,
+    }, ['chapter', 'summary', 'evidence']),
+  },
+  openQuestions: schemaStringArray(200, 400),
+}, [
+  'bookSummary', 'narrativeStyle', 'styleRegister', 'styleRhythm', 'styleDialogue', 'styleDiction',
+  'styleRules', 'styleAvoid', 'styleEvidence', 'characters', 'entities', 'relationships',
+  'chapterSummaries', 'openQuestions',
+]);
 
 /**
  * 词面特征索引的版本。索引内容（正则、词表、字段）变化时必须递增，

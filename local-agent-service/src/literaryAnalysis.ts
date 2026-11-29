@@ -21,7 +21,7 @@ import {
   LITERARY_ANALYSIS_SCHEMA,
 } from './literarySchemas.ts';
 import { sanitizeProjectLiteraryMemory } from './documents/voiceContext.ts';
-import { validateSegments } from './literaryShared.ts';
+import { normalizeEvidenceText, validateSegments } from './literaryShared.ts';
 import { stabilizeVoiceAnalysis } from './literaryVoiceStabilize.ts';
 
 
@@ -95,8 +95,8 @@ export async function runLiteraryAnalysis(body: any, requestId: string, sessionS
     chapterTitle,
     memory: {
       version: 2,
-      entities: normalizeAnalyzedEntities(parsed.entities, targetLang),
-      relationships: parsed.relationships.slice(0, 160).map((item: any) => ({ ...item, reviewStatus: 'suggested' })),
+      entities: normalizeAnalyzedEntities(parsed.entities, targetLang, segments),
+      relationships: normalizeAnalyzedRelationships(parsed.relationships, segments),
       styleGuide: parsed.styleGuide && typeof parsed.styleGuide === 'object' ? parsed.styleGuide : {},
       chapterSummaries: summary ? [{ chapter: chapterTitle, summary }] : [],
       recentExamples: [],
@@ -129,14 +129,73 @@ function buildAnalysisPrompt(
  * 实体候选过滤：复合名不允许整体当成一个实体，非人物实体必须值得建映射，
  * 译名必须通过目标语质量校验。三条都不满足就丢弃，不写进记忆。
  */
-function normalizeAnalyzedEntities(rawEntities: any[], targetLang: string): any[] {
+function normalizeLiteraryEvidence(rawEvidence: unknown, segments: Array<{ id: string; text: string }>, requiredNames: string[] = []): Array<{ segmentId: string; sourceQuote: string }> {
+  if (!Array.isArray(rawEvidence)) return [];
+  const sourceById = new Map(segments.map((segment) => [segment.id, segment.text]));
+  const names = requiredNames.map(normalizeEvidenceText).filter(Boolean);
+  return rawEvidence.slice(0, 12).flatMap((raw: any) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+    const segmentId = typeof raw.segmentId === 'string' ? raw.segmentId.trim().slice(0, 160) : '';
+    const sourceQuote = typeof (raw.sourceQuote ?? raw.quote) === 'string'
+      ? String(raw.sourceQuote ?? raw.quote).trim().slice(0, 240) : '';
+    const source = sourceById.get(segmentId);
+    const quote = normalizeEvidenceText(sourceQuote);
+    if (!source || quote.length < 2 || !normalizeEvidenceText(source).includes(quote)) return [];
+    if (names.some((name) => !quote.includes(name))) return [];
+    return [{ segmentId, sourceQuote }];
+  }).filter((item, index, all) =>
+    all.findIndex((other) => other.segmentId === item.segmentId && normalizeEvidenceText(other.sourceQuote) === normalizeEvidenceText(item.sourceQuote)) === index);
+}
+
+/**
+ * 实体只在规范名能由当前输入片段中的原文证据定位时进入书籍记忆；
+ * 不能仅因模型给出了一个看似合理的 source/target 就默认采纳。
+ */
+export function normalizeAnalyzedEntities(
+  rawEntities: any[],
+  targetLang: string,
+  segments: Array<{ id: string; text: string }>,
+): any[] {
   return rawEntities.slice(0, 120).flatMap((item: any) => {
-    const source = typeof item?.source === 'string' ? item.source.trim() : '';
-    const target = typeof item?.target === 'string' ? item.target.trim() : '';
+    const source = typeof item?.source === 'string' ? item.source.trim().slice(0, 120) : '';
+    const target = typeof item?.target === 'string' ? item.target.trim().slice(0, 120) : '';
     if (!source || !target || splitCompoundCanonicalName(source) || splitCompoundCanonicalName(target)) return [];
+    const evidence = normalizeLiteraryEvidence(item.evidence, segments, [source]);
+    if (!evidence.length) return [];
     const kind = normalizeCanonicalEntityKind(item.kind);
-    if (kind !== 'person' && !isWorthCanonicalEntityMapping({ source, kind, significance: item.description || item.significance, explicitBookSpecificMeaning: item.bookSpecificMeaning === true })) return [];
+    if (kind !== 'person' && !isWorthCanonicalEntityMapping({
+      source, kind, significance: item.description || item.significance,
+      explicitBookSpecificMeaning: item.bookSpecificMeaning === true,
+    })) return [];
     if (!validateCanonicalTarget({ source, target, targetLang, kind }).valid) return [];
-    return [{ ...item, kind, reviewStatus: 'suggested', confirmationSource: 'evidence-verified', targetConfidence: 'candidate', targetEvidenceRefs: [] }];
+    return [{
+      ...item, source, target, kind, evidence,
+      reviewStatus: 'suggested',
+      confirmationSource: 'evidence-verified',
+      targetConfidence: 'candidate',
+      targetEvidenceRefs: [],
+    }];
+  });
+}
+
+/**
+ * 关系必须由同一条当前输入证据同时支持主语和宾语；
+ * 无法将两端落到同一条原文引文时，不把推断写进书籍记忆。
+ */
+export function normalizeAnalyzedRelationships(
+  rawRelationships: any[],
+  segments: Array<{ id: string; text: string }>,
+): any[] {
+  return rawRelationships.slice(0, 160).flatMap((item: any) => {
+    const subject = typeof item?.subject === 'string' ? item.subject.trim().slice(0, 120) : '';
+    const predicate = typeof item?.predicate === 'string' ? item.predicate.trim().slice(0, 120) : '';
+    const object = typeof item?.object === 'string' ? item.object.trim().slice(0, 120) : '';
+    if (!subject || !predicate || !object || normalizeEvidenceText(subject) === normalizeEvidenceText(object)) return [];
+    const evidence = normalizeLiteraryEvidence(item.evidence, segments, [subject, object]);
+    if (!evidence.length) return [];
+    return [{
+      subject, predicate, object, evidence,
+      reviewStatus: 'suggested',
+    }];
   });
 }
