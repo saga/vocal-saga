@@ -48,7 +48,7 @@ const characterVoiceEvidence = objectSchema({
   sourceQuote: text(240, 2),
   dimension: voiceDimension,
   observation: text(240, 1),
-  confidence: { type: 'number', minimum: 0, maximum: 1 },
+  confidence: { type: ['number', 'null'], minimum: 0, maximum: 1 },
 }, ['segmentId', 'sourceQuote', 'dimension', 'observation', 'confidence']);
 
 const contrastRule = objectSchema({
@@ -94,7 +94,7 @@ const analysisCharacterVoice = objectSchema({
   targetName: text(120),
   aliases: stringArray(12, 80),
   status: { type: 'string', enum: ['candidate'] },
-  confidence: { type: 'number', minimum: 0, maximum: 1 },
+  confidence: { type: ['number', 'null'], minimum: 0, maximum: 1 },
   role: text(360),
   traits: stringArray(10, 160),
   voiceCore: voiceCoreSchema,
@@ -237,7 +237,7 @@ export const DEFAULT_LITERARY_ANALYSIS_SYSTEM_PROMPT = [
   '实体字段：source、target、kind（person/place/object/artifact/organization/work/concept/title/other）、aliases、description、evidence、reviewStatus=suggested。evidence 必须是数组，每项包含 segmentId 与 sourceQuote；sourceQuote 必须是当前输入片段中的连续原文，并包含该实体名称。',
   '同一人物的全名、简称、昵称、不同拼写/音译和可确认的称呼形式，优先归入一个实体的 aliases，只生成一个规范 target；Lady、Lord、-san 是称谓，不应并入人名。证据不足时不要推断两个人是同一人。',
   '关系字段只记录剧情事实：subject、predicate、object、evidence、reviewStatus=suggested；evidence 每项包含 segmentId 与 sourceQuote，且至少一条同一片段引文必须同时出现 subject 与 object。人物之间如何说话必须另放 relationshipVoiceRules。',
-  '人物声音不是性格形容词。对本章有充分证据的主要人物，输出 characterVoices：characterId（优先沿用已有记忆 ID；否则用 char_ + 同一规范原文名的稳定 ID）、canonicalSourceName、targetName、aliases、status=candidate、confidence、voiceCore、contrastRules、evidence、openQuestions。只挑 3–6 个可以在语言中观察到的特征，涉及语域/句法节奏/词汇/对话策略/情态立场/幽默反讽/口语特征；不能凭性别、年龄、职业或刻板印象推断，不强加口头禅或方言。每条 evidence 必须包含输入中的 segmentId、短原文 sourceQuote、dimension、observation 和 0–1 confidence。',
+  '人物声音不是性格形容词。对本章有充分证据的主要人物，输出 characterVoices：characterId（优先沿用已有记忆 ID；否则用 char_ + 同一规范原文名的稳定 ID）、canonicalSourceName、targetName、aliases、status=candidate、confidence、voiceCore、contrastRules、evidence、openQuestions。只挑 3–6 个可以在语言中观察到的特征，涉及语域/句法节奏/词汇/对话策略/情态立场/幽默反讽/口语特征；不能凭性别、年龄、职业或刻板印象推断，不强加口头禅或方言。画像与每条 evidence 都要包含 confidence：有依据时给 0–1 分数，无法可靠评估时返回 null，绝不为了填字段编造置信度。每条 evidence 还必须包含输入中的 segmentId、短原文 sourceQuote、dimension 和 observation。',
   'relationshipVoiceRules 是有方向的 speakerId → addresseeId，描述 baselineRegister、addressTerms、directness、emotionalDistance、sceneDependentShift 和 evidenceSegmentIds。关系事实与关系语言规则不能混用。',
   'voiceAnchors 只能取有充分归属证据的短对白，包含 anchorId、speakerId、可选 addresseeId、source、target、chapter、segmentId、attributionEvidence、attributionConfidence、tags，status 必须为 candidate。attributionEvidence 必须是同一个 segmentId 内能逐字定位的原文证据（例如“X said/asked”等明确归属文本），attributionConfidence 必须在 0–1；低于 0.7 或没有明确归属证据时不生成锚点，而写入 openQuestions。不能把说话人猜测写成事实。已存在的 confirmed 画像不能被本次分析静默覆盖，冲突写入 openQuestions。',
   '新人物声音、关系语言规则、声音锚点全部输出 candidate，不能伪称人工审核。只返回 JSON 对象：{ "entities": [], "relationships": [], "styleGuide": {}, "chapterSummary": "", "characterVoices": [], "relationshipVoiceRules": [], "voiceAnchors": [], "openQuestions": [] }。styleGuide 可包含 narrativeVoice、register、rhythm、dialogue、diction、avoid。',
