@@ -115,7 +115,7 @@ const relationshipVoiceRule = objectSchema({
   sceneDependentShift: text(240, 1),
   evidenceSegmentIds: stringArray(8, 160, 1),
   status: { type: 'string', enum: ['candidate'] },
-}, ['speakerId', 'addresseeId', 'baselineRegister', 'addressTerms', 'directness', 'emotionalDistance', 'sceneDependentShift', 'evidenceSegmentIds']);
+}, ['speakerId', 'addresseeId', 'baselineRegister', 'addressTerms', 'directness', 'emotionalDistance', 'sceneDependentShift', 'evidenceSegmentIds', 'status']);
 
 const voiceAnchor = objectSchema({
   anchorId: text(120),
