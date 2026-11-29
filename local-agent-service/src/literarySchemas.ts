@@ -1,45 +1,223 @@
 /**
- * 文学分析与审校的模型侧契约：JSON Schema、内置 Prompt 模板与审校类别白名单。
- *
- * 从 literary 抽出：全部是常量，不含流程；改模型输出形状或改默认提示只动这一处。
+ * 文学分析与审校的模型侧契约：严格 JSON Schema、内置 Prompt 模板与审校类别白名单。
+ * 输出 Schema 描述当前服务实际消费的数据，不替代原文证据、片段覆盖率等业务校验。
  */
 
-// 文学分析的 structured output schema，只约束顶层形状，不禁止扩展字段。
-export const LITERARY_ANALYSIS_SCHEMA: Record<string, unknown> = {
+type ReviewFocus = 'accuracy' | 'style' | 'combined';
+
+const text = (maxLength: number, minLength = 0) => ({
+  type: 'string',
+  ...(minLength > 0 ? { minLength } : {}),
+  maxLength,
+});
+const stringArray = (maxItems: number, maxLength: number, minItems = 0) => ({
+  type: 'array',
+  ...(minItems > 0 ? { minItems } : {}),
+  maxItems,
+  items: text(maxLength, 1),
+});
+const objectSchema = (
+  properties: Record<string, unknown>,
+  required: string[],
+) => ({
   type: 'object',
-  properties: {
-    entities: { type: 'array' },
-    relationships: { type: 'array' },
-    styleGuide: { type: 'object' },
-    chapterSummary: { type: 'string' },
-    characterVoices: { type: 'array' },
-    relationshipVoiceRules: { type: 'array' },
-    voiceAnchors: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          anchorId: { type: 'string' }, speakerId: { type: 'string' }, addresseeId: { type: 'string' },
-          source: { type: 'string' }, target: { type: 'string' }, chapter: { type: 'string' }, segmentId: { type: 'string' },
-          attributionEvidence: { type: 'string' }, attributionConfidence: { type: 'number' },
-          status: { type: 'string', enum: ['candidate'] }, tags: { type: 'array', items: { type: 'string' } },
-        },
-        required: ['speakerId', 'source', 'target', 'segmentId', 'attributionEvidence', 'attributionConfidence'],
-      },
-    },
-    openQuestions: { type: 'array' },
-  },
-  required: ['entities', 'relationships'],
+  properties,
+  required,
+  additionalProperties: false,
+});
+
+const literaryEvidenceItem = objectSchema({
+  segmentId: text(160, 1),
+  sourceQuote: text(240, 2),
+}, ['segmentId', 'sourceQuote']);
+
+const literaryEvidenceArray = {
+  type: 'array',
+  minItems: 1,
+  maxItems: 12,
+  items: literaryEvidenceItem,
 };
 
-// 审校的 structured output schema，只约束顶层形状，不禁止扩展字段。
-export const LITERARY_REVIEW_SCHEMA: Record<string, unknown> = {
-  type: 'object',
-  properties: {
-    results: { type: 'array' },
-  },
-  required: ['results'],
+const voiceDimension = {
+  type: 'string',
+  enum: ['register', 'syntax_rhythm', 'lexicon', 'discourse', 'stance', 'humor_irony', 'disfluency', 'relationship', 'role_traits'],
 };
+
+const characterVoiceEvidence = objectSchema({
+  segmentId: text(160, 1),
+  sourceQuote: text(240, 2),
+  dimension: voiceDimension,
+  observation: text(240, 1),
+  confidence: { type: 'number', minimum: 0, maximum: 1 },
+}, ['segmentId', 'sourceQuote', 'dimension', 'observation']);
+
+const contrastRule = objectSchema({
+  otherCharacterId: text(100, 1),
+  difference: text(240, 1),
+  evidenceSegmentIds: stringArray(8, 160, 1),
+}, ['otherCharacterId', 'difference', 'evidenceSegmentIds']);
+
+const voiceCoreSchema = objectSchema({
+  register: text(180),
+  syntaxRhythm: stringArray(6, 180),
+  lexicalPreferences: stringArray(6, 180),
+  discourseHabits: stringArray(6, 180),
+  stanceModality: stringArray(6, 180),
+  humorIrony: text(180),
+  disfluency: text(180),
+  avoid: stringArray(8, 180),
+}, ['register', 'syntaxRhythm', 'lexicalPreferences', 'discourseHabits', 'stanceModality', 'humorIrony', 'disfluency', 'avoid']);
+
+const analysisEntity = objectSchema({
+  source: text(120, 1),
+  target: text(120, 1),
+  kind: { type: 'string', enum: ['person', 'place', 'object', 'organization', 'concept', 'other'] },
+  aliases: stringArray(12, 100),
+  description: text(360),
+  significance: text(360),
+  evidence: literaryEvidenceArray,
+  reviewStatus: { type: 'string', enum: ['suggested'] },
+  bookSpecificMeaning: { type: 'boolean' },
+}, ['source', 'target', 'kind', 'aliases', 'evidence', 'reviewStatus']);
+
+const analysisRelationship = objectSchema({
+  subject: text(120, 1),
+  predicate: text(120, 1),
+  object: text(120, 1),
+  evidence: literaryEvidenceArray,
+  reviewStatus: { type: 'string', enum: ['suggested'] },
+}, ['subject', 'predicate', 'object', 'evidence', 'reviewStatus']);
+
+const analysisCharacterVoice = objectSchema({
+  characterId: text(100),
+  canonicalSourceName: text(120, 1),
+  targetName: text(120),
+  aliases: stringArray(12, 80),
+  status: { type: 'string', enum: ['candidate'] },
+  confidence: { type: 'number', minimum: 0, maximum: 1 },
+  role: text(360),
+  traits: stringArray(10, 160),
+  voiceCore: voiceCoreSchema,
+  contrastRules: { type: 'array', maxItems: 6, items: contrastRule },
+  evidence: {
+    type: 'array', minItems: 1, maxItems: 12, items: characterVoiceEvidence,
+  },
+  openQuestions: stringArray(8, 200),
+}, ['canonicalSourceName', 'aliases', 'status', 'voiceCore', 'evidence']);
+
+const relationshipVoiceRule = objectSchema({
+  speakerId: text(100, 1),
+  addresseeId: text(100, 1),
+  baselineRegister: text(180, 1),
+  addressTerms: stringArray(12, 100),
+  directness: text(180, 1),
+  emotionalDistance: text(180, 1),
+  sceneDependentShift: text(240, 1),
+  evidenceSegmentIds: stringArray(8, 160, 1),
+  status: { type: 'string', enum: ['candidate'] },
+}, ['speakerId', 'addresseeId', 'baselineRegister', 'addressTerms', 'directness', 'emotionalDistance', 'sceneDependentShift', 'evidenceSegmentIds']);
+
+const voiceAnchor = objectSchema({
+  anchorId: text(120),
+  speakerId: text(100, 1),
+  addresseeId: text(100),
+  source: text(400, 1),
+  target: text(500, 1),
+  chapter: text(160),
+  segmentId: text(160, 1),
+  attributionEvidence: text(240, 1),
+  attributionConfidence: { type: 'number', minimum: 0, maximum: 1 },
+  status: { type: 'string', enum: ['candidate'] },
+  tags: stringArray(8, 80),
+}, ['speakerId', 'source', 'target', 'segmentId', 'attributionEvidence', 'attributionConfidence', 'status']);
+
+const reviewFindingProperties: Record<string, unknown> = {
+  category: { type: 'string', enum: ['accuracy', 'terminology', 'style'] },
+  priority: { type: 'string', enum: ['must_fix', 'optional'] },
+  reason: text(400, 1),
+  suggestion: text(400, 1),
+  dimension: {
+    type: 'string',
+    enum: ['character_voice', 'register', 'narrative_style', 'pacing', 'chinese_literary_editing'],
+  },
+  editingAspect: {
+    type: 'string',
+    enum: ['pronoun', 'particle', 'syntax', 'translationese', 'redundancy', 'diction', 'rhythm', 'register'],
+  },
+  characterId: text(100),
+  relatedCharacterId: text(100),
+  evidenceSegmentIds: stringArray(8, 160),
+};
+
+function reviewFindingSchema(categories: string[], chineseMonolingualEdit: boolean) {
+  const properties: Record<string, unknown> = {
+    ...reviewFindingProperties,
+    category: { type: 'string', enum: categories },
+    ...(chineseMonolingualEdit
+      ? { targetExcerpt: text(240, 2) }
+      : { sourceExcerpt: text(240, 2), draftExcerpt: text(240, 2), revisedExcerpt: text(240, 2) }),
+  };
+  const required = [
+    'category', 'priority', 'reason', 'suggestion',
+    ...(chineseMonolingualEdit ? ['targetExcerpt'] : ['sourceExcerpt', 'draftExcerpt']),
+  ];
+  return objectSchema(properties, required);
+}
+
+/** 文学分析结构化输出：完整描述服务端真正读取的实体、关系、人物声音和证据字段。 */
+export const LITERARY_ANALYSIS_SCHEMA: Record<string, unknown> = objectSchema({
+  entities: { type: 'array', maxItems: 120, items: analysisEntity },
+  relationships: { type: 'array', maxItems: 160, items: analysisRelationship },
+  styleGuide: objectSchema({
+    narrativeVoice: text(1000),
+    register: text(1000),
+    rhythm: text(1000),
+    dialogue: text(1000),
+    diction: text(1000),
+    avoid: stringArray(16, 240),
+  }, []),
+  chapterSummary: text(420),
+  characterVoices: { type: 'array', maxItems: 80, items: analysisCharacterVoice },
+  relationshipVoiceRules: { type: 'array', maxItems: 160, items: relationshipVoiceRule },
+  voiceAnchors: { type: 'array', maxItems: 240, items: voiceAnchor },
+  openQuestions: stringArray(40, 200),
+}, [
+  'entities', 'relationships', 'styleGuide', 'chapterSummary',
+  'characterVoices', 'relationshipVoiceRules', 'voiceAnchors', 'openQuestions',
+]);
+
+/**
+ * 根据当前审校职责生成 Schema。
+ * 中文单语编辑只有目标语言草稿，没有源文，因此必须使用 targetExcerpt，而不是双语证据字段。
+ */
+export function buildLiteraryReviewSchema(
+  reviewFocus: ReviewFocus,
+  chineseMonolingualEdit = false,
+): Record<string, unknown> {
+  const categories = chineseMonolingualEdit
+    ? ['style']
+    : reviewFocus === 'accuracy'
+      ? ['accuracy', 'terminology']
+      : reviewFocus === 'style'
+        ? ['style']
+        : ['accuracy', 'terminology', 'style'];
+  const resultTranslationField = chineseMonolingualEdit ? 'editedText' : 'finalTranslation';
+  const resultItem = objectSchema({
+    id: text(160, 1),
+    [resultTranslationField]: text(5000, 1),
+    findings: {
+      type: 'array',
+      maxItems: 12,
+      items: reviewFindingSchema(categories, chineseMonolingualEdit),
+    },
+  }, ['id', resultTranslationField, 'findings']);
+  return objectSchema({
+    results: { type: 'array', minItems: 1, maxItems: 32, items: resultItem },
+  }, ['results']);
+}
+
+/** 默认兼容导出；实际 Reviewer 调用必须按本次 reviewFocus 生成专属 Schema。 */
+export const LITERARY_REVIEW_SCHEMA: Record<string, unknown> = buildLiteraryReviewSchema('combined');
 
 /** 文学分析用户 Prompt 模板；占位符为 {{TARGET_LANGUAGE}} 等，单次替换避免源文中的占位符文本被误解释。 */
 export const DEFAULT_LITERARY_ANALYSIS_USER_PROMPT_TEMPLATE = [
