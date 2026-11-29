@@ -151,3 +151,43 @@ test('user-modified memory decisions retain the same authority as explicit user 
   assert.equal(protections.length, 1);
   assert.equal(protections[0].target, '矢部');
 });
+
+
+test('restoring canonical names removes model-added spaces only at Chinese text boundaries', () => {
+  const protections = buildCanonicalTermProtections(items, conflictingMappings);
+  const marker = protections[0].marker;
+
+  assert.equal(
+    restoreCanonicalTermMarkers(`“${marker} 确认道，${marker}\t感到心跳加快。”`, protections),
+    '“薮确认道，薮感到心跳加快。”',
+  );
+  assert.equal(
+    restoreCanonicalTermMarkers(`达米埃塔 ${marker} 和黎波里`, protections),
+    '达米埃塔薮和黎波里',
+  );
+  assert.equal(
+    restoreCanonicalTermMarkers(`中文 ${marker} with AI`, protections),
+    '中文薮 with AI',
+    'remove the Chinese-to-name gap but preserve the name-to-English gap',
+  );
+  assert.equal(
+    restoreCanonicalTermMarkers(`the ${marker} is here`, protections),
+    'the 薮 is here',
+    'preserve spaces in English and mixed-language text',
+  );
+  assert.equal(
+    restoreCanonicalTermMarkers(`中文\n${marker}\n中文`, protections),
+    '中文\n薮\n中文',
+    'preserve line breaks',
+  );
+  assert.equal(
+    restoreCanonicalTermMarkers(`${marker} ${marker}`, protections),
+    '薮薮',
+    'remove spaces between two adjacent protected Chinese names',
+  );
+  assert.equal(
+    restoreCanonicalTermMarkers(`${marker} confirmed`, protections, 'source'),
+    'Yabu confirmed',
+    'source-mode restoration must retain English spacing',
+  );
+});
