@@ -233,7 +233,7 @@ export function restoreCanonicalTermMarkers(
     item.marker,
     mode === 'source' ? item.sourceForm : item.target,
   ]));
-  const markerPattern = /__VSA_TERM_\d{3}__/gu;
+  const markerPattern = /__VSA_TERM_\d{3,}__/gu;
   let restored = '';
   let cursor = 0;
 
