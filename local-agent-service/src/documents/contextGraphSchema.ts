@@ -109,7 +109,7 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
       aliases: schemaStringArray(12, 100),
       kind: {
         type: 'string',
-        enum: ['person', 'place', 'organization', 'object', 'artifact', 'work', 'concept', 'title', 'other'],
+        enum: ['person', 'character', 'human', 'place', 'location', 'country', 'nation', 'city', 'region', 'organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company', 'object', 'artifact', 'artefact', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship', 'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft', 'airship', 'submarine', 'train', 'locomotive', 'weapon', 'work', 'book', 'title_of_work', 'concept', 'religion', 'deity', 'language', 'term', 'unit', 'title', 'role', 'rank', 'other'],
       },
       significance: schemaText(360),
       suggestedTranslation: schemaText(120),
