@@ -30,6 +30,7 @@ type PreparedReview = {
   voiceContext: Record<string, any>;
   contextGraph: Record<string, any> | null;
   reviewFocus: ReviewFocus;
+  styleReviewScope: 'expression' | 'voice';
   chineseMonolingualEdit: boolean;
 };
 
@@ -54,7 +55,10 @@ export async function runLiteraryReview(body: any, requestId: string, sessionSco
       });
 
   const agent = parseAgentModel(body.model || 'auto', body.runtime || body.provider || '');
-  const reviewProfile = getCodeBuddyTaskProfile(body, reviewFocus === 'style' ? 'styleReview' : 'accuracyReview');
+  const reviewTask = body.reviewTask === 'chineseEditorial' || body.reviewTask === 'styleReview' || body.reviewTask === 'accuracyReview'
+    ? body.reviewTask
+    : reviewFocus === 'style' ? 'styleReview' : 'accuracyReview';
+  const reviewProfile = getCodeBuddyTaskProfile(body, reviewTask);
   // 解析模型并执行审校调用（带超时保护）。
   const reviewModel = resolveEffectiveTaskModel(agent.model, reviewProfile);
   const modelRun = await runAgentJson(
@@ -78,6 +82,7 @@ export async function runLiteraryReview(body: any, requestId: string, sessionSco
   const expectedIds = segments.map((item) => item.id);
   return {
     translations,
+    reviewTask,
     ...(chineseMonolingualEdit ? { editorialMode: 'chinese-monolingual' } : {}),
     reviewedIds: expectedIds.filter((id) => typeof translations[id] === 'string'),
     missingIds: expectedIds.filter((id) => typeof translations[id] !== 'string'),
@@ -142,7 +147,8 @@ function prepareReviewInputs(body: any): PreparedReview {
     : body.reviewFocus === 'combined' ? 'combined' : 'accuracy';
   const chineseMonolingualEdit = body.chineseMonolingualEdit === true &&
     reviewFocus === 'style' && /^zh(?:[-_]|$)/i.test(String(body.target || 'zh'));
-  return { segments, precedingSegments, translationBrief, voiceContext, contextGraph, reviewFocus, chineseMonolingualEdit };
+  const styleReviewScope = body.styleReviewScope === 'voice' ? 'voice' : 'expression';
+  return { segments, precedingSegments, translationBrief, voiceContext, contextGraph, reviewFocus, styleReviewScope, chineseMonolingualEdit };
 }
 
 /**

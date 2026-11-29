@@ -7,6 +7,7 @@ export type CodeBuddyTaskKey =
   | 'translation'
   | 'accuracyReview'
   | 'styleReview'
+  | 'chineseEditorial'
   | 'literaryAnalysis'
   | 'contextGraph';
 
@@ -72,6 +73,13 @@ export const DEFAULT_CODEBUDDY_TASK_PROFILES: CodeBuddyTaskProfiles = {
     effort: 'medium',
   },
   styleReview: {
+    ...common,
+    model: 'deepseek-v4.1-flash',
+    fallbackModel: 'hy3',
+    thinkingMode: 'adaptive',
+    effort: 'high',
+  },
+  chineseEditorial: {
     ...common,
     model: 'deepseek-v4.1-flash',
     fallbackModel: 'hy3',
@@ -162,6 +170,7 @@ export function normalizeCodeBuddyTaskProfiles(input: unknown): CodeBuddyTaskPro
     translation: normalizeCodeBuddyTaskProfile(raw.translation, 'translation'),
     accuracyReview: normalizeCodeBuddyTaskProfile(raw.accuracyReview, 'accuracyReview'),
     styleReview: normalizeCodeBuddyTaskProfile(raw.styleReview, 'styleReview'),
+    chineseEditorial: normalizeCodeBuddyTaskProfile(raw.chineseEditorial, 'chineseEditorial'),
     literaryAnalysis: normalizeCodeBuddyTaskProfile(raw.literaryAnalysis, 'literaryAnalysis'),
     contextGraph: normalizeCodeBuddyTaskProfile(raw.contextGraph, 'contextGraph'),
   };

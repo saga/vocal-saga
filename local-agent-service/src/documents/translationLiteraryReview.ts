@@ -196,7 +196,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
   const runId = typeof input.runId === 'string' ? input.runId : '';
   if (projectId && runId) {
     store.appendEvent(projectId, runId, 'review.audit.input', {
-      stage: input.reviewType === 'style' ? 'style-review' : 'review',
+      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
       requestId, sessionScope,
       responseShape: 'review-input-snapshot',
       audit: { input: reviewInput },
@@ -206,14 +206,14 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
   try {
     rawInitial = await runLiteraryReview(reviewInput, requestId, sessionScope);
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.output', {
-      stage: input.reviewType === 'style' ? 'style-review' : 'review',
+      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
       requestId, sessionScope,
       responseShape: 'parsed-review-result',
       audit: { response: rawInitial },
     });
   } catch (error) {
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.failed', {
-      stage: input.reviewType === 'style' ? 'style-review' : 'review',
+      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
       requestId, sessionScope, error: error instanceof Error ? error.message : String(error),
       audit: { input: reviewInput },
     });
@@ -229,13 +229,13 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
   try {
     const retryInput = { ...reviewInput, segments: retrySegments };
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-input', {
-      stage: input.reviewType === 'style' ? 'style-review' : 'review',
+      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
       requestId: requestId + '-missing-retry', parentRequestId: requestId,
       sessionScope, missingIds, audit: { input: retryInput },
     });
     const rawRetry = await runLiteraryReview(retryInput, requestId + '-missing-retry', sessionScope);
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-output', {
-      stage: input.reviewType === 'style' ? 'style-review' : 'review',
+      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
       requestId: requestId + '-missing-retry', parentRequestId: requestId,
       sessionScope, audit: { response: rawRetry },
     });
@@ -260,7 +260,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
   } catch (error) {
     const retryError = error instanceof Error ? error.message : String(error);
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-failed', {
-      stage: input.reviewType === 'style' ? 'style-review' : 'review',
+      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
       requestId: requestId + '-missing-retry',
       parentRequestId: requestId,
       sessionScope,

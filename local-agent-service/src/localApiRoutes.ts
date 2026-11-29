@@ -287,12 +287,14 @@ function handleTaskPromptPreviews(req: Request, res: Response, url: URL): boolea
     prompts: {
       accuracyReview: literaryPrompts.systemPrompts.accuracyReview,
       styleReview: literaryPrompts.systemPrompts.styleReview,
+      chineseEditorial: literaryPrompts.systemPrompts.chineseEditorial,
       literaryAnalysis: literaryPrompts.systemPrompts.literaryAnalysis,
       contextGraph: DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
     },
     userPromptTemplates: {
       accuracyReview: literaryPrompts.userPromptTemplates.accuracyReview,
       styleReview: literaryPrompts.userPromptTemplates.styleReview,
+      chineseEditorial: literaryPrompts.userPromptTemplates.chineseEditorial,
       literaryAnalysis: literaryPrompts.userPromptTemplates.literaryAnalysis,
       contextGraph: getDefaultContextGraphUserPromptTemplate(),
     },

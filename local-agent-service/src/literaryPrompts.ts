@@ -35,13 +35,15 @@ export function buildLiteraryReviewPrompt(input: {
     'finalTranslation 必须是完整可阅读的修订译文。发现明确错误要纠正，发现有依据的文风问题应作适度修订；如果原稿已妥当则原样返回。保留初译可取之处，禁止添加原文不存在的内容。若片段提供 initialDraft，它只用于比较编辑前后的变化，不是正确答案；source 仍是忠实度判断的最终依据。',
     'style finding 可以带可选字段 dimension=character_voice|register|narrative_style|pacing|chinese_literary_editing、characterId、relatedCharacterId、evidenceSegmentIds。人物声音 finding 必须给出具体 source/draft 片段与画像或人物对证据；不允许凭空增加口头禅、方言、粗口、情绪或修辞。',
     reviewFocus === 'style'
-      ? '本次是独立文风审校阶段：只输出 category=style 的 findings，重点检查人物声音差异、叙述声音、语域、节奏、翻译腔和不自然表达；不要输出 accuracy/terminology findings。finalTranslation 如有文风改进，应给出完整修订译文，但不得改变事实或新增原文没有的信息。'
+      ? body.styleReviewScope === 'voice'
+        ? '本次是独立的人物声音与叙述风格审校阶段：只检查人物语言差异、说话人/听话人归属、关系语域、叙述声音、反讽/幽默和作者有意安排的文学节奏。不要进行一般性的中文润色、翻译腔清理或句法改写；只有问题会改变人物声音或叙述效果时才提出修改。只输出 category=style 的 findings。'
+        : '本次是独立的双语文学表达审校阶段：对照原文和上下文，检查目标语言表达是否自然、准确、有文学质感，重点处理翻译腔、不自然搭配、语序、措辞、语气和句子节奏；同时保留人物声音与叙述风格，不得改变事实。只输出 category=style 的 findings，不输出 accuracy/terminology findings。'
       : reviewFocus === 'combined'
         // 默认合并审校同时检查准确性与文学表达；只有主观偏好才保持 optional，
         // 有证据且确实损害自然度/作者表达效果的风格问题同样需要修复。
         ? '本次是合并审校阶段，必须同时检查准确性与文学表达，不得只修正事实错误而忽略翻译腔、语气、节奏和人物声音，也不得为了文采损害原意。accuracy/terminology 问题必须修复；有明确文本证据、确实损害自然度或作者表达效果的 style 问题也必须修复；只有多种写法都自然准确、差异纯属个人偏好时才标 optional。finalTranslation 必须是完整译文：保留初译中已经准确、有力的表达，只修改确有必要的问题；不要为体现审校工作而重写整段。'
         : '本次是准确性与专名审校阶段：只输出 accuracy 或 terminology findings，修复可核验的误译、漏译、增译、否定/指代错误和规范译名不一致；不要输出 style findings，也不要做纯润色。文风由独立阶段处理。',
-    ...(reviewFocus !== 'accuracy' && /^zh(?:[-_]|$)/i.test(String(body.target || 'zh')) ? [
+    ...(reviewFocus !== 'accuracy' && body.styleReviewScope !== 'voice' && /^zh(?:[-_]|$)/i.test(String(body.target || 'zh')) ? [
       '中文文学编辑（Chinese Literary Editing）是本次文风审校的一部分，不是额外的审校阶段或独立任务。目标是把准确的译文编辑成自然、成熟、符合中文文学阅读习惯的中文；适用于小说、散文、回忆录、传记、文学纪实和随笔，不要把所有作品改成同一种腔调。',
       '重点检查并适度处理：不必要的第一/第二/第三人称代词及“我的/他的”等所属表达；“的、地、得”及其他虚词的冗余或僵硬搭配；英文语序、关系从句、嵌套定语、被动句、名词化和介词结构留下的翻译腔；重复、空泛动词、副词堆叠和不自然词语搭配；句子长度、停顿、衔接和段落节奏。',
       '不要机械删除“我、的、地、得”，也不要以词频或句长作为质量目标。只有在指代清楚、语义不变且中文更自然时才省略或重组；保留必要的所属关系、语气词、修辞性重复、长句、意象、歧义和作者有意安排的节奏。',
