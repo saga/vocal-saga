@@ -30,7 +30,7 @@ type PreparedReview = {
   voiceContext: Record<string, any>;
   contextGraph: Record<string, any> | null;
   reviewFocus: ReviewFocus;
-  styleReviewScope: 'expression' | 'voice';
+  styleReviewScope: 'expression' | 'voice' | 'full';
   chineseMonolingualEdit: boolean;
 };
 
@@ -147,7 +147,7 @@ function prepareReviewInputs(body: any): PreparedReview {
     : body.reviewFocus === 'combined' ? 'combined' : 'accuracy';
   const chineseMonolingualEdit = body.chineseMonolingualEdit === true &&
     reviewFocus === 'style' && /^zh(?:[-_]|$)/i.test(String(body.target || 'zh'));
-  const styleReviewScope = body.styleReviewScope === 'voice' ? 'voice' : 'expression';
+  const styleReviewScope = body.styleReviewScope === 'voice' ? 'voice' : body.styleReviewScope === 'full' ? 'full' : 'expression';
   return { segments, precedingSegments, translationBrief, voiceContext, contextGraph, reviewFocus, styleReviewScope, chineseMonolingualEdit };
 }
 

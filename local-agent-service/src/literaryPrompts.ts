@@ -37,7 +37,9 @@ export function buildLiteraryReviewPrompt(input: {
     reviewFocus === 'style'
       ? body.styleReviewScope === 'voice'
         ? '本次是独立的人物声音与叙述风格审校阶段：只检查人物语言差异、说话人/听话人归属、关系语域、叙述声音、反讽/幽默和作者有意安排的文学节奏。不要进行一般性的中文润色、翻译腔清理或句法改写；只有问题会改变人物声音或叙述效果时才提出修改。只输出 category=style 的 findings。'
-        : '本次是独立的双语文学表达审校阶段：对照原文和上下文，检查目标语言表达是否自然、准确、有文学质感，重点处理翻译腔、不自然搭配、语序、措辞、语气和句子节奏；同时保留人物声音与叙述风格，不得改变事实。只输出 category=style 的 findings，不输出 accuracy/terminology findings。'
+        : body.styleReviewScope === 'full'
+          ? '本次是强档的完整双语文学审校：既要检查目标语言表达的自然度、翻译腔、搭配、措辞、语气与节奏，也要检查人物声音差异、说话人/听话人归属、关系语域、叙述声音、反讽和幽默。准确性与术语错误留给随后独立的终审阶段；本阶段只输出 category=style 的 findings。'
+          : '本次是独立的双语文学表达审校阶段：对照原文和上下文，检查目标语言表达是否自然、准确、有文学质感，重点处理翻译腔、不自然搭配、语序、措辞、语气和句子节奏；同时保留人物声音与叙述风格，不得改变事实。只输出 category=style 的 findings，不输出 accuracy/terminology findings。'
       : reviewFocus === 'combined'
         // 默认合并审校同时检查准确性与文学表达；只有主观偏好才保持 optional，
         // 有证据且确实损害自然度/作者表达效果的风格问题同样需要修复。

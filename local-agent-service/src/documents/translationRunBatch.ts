@@ -382,25 +382,30 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
       await runStyleReview(scope, state, {
         task: 'styleReview', chineseMonolingualEdit: false, styleReviewScope: 'expression',
       });
+      if (store.getRunStatus(projectId, runId) === 'cancelled') return;
     } else {
       // 强档中文：独立的中文单语编辑、人物声音/叙述风格审校，最后双语准确性终审。
       if (targetIsChinese) {
         await runStyleReview(scope, state, {
           task: 'chineseEditorial', chineseMonolingualEdit: true,
         });
+        if (store.getRunStatus(projectId, runId) === 'cancelled') return;
       }
       await runStyleReview(scope, state, {
-        task: 'styleReview', chineseMonolingualEdit: false, styleReviewScope: 'voice',
+        task: 'styleReview', chineseMonolingualEdit: false, styleReviewScope: targetIsChinese ? 'voice' : 'full',
+      });
+      if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+    }
+    await runBilingualReview(scope, state);
+  } catch (error) {
+    if (!state.reviewTaskOutcomes.some((item) => item.task === 'accuracyReview')) {
+      const status = reviewFailureStatus(error);
+      state.reviewTaskOutcomes.push({
+        task: 'accuracyReview', stage: 'accuracy-review', status,
+        reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
+        durationMs: Date.now() - reviewStartedAt,
       });
     }
-    await runBilingualReview(scope, state, reviewStartedAt);
-  } catch (error) {
-    const status = reviewFailureStatus(error);
-    state.reviewTaskOutcomes.push({
-      task: 'accuracyReview', stage: 'accuracy-review', status,
-      reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
-      durationMs: Date.now() - reviewStartedAt,
-    });
     logWarn('document-agent', 'review failed · project=' + projectId + ' · run=' + runId +
       ' · batch=' + batchIndex + '/' + batches.length +
       ' · strength=' + scope.reviewStrength +
@@ -686,10 +691,14 @@ function recordReviewTaskUsage(
 async function runBilingualReview(
   scope: RunBatchScope,
   state: BatchReviewState,
-  reviewStartedAt: number,
 ): Promise<boolean> {
   const { store, projectId, runId } = scope;
   const { batchContext, batchIndex, batch, translations, translationBrief } = state;
+  const accuracyStartedAt = Date.now();
+  store.appendEvent(projectId, runId, 'stage.started', {
+    stage: 'accuracy-review', task: 'accuracyReview', batchIndex,
+    timeoutMs: REVIEW_TIMEOUT_MS, reviewStrength: scope.reviewStrength, label: '双语准确性与术语终审',
+  });
   const reviewScope = buildDocumentBatchSessionScope({
     projectId, runId,
     promptRevisionId: batchContext.run.promptRevisionId,
@@ -698,7 +707,9 @@ async function runBilingualReview(
     translationMode: batchContext.run.translationMode,
     memoryRevisionId: batchContext.memoryRevisionId || 'no-memory',
   });
-  const result = await runLiteraryReviewWithMissingRetry({
+  let result: any;
+  try {
+    result = await runLiteraryReviewWithMissingRetry({
     projectId, runId,
     reviewType: 'accuracy-terminology',
     reviewTask: 'accuracyReview',
@@ -717,7 +728,15 @@ async function runBilingualReview(
       initialDraft: state.initialDrafts.get(item.id),
       kind: item.kind, contextPath: item.contextPath,
     })),
-  }, runId + '-accuracy-review-' + batchIndex, reviewScope);
+    }, runId + '-accuracy-review-' + batchIndex, reviewScope);
+  } catch (error) {
+    state.reviewTaskOutcomes.push({
+      task: 'accuracyReview', stage: 'accuracy-review', status: reviewFailureStatus(error),
+      reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
+      durationMs: Date.now() - accuracyStartedAt,
+    });
+    throw error;
+  }
 
   if (store.getRunStatus(projectId, runId) === 'cancelled') {
     restoreInitialDrafts(state);
@@ -794,9 +813,9 @@ async function runBilingualReview(
   state.reviewTaskOutcomes.push({
     task: 'accuracyReview', stage: 'accuracy-review', status,
     reviewedCount: coveredIds.size, missingIds: missingList,
-    durationMs: Date.now() - reviewStartedAt,
+    durationMs: Date.now() - accuracyStartedAt,
   });
-  emitReviewOutcome(scope, state, result, candidates.length, reviewStartedAt);
+  emitReviewOutcome(scope, state, result, candidates.length, accuracyStartedAt);
   return true;
 }
 

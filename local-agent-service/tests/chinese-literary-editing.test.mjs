@@ -17,14 +17,32 @@ const base = {
   contextGraph: null,
 };
 
-test('Chinese style review includes Chinese literary editing without creating a separate review focus', () => {
-  const { systemPrompt } = buildLiteraryReviewPrompt({ ...base, reviewFocus: 'style' });
-  assert.match(systemPrompt, /Chinese Literary Editing/);
-  assert.match(systemPrompt, /不必要的第一\/第二\/第三人称代词/);
-  assert.match(systemPrompt, /“的、地、得”/);
-  assert.match(systemPrompt, /英文语序/);
-  assert.match(systemPrompt, /chinese_literary_editing/);
-  assert.match(systemPrompt, /不得.*新增原文没有的信息/);
+test('bilingual expression review and character-voice review have separate scopes', () => {
+  const expression = buildLiteraryReviewPrompt({
+    ...base, body: { ...base.body, styleReviewScope: 'expression' }, reviewFocus: 'style',
+  }).systemPrompt;
+  assert.match(expression, /双语文学表达审校阶段/);
+  assert.match(expression, /Chinese Literary Editing/);
+  assert.match(expression, /不必要的第一\/第二\/第三人称代词/);
+  assert.match(expression, /“的、地、得”/);
+  assert.match(expression, /英文语序/);
+  assert.match(expression, /chinese_literary_editing/);
+
+  const voice = buildLiteraryReviewPrompt({
+    ...base, body: { ...base.body, styleReviewScope: 'voice' }, reviewFocus: 'style',
+  }).systemPrompt;
+  assert.match(voice, /人物声音与叙述风格审校阶段/);
+  assert.doesNotMatch(voice, /Chinese Literary Editing/);
+  assert.doesNotMatch(voice, /“的、地、得”/);
+});
+
+test('strong non-Chinese style review combines literary expression and voice without Chinese-only instructions', () => {
+  const { systemPrompt } = buildLiteraryReviewPrompt({
+    ...base, body: { ...base.body, target: 'ja', styleReviewScope: 'full' }, reviewFocus: 'style',
+  });
+  assert.match(systemPrompt, /完整双语文学审校/);
+  assert.match(systemPrompt, /人物声音差异/);
+  assert.doesNotMatch(systemPrompt, /Chinese Literary Editing/);
 });
 
 test('Chinese literary editing is not injected into non-Chinese style review', () => {
@@ -171,4 +189,16 @@ test('Chinese editorial profiles are default-adopted and can be explicitly rejec
     ...base, evidenceRefs: [],
   }, 'reject', 'revision-1');
   assert.equal(rejectedWithoutEvidence.status, 'rejected');
+});
+
+
+test('independent Chinese editorial prompt preview is generated without source text', () => {
+  const { systemPrompt, prompt } = buildChineseLiteraryEditingPrompt({
+    body: { target: 'zh' },
+    segments: [{ id: 'p1', draft: '只输入译文。', source: 'SOURCE_SECRET' }],
+    voiceContext: {},
+  });
+  assert.match(systemPrompt, /不会收到外文原文/);
+  assert.match(prompt, /只输入译文/);
+  assert.doesNotMatch(prompt, /SOURCE_SECRET/);
 });
