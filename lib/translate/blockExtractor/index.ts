@@ -21,6 +21,7 @@
 
 import { collectBlocks, getXPath } from './walker';
 import { normalizeBlockText } from './rules';
+import { assertUniqueBlockIds } from '../blockIdGuard';
 import type { TextBlock } from './types';
 import type { WalkerCounters } from './constants';
 
@@ -193,6 +194,7 @@ export function buildNodeMap(
   blocks: TextBlock[],
   root: Document
 ): Map<string, Node> {
+  assertUniqueBlockIds(blocks, 'buildNodeMap');
   const map = new Map<string, Node>();
   for (const block of blocks) {
     const node = findBlockNode(block, root);

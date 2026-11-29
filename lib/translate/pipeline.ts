@@ -15,6 +15,7 @@
 import { prepareDocument } from './contentHelper';
 import { buildChunks, mergeSegmentTranslations, type Chunk } from './chunkBuilder';
 import { extractBlocksFromMarkedHtml, type TextBlock } from './blockExtractor';
+import { assertUniqueBlockIds } from './blockIdGuard';
 import {
   buildRetryChunk,
   diffMissingIds,
@@ -705,6 +706,7 @@ async function runTranslationPipeline(
   // 回填：一次性 querySelectorAll 建 Map → O(1) 查找（原实现 O(blocks × N)）
   const tApply = performance.now();
   const { applyBlockTranslation, applyInlineTranslation } = await import('./translationDisplay');
+  assertUniqueBlockIds(blocks, 'pipeline blockMap');
   const blockMap = new Map<string, Element>();
   doc.querySelectorAll('[data-fanyi-block-id]').forEach((el) => {
     const id = el.getAttribute('data-fanyi-block-id');
