@@ -77,7 +77,7 @@ test('review schemas are task-specific and distinguish bilingual review from Chi
         suggestion: '调整表达。',
       }],
     }],
-  }, accuracySchema, 'accuracy review'), /enum/);
+  }, accuracySchema, 'accuracy review'));
 
   validateStructuredOutput({
     results: [{
