@@ -53,7 +53,7 @@ test('Chinese literary editing is not injected into non-Chinese style review', (
   });
   assert.doesNotMatch(systemPrompt, /Chinese Literary Editing/);
   assert.doesNotMatch(systemPrompt, /“的、地、得”/);
-  assert.match(systemPrompt, /人物声音差异/);
+  assert.match(systemPrompt, /人物声音与叙述风格审校阶段/);
 });
 
 test('accuracy review does not receive Chinese copyediting instructions', () => {

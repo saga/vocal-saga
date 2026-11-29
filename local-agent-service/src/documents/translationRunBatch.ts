@@ -464,6 +464,10 @@ async function runDeterministicReview(scope: RunBatchScope, state: BatchReviewSt
   const { store, projectId, runId } = scope;
   const { batchContext, batchIndex, translations } = state;
   const startedAt = Date.now();
+  store.appendEvent(projectId, runId, 'stage.started', {
+    stage: 'deterministic-review', batchIndex, reviewStrength: scope.reviewStrength,
+    label: '本地确定性检查', modelCalls: 0,
+  });
   const findings = buildDeterministicBatchReview({
     items: state.reviewedItems,
     translations,
