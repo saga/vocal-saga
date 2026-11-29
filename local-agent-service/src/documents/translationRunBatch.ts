@@ -51,10 +51,13 @@ interface BatchReviewState {
   translationBrief: TranslationBrief | null;
   reviewVoiceContext: any;
   failedIds: string[];
-  /** 中文单语编辑是否已作为预备阶段跑过；决定双语审校失败时是否补跑文风审校。 */
-  styleReviewAttempted: boolean;
-  /** 目标语为中文且强度为「强」时，文风审校先以单语编辑身份跑一轮。 */
-  chineseMonolingualEdit: boolean;
+  /** 文风/编辑候选仅暂存，等待最后的双语准确性终审验证后再提交。 */
+  pendingStyleCandidateIds: Set<string>;
+  pendingStyleFindings: Array<{ segmentId: string; finding: Record<string, any> }>;
+  reviewTaskOutcomes: Array<{
+    task: string; stage: string; status: 'completed' | 'partial' | 'failed' | 'timeout';
+    reviewedCount: number; missingIds: string[]; durationMs: number;
+  }>;
 }
 
 /** 单批次翻译流程：构建 brief、有界重试、保存候选与 context delta、调度审校。 */
@@ -186,8 +189,9 @@ export async function processBatch(
     translationBrief,
     reviewVoiceContext: null,
     failedIds,
-    styleReviewAttempted: false,
-    chineseMonolingualEdit: false,
+    pendingStyleCandidateIds: new Set<string>(),
+    pendingStyleFindings: [],
+    reviewTaskOutcomes: [],
   });
   if (scope.detachReviews) {
     // 这里不要 await：这次审校还在飞的时候，另一个翻译批次就该能开跑。
@@ -326,7 +330,7 @@ function saveBatchContextDelta(
  */
 async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Promise<void> {
   const { store, projectId, runId, batches } = scope;
-  const { batchContext, batchIndex, batch, translations, failedIds } = state;
+  const { batchContext, batchIndex, translations, failedIds } = state;
   if (store.getRunStatus(projectId, runId) === 'cancelled') {
     store.appendEvent(projectId, runId, 'review.discarded', {
       batchIndex, reason: 'cancelled before reviewer started',
@@ -336,126 +340,161 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
   if (!state.reviewedItems.length) {
     store.appendEvent(projectId, runId, 'batch.completed', {
       batchIndex, batchCount: batches.length, candidateCount: translations.size,
-      failedIds, reviewCompleted: true,
+      failedIds, reviewCompleted: false, reviewStatus: 'partial',
+      reviewReason: 'no-translated-segments',
     });
     return;
   }
 
-  // 「弱」档：不发模型请求，只做确定性检查，因此不占会话槽位、也不阻塞翻译。
-  if (scope.reviewStrength === 'weak') {
-    await runDeterministicReview(scope, state);
-    return;
-  }
-
-  // 文学审校不能用长度、标点或大写字母启发式跳过短句；短句、留白和对白本身
-  // 可能承载关键语气与节奏。medium 默认一次合并审校覆盖本批全部有效译文。
   state.reviewTargets = selectModelReviewTargets(state.reviewedItems, scope.reviewStrength);
-
-  store.appendEvent(projectId, runId, 'stage.started', {
-    stage: 'review', batchIndex, timeoutMs: REVIEW_TIMEOUT_MS,
-    reviewStrength: scope.reviewStrength,
-    label: scope.reviewStrength === 'medium' ? '合并审校' : '文学审校',
-  });
   const reviewStartedAt = Date.now();
   state.reviewVoiceContext = state.translationBrief?.voiceContext || buildProjectVoiceContext(
     batchContext.memory,
     state.reviewedItems.map((item) => ({ id: item.id, text: item.text, contextPath: item.contextPath })),
-    batch[0]?.contextPath || batchContext.project.title,
+    state.batch[0]?.contextPath || batchContext.project.title,
     state.precedingSegments,
   );
   appendReviewContextEvent(scope, state);
 
-  // 中文单语编辑是「强」档独有的预备阶段；「中」档把它并进合并审校的双语调用里。
-  state.chineseMonolingualEdit = scope.reviewStrength === 'strong' &&
-    /^zh(?:[-_]|$)/i.test(String(batchContext.run.targetLang || ''));
-  // 中文编辑必须排在双语审校之前：后者要拿改过的中文候选
-  // 去对照源文。其它目标语保持原来的顺序。
-  if (state.chineseMonolingualEdit) await runStyleReview(scope, state);
-
-  // 审校中途被丢弃时，本批不发 batch.completed：Run 已离开活跃状态，终结事件由 Run 级流程负责。
-  let settled = false;
-  try {
-    settled = await runBilingualReview(scope, state, reviewStartedAt);
-  } catch (error) {
-    // 审校是质量改进，不是翻译进度的闸门。
-    // 审校失败以前只写 project_events，文件日志里完全看不到；批次「跑完了但没审」时
-    // 只能靠打开 DB 才知道。这里补一行，带上强度档位与失败原因。
-    if (store.getRunStatus(projectId, runId) !== 'cancelled') {
-      logWarn('document-agent', 'review failed · project=' + projectId + ' · run=' + runId +
-        ' · batch=' + batchIndex + '/' + batches.length +
-        ' · strength=' + scope.reviewStrength +
-        ' · segments=' + state.reviewTargets.length +
-        ' · durationMs=' + (Date.now() - reviewStartedAt) +
-        ' · error=' + summarizeError(error));
-    }
-    try {
-      // 双语审校整体失败时，丢掉所有暂定的纯中文编辑。
-      // 已落盘的初译候选原样保留，之后会自动定稿。
-      restoreInitialDrafts(state);
-      if (store.getRunStatus(projectId, runId) !== 'cancelled') {
-        store.appendEvent(projectId, runId, 'stage.warning', {
-          stage: 'review', batchIndex,
-          warning: '审校失败，已保留有效初译，不影响本批翻译候选：' +
-            (error instanceof Error ? error.message : String(error)),
-          durationMs: Date.now() - reviewStartedAt,
-        });
-      }
-    } catch (persistError) {
-      logError('document-agent', 'failed to persist review warning · ' + (persistError instanceof Error ? persistError.message : String(persistError)));
-    }
-    if (!state.styleReviewAttempted && scope.reviewStrength === 'strong' && store.getRunStatus(projectId, runId) !== 'cancelled') {
-      await runStyleReview(scope, state);
-    }
-    settled = true;
-  }
-  if (!settled) return;
-
-  // batch.completed 仍然是批次的终态事件，只在审校落定之后才发。
-  if (store.getRunStatus(projectId, runId) !== 'cancelled') {
-    store.appendEvent(projectId, runId, 'batch.completed', {
-      batchIndex,
-      batchCount: batches.length,
-      candidateCount: translations.size,
-      failedIds,
-      reviewCompleted: true,
+  // 三个强度都运行本地确定性检查；它只产生可追溯 findings，不直接改写译文。
+  const deterministicComplete = await runDeterministicReview(scope, state);
+  if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+  if (!deterministicComplete) {
+    state.reviewTaskOutcomes.push({
+      task: 'deterministic', stage: 'deterministic-review', status: 'partial',
+      reviewedCount: 0, missingIds: state.reviewedItems.map((item) => item.id), durationMs: 0,
     });
   }
+  if (scope.reviewStrength === 'weak') {
+    emitBatchReviewCompleted(scope, state);
+    return;
+  }
+
+  const targetIsChinese = /^zh(?:[-_]|$)/i.test(String(batchContext.run.targetLang || ''));
+  try {
+    if (scope.reviewStrength === 'medium') {
+      // 中档：先做双语文学表达审校，再做独立准确性/术语终审。
+      await runStyleReview(scope, state, {
+        task: 'styleReview', chineseMonolingualEdit: false, styleReviewScope: 'expression',
+      });
+      if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+    } else {
+      // 强档中文：独立的中文单语编辑、人物声音/叙述风格审校，最后双语准确性终审。
+      if (targetIsChinese) {
+        await runStyleReview(scope, state, {
+          task: 'chineseEditorial', chineseMonolingualEdit: true,
+        });
+        if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+      }
+      await runStyleReview(scope, state, {
+        task: 'styleReview', chineseMonolingualEdit: false, styleReviewScope: targetIsChinese ? 'voice' : 'full',
+      });
+      if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+    }
+    await runBilingualReview(scope, state);
+  } catch (error) {
+    if (!state.reviewTaskOutcomes.some((item) => item.task === 'accuracyReview')) {
+      const status = reviewFailureStatus(error);
+      state.reviewTaskOutcomes.push({
+        task: 'accuracyReview', stage: 'accuracy-review', status,
+        reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
+        durationMs: Date.now() - reviewStartedAt,
+      });
+    }
+    logWarn('document-agent', 'review failed · project=' + projectId + ' · run=' + runId +
+      ' · batch=' + batchIndex + '/' + batches.length +
+      ' · strength=' + scope.reviewStrength +
+      ' · segments=' + state.reviewTargets.length +
+      ' · durationMs=' + (Date.now() - reviewStartedAt) +
+      ' · error=' + summarizeError(error));
+    restoreInitialDrafts(state);
+    if (state.pendingStyleFindings.length && store.getRunStatus(projectId, runId) !== 'cancelled') {
+      const pendingFindings = state.pendingStyleFindings.map(({ segmentId, finding }) => {
+        const pending: Record<string, any> = { ...finding, applicationStatus: 'pending' };
+        delete pending.applicationMethod;
+        return { segmentId, finding: pending };
+      });
+      store.saveCandidates(projectId, runId, [], pendingFindings);
+    }
+    if (store.getRunStatus(projectId, runId) !== 'cancelled') {
+      store.appendEvent(projectId, runId, 'stage.warning', {
+        stage: 'accuracy-review', batchIndex,
+        warning: '准确性终审失败，未通过终审的文学编辑修改已回退，保留初译：' +
+          (error instanceof Error ? error.message : String(error)),
+        durationMs: Date.now() - reviewStartedAt,
+      });
+    }
+  }
+  emitBatchReviewCompleted(scope, state);
+}
+
+/** 审校终态以最后的准确性终审为准；任何未完成子任务都会使结果降为 partial。 */
+function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState): void {
+  const { store, projectId, runId, batches, reviewStrength } = scope;
+  if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+  const accuracy = state.reviewTaskOutcomes.find((item) => item.task === 'accuracyReview');
+  let reviewStatus: 'completed' | 'partial' | 'failed' | 'timeout' = 'completed';
+  if (reviewStrength !== 'weak') {
+    if (!accuracy || accuracy.status === 'failed') reviewStatus = 'failed';
+    else if (accuracy.status === 'timeout') reviewStatus = 'timeout';
+    else if (accuracy.status === 'partial' || state.reviewTaskOutcomes.some((item) => item.status !== 'completed')) {
+      reviewStatus = 'partial';
+    }
+  } else if (state.reviewTaskOutcomes.some((item) => item.status !== 'completed')) {
+    reviewStatus = 'partial';
+  }
+  store.appendEvent(projectId, runId, 'batch.completed', {
+    batchIndex: state.batchIndex,
+    batchCount: batches.length,
+    candidateCount: state.translations.size,
+    failedIds: state.failedIds,
+    reviewCompleted: reviewStatus === 'completed',
+    reviewStatus,
+    reviewStages: state.reviewTaskOutcomes,
+  });
+}
+
+function reviewFailureStatus(error: unknown): 'failed' | 'timeout' {
+  const message = error instanceof Error ? error.message : String(error);
+  return /timeout|timed out|超时/i.test(message) ? 'timeout' : 'failed';
 }
 
 /** 「弱」档的确定性审校：不占会话槽位，只落 finding，不改候选。 */
-async function runDeterministicReview(scope: RunBatchScope, state: BatchReviewState): Promise<void> {
-  const { store, projectId, runId, batches } = scope;
-  const { batchContext, batchIndex, translations, failedIds } = state;
-  const deterministicStartedAt = Date.now();
-  const deterministicFindings = buildDeterministicBatchReview({
+async function runDeterministicReview(scope: RunBatchScope, state: BatchReviewState): Promise<boolean> {
+  const { store, projectId, runId } = scope;
+  const { batchContext, batchIndex, translations } = state;
+  const startedAt = Date.now();
+  store.appendEvent(projectId, runId, 'stage.started', {
+    stage: 'deterministic-review', batchIndex, reviewStrength: scope.reviewStrength,
+    label: '本地确定性检查', modelCalls: 0,
+  });
+  const findings = buildDeterministicBatchReview({
     items: state.reviewedItems,
     translations,
     memory: batchContext.memory && typeof batchContext.memory === 'object' ? batchContext.memory : null,
     sourceLang: String(batchContext.run.sourceLang || 'en'),
     targetLang: String(batchContext.run.targetLang || 'zh'),
   });
-  const findingsPersisted = deterministicFindings.length
-    ? store.saveFindings(projectId, runId, deterministicFindings)
-    : true;
-  if (!findingsPersisted) {
+  const persisted = findings.length ? store.saveFindings(projectId, runId, findings) : true;
+  if (!persisted) {
     store.appendEvent(projectId, runId, 'review.discarded', {
       batchIndex, stage: 'deterministic-review',
       reason: 'Run left active state before deterministic finding commit',
-      findingCount: deterministicFindings.length,
+      findingCount: findings.length,
     });
-    return;
+    return false;
   }
+  const durationMs = Date.now() - startedAt;
   store.appendEvent(projectId, runId, 'stage.completed', {
     stage: 'deterministic-review', batchIndex,
-    reviewStrength: scope.reviewStrength, modelCalls: 0, findingCount: deterministicFindings.length,
-    durationMs: Date.now() - deterministicStartedAt,
+    reviewStrength: scope.reviewStrength, modelCalls: 0,
+    reviewedCount: state.reviewedItems.length, findingCount: findings.length, durationMs,
   });
-  if (store.getRunStatus(projectId, runId) !== 'cancelled') {
-    store.appendEvent(projectId, runId, 'batch.completed', {
-      batchIndex, batchCount: batches.length, candidateCount: translations.size,
-      failedIds, reviewCompleted: true,
-    });
-  }
+  state.reviewTaskOutcomes.push({
+    task: 'deterministic', stage: 'deterministic-review', status: 'completed',
+    reviewedCount: state.reviewedItems.length, missingIds: [], durationMs,
+  });
+  return true;
 }
 
 /** 审校上下文规模的诊断事件：哪一路记忆被注入、注入了多少条。 */
@@ -484,31 +523,49 @@ function appendReviewContextEvent(scope: RunBatchScope, state: BatchReviewState)
 }
 
 /** 中文单语编辑 / 文风审校：失败只降级为警告，绝不撤销已入库的准确性译文。 */
-async function runStyleReview(scope: RunBatchScope, state: BatchReviewState): Promise<void> {
+type StyleReviewOptions = {
+  task: 'chineseEditorial' | 'styleReview';
+  chineseMonolingualEdit: boolean;
+  styleReviewScope?: 'expression' | 'voice' | 'full';
+};
+
+/** 独立执行一个表达/人物声音/中文编辑子任务；修改只暂存，不提前写入候选库。 */
+async function runStyleReview(
+  scope: RunBatchScope,
+  state: BatchReviewState,
+  options: StyleReviewOptions,
+): Promise<void> {
   const { store, projectId, runId } = scope;
   const { batchContext, batchIndex, batch, reviewedItems, translations, initialDrafts, translationBrief } = state;
-  if (scope.reviewStrength !== 'strong') return;
   if (store.getRunStatus(projectId, runId) === 'cancelled') return;
-  state.styleReviewAttempted = true;
-  const styleStartedAt = Date.now();
-  const chineseMonolingualEdit = /^zh(?:[-_]|$)/i.test(String(batchContext.run.targetLang || ''));
+  const startedAt = Date.now();
+  const task = options.task;
+  const stage = task === 'chineseEditorial'
+    ? 'chinese-literary-editing'
+    : options.styleReviewScope === 'voice' ? 'style-review-voice'
+      : options.styleReviewScope === 'full' ? 'style-review-full' : 'style-review-expression';
+  const label = task === 'chineseEditorial'
+    ? '中文单语文学编辑'
+    : options.styleReviewScope === 'voice' ? '人物声音与叙述风格审校'
+      : options.styleReviewScope === 'full' ? '双语文学表达与人物声音审校' : '双语文学表达审校';
   try {
     store.appendEvent(projectId, runId, 'stage.started', {
-      stage: 'style-review', batchIndex, timeoutMs: REVIEW_TIMEOUT_MS,
-      label: chineseMonolingualEdit ? '中文单语文学编辑' : '人物声音与文风审校',
+      stage, batchIndex, timeoutMs: REVIEW_TIMEOUT_MS, reviewStrength: scope.reviewStrength, label,
     });
-    const styleScope = buildDocumentBatchSessionScope({
+    const taskScope = buildDocumentBatchSessionScope({
       projectId,
-      runId: runId + '-style',
+      runId: runId + '-' + stage,
       promptRevisionId: batchContext.run.promptRevisionId,
       role: 'review',
       batchIndex,
       translationMode: batchContext.run.translationMode,
       memoryRevisionId: batchContext.memoryRevisionId || 'no-memory',
     });
-    const styleReview = await runLiteraryReviewWithMissingRetry({
+    const result = await runLiteraryReviewWithMissingRetry({
       projectId, runId,
-      reviewType: 'style',
+      reviewType: task === 'chineseEditorial' ? 'chinese-editorial' : 'style',
+      reviewTask: task,
+      styleReviewScope: options.styleReviewScope,
       taskProfiles: batchContext.prompt.config?.taskProfiles || {},
       chapterTitle: batch[0]?.contextPath || batchContext.project.title,
       target: batchContext.run.targetLang,
@@ -519,127 +576,152 @@ async function runStyleReview(scope: RunBatchScope, state: BatchReviewState): Pr
       voiceContext: state.reviewVoiceContext,
       translationBrief: translationBrief || undefined,
       reviewFocus: 'style',
-      chineseMonolingualEdit,
+      chineseMonolingualEdit: options.chineseMonolingualEdit,
       segments: reviewedItems.map((item) => ({
         id: item.id, source: item.text, draft: translations.get(item.id)!,
         kind: item.kind, contextPath: item.contextPath,
       })),
-    }, runId + '-style-review-' + batchIndex, styleScope);
+    }, runId + '-' + stage + '-' + batchIndex, taskScope);
 
     if (store.getRunStatus(projectId, runId) === 'cancelled') {
       store.appendEvent(projectId, runId, 'review.discarded', {
-        batchIndex, stage: 'style-review', reason: 'cancelled while reviewer was in flight',
+        batchIndex, stage, reason: 'cancelled while reviewer was in flight',
       });
       return;
     }
-    const chineseEditorialMode = styleReview.editorialMode === 'chinese-monolingual';
-    const styleFindings = (styleReview.findings || [])
+
+    const chineseEditorialMode = result.editorialMode === 'chinese-monolingual';
+    const stageFindings = (result.findings || [])
       .filter((finding: any) => finding.category === 'style')
-      .map((finding: any) => ({
-        segmentId: finding.id,
-        finding: {
+      .map((finding: any) => {
+        const staged = {
           ...finding,
+          task,
           ...(chineseEditorialMode ? { editorialMode: 'chinese-monolingual' } : {}),
-        },
-      }));
-    // 中文单语编辑尚未经过原文对照，先只保存 finding；其他语言的 Reviewer 已同时
-    // 对照原文，只有带有对应、已验证 style finding 的完整修订才自动写成新候选。
-    const styleCandidates = selectVerifiedStyleReviewCandidates(
-      styleReview,
-      translations,
-      reviewedItems.map((item) => item.id),
-    );
-    const styleFindingsPersisted = store.saveCandidates(projectId, runId, styleCandidates, styleFindings);
-    if (!styleFindingsPersisted) {
-      store.appendEvent(projectId, runId, 'review.discarded', {
-        batchIndex, stage: 'style-review', reason: 'Run left active state before atomic candidate/finding commit',
-        candidateCount: styleCandidates.length, findingCount: styleFindings.length,
+          applicationStatus: 'pending',
+        };
+        delete staged.applicationMethod;
+        return { segmentId: finding.id, finding: staged };
       });
-      return;
+    state.pendingStyleFindings.push(...stageFindings);
+
+    const styleCandidates = selectVerifiedStyleReviewCandidates(
+      result, translations, reviewedItems.map((item) => item.id),
+    );
+    for (const item of styleCandidates) {
+      translations.set(item.segmentId, item.text);
+      state.pendingStyleCandidateIds.add(item.segmentId);
     }
-    for (const item of styleCandidates) translations.set(item.segmentId, item.text);
-    // 中文单语编辑的候选先交给后续双语准确性审校；验证通过后由
-    // markChineseEditorialFindingsReviewed 更新本 Run 的候选，不要求用户点击采纳。
     if (chineseEditorialMode) {
-      for (const [id, edited] of Object.entries(styleReview.translations || {})) {
+      for (const [id, edited] of Object.entries(result.translations || {})) {
         if (typeof edited === 'string' && edited.trim() && reviewedItems.some((item) => item.id === id)) {
           translations.set(id, edited);
-          if (edited !== initialDrafts.get(id)) state.chineseEditorialCandidateIds.add(id);
+          if (edited !== initialDrafts.get(id)) {
+            state.chineseEditorialCandidateIds.add(id);
+            state.pendingStyleCandidateIds.add(id);
+          }
         }
       }
     }
-    const styleReviewedIds = Array.isArray(styleReview.reviewedIds) ? styleReview.reviewedIds : [];
-    const chineseEditorialChangedIds = chineseEditorialMode
-      ? styleReviewedIds.filter((id: string) =>
-          typeof styleReview.translations?.[id] === 'string' &&
-          styleReview.translations[id] !== initialDrafts.get(id))
-      : [];
-    const chineseEditorialUnchangedCount = chineseEditorialMode
-      ? Math.max(0, styleReviewedIds.length - chineseEditorialChangedIds.length) : 0;
-    store.appendEvent(projectId, runId, 'stage.completed', {
-      stage: 'style-review', batchIndex,
-      editorialMode: styleReview.editorialMode || null,
-      ...(chineseEditorialMode ? {
-        chineseEditorialMetrics: {
-          reviewedCount: styleReviewedIds.length,
-          editedCount: chineseEditorialChangedIds.length,
-          unchangedCount: chineseEditorialUnchangedCount,
-          uncoveredCount: Array.isArray(styleReview.missingIds) ? styleReview.missingIds.length : 0,
-          findingCount: (styleReview.findings || []).filter((item: any) => item.category === 'style').length,
-        },
-      } : {}),
-      reviewedIds: styleReview.reviewedIds,
-      missingIds: styleReview.missingIds,
-      styleFindingCount: (styleReview.findings || []).filter((item: any) => item.category === 'style').length,
-      proposedStyleTranslations: (styleReview.findings || []).filter((item: any) => item.category === 'style' && item.proposedTranslation).length,
-      promptChars: styleReview.promptChars,
-      systemPromptChars: styleReview.systemPromptChars,
-      contextChars: styleReview.contextChars,
-      translationBriefHash: styleReview.translationBriefHash || translationBrief?.contextHash || null,
-      durationMs: Date.now() - styleStartedAt,
+
+    const reviewedIds = Array.isArray(result.reviewedIds) ? result.reviewedIds : [];
+    const missingIds = Array.isArray(result.missingIds) ? result.missingIds : [];
+    const status = missingIds.length || result.retryError ? 'partial' : 'completed';
+    const durationMs = Date.now() - startedAt;
+    state.reviewTaskOutcomes.push({
+      task, stage, status, reviewedCount: reviewedIds.length, missingIds, durationMs,
     });
-    if ((styleReview.missingIds || []).length || styleReview.retryError) {
+    recordReviewTaskUsage(scope, state, result, task, stage, runId + '-' + stage + '-' + batchIndex);
+    store.appendEvent(projectId, runId, 'stage.completed', {
+      stage, task, batchIndex, reviewStrength: scope.reviewStrength,
+      editorialMode: result.editorialMode || null,
+      reviewedIds, missingIds,
+      styleFindingCount: stageFindings.length,
+      proposedStyleTranslations: styleCandidates.length +
+        (chineseEditorialMode ? Array.from(state.chineseEditorialCandidateIds).length : 0),
+      promptChars: result.promptChars,
+      systemPromptChars: result.systemPromptChars,
+      contextChars: result.contextChars,
+      translationBriefHash: result.translationBriefHash || translationBrief?.contextHash || null,
+      status, durationMs,
+    });
+    if (status !== 'completed') {
       store.appendEvent(projectId, runId, 'stage.warning', {
-        stage: 'style-review', batchIndex,
-        warning: '文风审校仍有片段未覆盖：' + (styleReview.missingIds || []).join(', ') +
-          (styleReview.retryError ? '；补审重试失败：' + String(styleReview.retryError).slice(0, 300) : ''),
-        durationMs: Date.now() - styleStartedAt,
+        stage, batchIndex,
+        warning: label + '未覆盖全部片段：' + missingIds.join(', ') +
+          (result.retryError ? '；补审重试失败：' + String(result.retryError).slice(0, 300) : ''),
+        durationMs,
       });
     }
-  } catch (styleError) {
+  } catch (error) {
+    const status = reviewFailureStatus(error);
+    const durationMs = Date.now() - startedAt;
+    state.reviewTaskOutcomes.push({
+      task, stage, status, reviewedCount: 0,
+      missingIds: reviewedItems.map((item) => item.id), durationMs,
+    });
     if (store.getRunStatus(projectId, runId) !== 'cancelled') {
       try {
         store.appendEvent(projectId, runId, 'stage.warning', {
-          stage: 'style-review', batchIndex,
-          warning: '文风审校失败，已保留准确性审校和初译结果：' +
-            (styleError instanceof Error ? styleError.message : String(styleError)),
-          durationMs: Date.now() - styleStartedAt,
+          stage, batchIndex,
+          warning: label + '失败；继续执行后续审校，未通过准确性终审的修改不会采纳：' +
+            (error instanceof Error ? error.message : String(error)),
+          durationMs,
         });
-      } catch { /* The translation result remains durable even if the warning event cannot be written. */ }
+      } catch { /* Keep the original translation available even if warning persistence fails. */ }
     }
   }
+}
+
+/** 将每个模型子任务的实际模型、Thinking、Effort 和 Token 用量写入审计记录。 */
+function recordReviewTaskUsage(
+  scope: RunBatchScope,
+  state: BatchReviewState,
+  result: any,
+  task: 'accuracyReview' | 'styleReview' | 'chineseEditorial',
+  stage: string,
+  requestId: string,
+): void {
+  if (result.usage) addRunUsage(scope.runId, result.usage);
+  if (!result.usageSummary) return;
+  const profile = getCodeBuddyTaskProfile(state.batchContext.prompt.config || {}, task);
+  scope.store.appendEvent(scope.projectId, scope.runId, 'model.usage', {
+    stage, task, batchIndex: state.batchIndex, requestId,
+    provider: state.batchContext.run.provider,
+    model: result.model || null,
+    thinkingMode: profile.thinkingMode,
+    effort: profile.effort,
+    reviewStrength: scope.reviewStrength,
+    ...result.usageSummary,
+  });
 }
 
 /** 双语准确性审校：请求、中文单语编辑的双语复核、候选与 finding 的原子提交。 */
 async function runBilingualReview(
   scope: RunBatchScope,
   state: BatchReviewState,
-  reviewStartedAt: number,
 ): Promise<boolean> {
   const { store, projectId, runId } = scope;
-  const { batchContext, batchIndex, batch, translations, initialDrafts, translationBrief } = state;
+  const { batchContext, batchIndex, batch, translations, translationBrief } = state;
+  const accuracyStartedAt = Date.now();
+  store.appendEvent(projectId, runId, 'stage.started', {
+    stage: 'accuracy-review', task: 'accuracyReview', batchIndex,
+    timeoutMs: REVIEW_TIMEOUT_MS, reviewStrength: scope.reviewStrength, label: '双语准确性与术语终审',
+  });
   const reviewScope = buildDocumentBatchSessionScope({
-    projectId,
-    runId,
+    projectId, runId,
     promptRevisionId: batchContext.run.promptRevisionId,
     role: 'review',
     batchIndex,
     translationMode: batchContext.run.translationMode,
     memoryRevisionId: batchContext.memoryRevisionId || 'no-memory',
   });
-  const review = await runLiteraryReviewWithMissingRetry({
+  let result: any;
+  try {
+    result = await runLiteraryReviewWithMissingRetry({
     projectId, runId,
-    reviewType: scope.reviewStrength === 'medium' ? 'combined-review' : 'accuracy-terminology',
+    reviewType: 'accuracy-terminology',
+    reviewTask: 'accuracyReview',
     taskProfiles: batchContext.prompt.config?.taskProfiles || {},
     chapterTitle: batch[0]?.contextPath || batchContext.project.title,
     target: batchContext.run.targetLang,
@@ -649,60 +731,114 @@ async function runBilingualReview(
     precedingSegments: state.precedingSegments,
     voiceContext: state.reviewVoiceContext,
     translationBrief: translationBrief || undefined,
-    reviewFocus: scope.reviewStrength === 'medium' ? 'combined' : 'accuracy',
+    reviewFocus: 'accuracy',
     segments: state.reviewTargets.map((item) => ({
       id: item.id, source: item.text, draft: translations.get(item.id)!,
-      initialDraft: initialDrafts.get(item.id),
+      initialDraft: state.initialDrafts.get(item.id),
       kind: item.kind, contextPath: item.contextPath,
     })),
-  }, runId + '-review-' + batchIndex, reviewScope);
+    }, runId + '-accuracy-review-' + batchIndex, reviewScope);
+  } catch (error) {
+    state.reviewTaskOutcomes.push({
+      task: 'accuracyReview', stage: 'accuracy-review', status: reviewFailureStatus(error),
+      reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
+      durationMs: Date.now() - accuracyStartedAt,
+    });
+    throw error;
+  }
 
-  // 审校还在飞的时候也可能收到取消。这种情况下，修订后的候选和审校发现
-  // 都不能在 stop 请求之后写进去。
   if (store.getRunStatus(projectId, runId) === 'cancelled') {
     restoreInitialDrafts(state);
     store.appendEvent(projectId, runId, 'review.discarded', {
-      batchIndex, reason: 'cancelled while reviewer was in flight',
+      batchIndex, reason: 'cancelled while accuracy reviewer was in flight',
     });
     return false;
   }
-  const revisedCandidates = collectRevisedCandidates(review, translations);
-  const chineseVerification = verifyChineseEditorialEdits(state, review, revisedCandidates);
-  const reviewFindings = review.findings.map((finding: any) => ({
-    segmentId: finding.id,
-    finding,
+
+  const reviewedIds = new Set<string>(Array.isArray(result.reviewedIds)
+    ? result.reviewedIds.filter((id: unknown): id is string => typeof id === 'string') : []);
+  const missingIds = new Set<string>(Array.isArray(result.missingIds)
+    ? result.missingIds.filter((id: unknown): id is string => typeof id === 'string') : []);
+  const candidates = collectRevisedCandidates(result, state.initialDrafts);
+  const chineseVerification = verifyChineseEditorialEdits(state, result, candidates);
+
+  // Final accuracy result is authoritative. Segments not explicitly covered revert to first-pass translation.
+  for (const item of state.reviewTargets) {
+    const id = item.id;
+    if (!reviewedIds.has(id) || missingIds.has(id)) {
+      const initial = state.initialDrafts.get(id);
+      if (initial !== undefined) translations.set(id, initial);
+    } else if (!state.chineseEditorialCandidateIds.has(id) && typeof result.translations?.[id] === 'string') {
+      translations.set(id, result.translations[id]);
+    }
+  }
+
+  // A style candidate that the accuracy reviewer retained is still a revision against the original draft.
+  for (const id of state.pendingStyleCandidateIds) {
+    if (!reviewedIds.has(id) || missingIds.has(id)) continue;
+    const finalText = translations.get(id);
+    const initial = state.initialDrafts.get(id);
+    if (typeof finalText !== 'string' || initial === undefined) continue;
+    const index = candidates.findIndex((candidate) => candidate.segmentId === id);
+    if (finalText !== initial) {
+      if (index >= 0) candidates[index]!.text = finalText;
+      else candidates.push({ segmentId: id, text: finalText });
+    } else if (index >= 0) {
+      candidates.splice(index, 1);
+    }
+  }
+
+  const coveredIds = new Set(Array.from(reviewedIds).filter((id) => !missingIds.has(id)));
+  const stagedFindings = state.pendingStyleFindings.map(({ segmentId, finding }) => {
+    const finalText = translations.get(segmentId);
+    const verifiedApplied = coveredIds.has(segmentId) &&
+      state.pendingStyleCandidateIds.has(segmentId) &&
+      typeof finding.proposedTranslation === 'string' &&
+      finding.proposedTranslation !== state.initialDrafts.get(segmentId) &&
+      finding.proposedTranslation === finalText;
+    const persistedFinding: Record<string, any> = {
+      ...finding,
+      applicationStatus: verifiedApplied ? 'applied' : 'pending',
+    };
+    if (verifiedApplied) persistedFinding.applicationMethod = 'automatic-verified-style-review';
+    else delete persistedFinding.applicationMethod;
+    return { segmentId, finding: persistedFinding };
+  });
+  const accuracyFindings = (result.findings || []).map((finding: any) => ({
+    segmentId: finding.id, finding,
   }));
-  // 审校修正和支撑它的发现同属一个事务。如果 stop 抢赢了，
-  // 修订后的候选和审计发现都不会落盘。
-  const reviewPersisted = store.saveCandidates(projectId, runId, revisedCandidates, reviewFindings);
-  if (!reviewPersisted) {
+  const findings = [...stagedFindings, ...accuracyFindings];
+
+  if (!store.saveCandidates(projectId, runId, candidates, findings)) {
     restoreInitialDrafts(state);
     store.appendEvent(projectId, runId, 'review.discarded', {
-      batchIndex, reason: 'Run left active state before atomic Reviewer commit',
-      revisedCount: revisedCandidates.length, findingCount: reviewFindings.length,
+      batchIndex, reason: 'Run left active state before atomic final review commit',
+      revisedCount: candidates.length, findingCount: findings.length,
     });
     return false;
   }
-  const revisedCount = revisedCandidates.length;
-  for (const item of revisedCandidates) translations.set(item.segmentId, item.text);
   if (!markChineseEditorialReviewed(scope, state, chineseVerification)) return false;
 
-  emitReviewOutcome(scope, state, review, revisedCount, reviewStartedAt);
-  if (!state.chineseMonolingualEdit && scope.reviewStrength === 'strong') {
-    await runStyleReview(scope, state);
-  }
+  const missingList = Array.from(missingIds);
+  const status = missingList.length || result.retryError ? 'partial' : 'completed';
+  state.reviewTaskOutcomes.push({
+    task: 'accuracyReview', stage: 'accuracy-review', status,
+    reviewedCount: coveredIds.size, missingIds: missingList,
+    durationMs: Date.now() - accuracyStartedAt,
+  });
+  emitReviewOutcome(scope, state, result, candidates.length, accuracyStartedAt);
   return true;
 }
 
 /** 只收「被复核过、未被标记缺失、确实改了」的修订，避免把缺审片段当成新候选。 */
-function collectRevisedCandidates(review: any, translations: Map<string, string>): Array<{ segmentId: string; text: string }> {
+function collectRevisedCandidates(review: any, initialDrafts: Map<string, string>): Array<{ segmentId: string; text: string }> {
   const revisedCandidates: Array<{ segmentId: string; text: string }> = [];
   const reviewedIds = new Set(Array.isArray(review.reviewedIds) ? review.reviewedIds : []);
   const missingIds = new Set(Array.isArray(review.missingIds) ? review.missingIds : []);
   for (const [id, revised] of Object.entries(review.translations || {})) {
-    const draft = translations.get(id);
-    if (!reviewedIds.has(id) || missingIds.has(id) || !draft ||
-        typeof revised !== 'string' || !revised.trim() || revised === draft) continue;
+    const originalDraft = initialDrafts.get(id);
+    if (!reviewedIds.has(id) || missingIds.has(id) || originalDraft === undefined ||
+        typeof revised !== 'string' || !revised.trim() || revised === originalDraft) continue;
     revisedCandidates.push({ segmentId: id, text: revised });
   }
   return revisedCandidates;
@@ -785,10 +921,10 @@ function emitReviewOutcome(
   if (review.usageSummary) {
     const taskProfile = getCodeBuddyTaskProfile(
       batchContext.prompt.config || {},
-      scope.reviewStrength === 'strong' ? 'styleReview' : 'accuracyReview',
+      'accuracyReview',
     );
     store.appendEvent(projectId, runId, 'model.usage', {
-      stage: 'review', batchIndex, requestId: runId + '-review-' + batchIndex,
+      stage: 'accuracy-review', task: 'accuracyReview', batchIndex, requestId: runId + '-accuracy-review-' + batchIndex,
       provider: batchContext.run.provider, model: review.model || null,
       thinkingMode: taskProfile.thinkingMode,
       effort: taskProfile.effort,
@@ -797,7 +933,8 @@ function emitReviewOutcome(
     });
   }
   store.appendEvent(projectId, runId, 'stage.completed', {
-    stage: 'review',
+    stage: 'accuracy-review',
+    task: 'accuracyReview',
     batchIndex,
     reviewStrength: scope.reviewStrength,
     reviewedIds: review.reviewedIds,
@@ -813,7 +950,7 @@ function emitReviewOutcome(
     durationMs: reviewDurationMs,
   });
   // 审校耗时是判断「为什么一批要一分多钟」的第一手依据，必须进文件日志。
-  logInfo('document-agent', 'review done · run=' + runId +
+  logInfo('document-agent', 'accuracy review done · run=' + runId +
     ' · batch=' + batchIndex + '/' + batches.length +
     ' · strength=' + scope.reviewStrength +
     ' · segments=' + state.reviewTargets.length +
@@ -825,8 +962,8 @@ function emitReviewOutcome(
     ' · durationMs=' + reviewDurationMs);
   if ((review.missingIds || []).length || review.retryError) {
     store.appendEvent(projectId, runId, 'stage.warning', {
-      stage: 'review', batchIndex,
-      warning: '准确性/术语审校仍有片段未覆盖：' + (review.missingIds || []).join(', ') +
+      stage: 'accuracy-review', batchIndex,
+      warning: '准确性终审仍有片段未覆盖：' + (review.missingIds || []).join(', ') +
         (review.retryError ? '；补审重试失败：' + String(review.retryError).slice(0, 300) : ''),
       durationMs: Date.now() - reviewStartedAt,
     });
@@ -838,6 +975,10 @@ function emitReviewOutcome(
  * 保证不留下「看似审校过、实则半改」的译文。
  */
 function restoreInitialDrafts(state: BatchReviewState): void {
+  for (const id of state.pendingStyleCandidateIds) {
+    const initial = state.initialDrafts.get(id);
+    if (initial !== undefined) state.translations.set(id, initial);
+  }
   for (const id of state.chineseEditorialCandidateIds) {
     const initial = state.initialDrafts.get(id);
     if (initial !== undefined) state.translations.set(id, initial);

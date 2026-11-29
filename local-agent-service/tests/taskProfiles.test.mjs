@@ -19,6 +19,8 @@ test('literary translation defaults to enabled thinking at low effort', () => {
   assert.deepEqual(codeBuddyThinkingOption(DEFAULT_CODEBUDDY_TASK_PROFILES.accuracyReview), { type: 'adaptive' });
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.effort, 'low');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.styleReview.effort, 'high');
+  assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.chineseEditorial.effort, 'high');
+  assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.chineseEditorial.thinkingMode, 'adaptive');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.contextGraph.effort, 'high');
 });
 
@@ -181,4 +183,19 @@ test('legacy thinking budget values are ignored; only the no-profile fallback st
   const fallback = buildWorkbuddyOptions({ provider: 'workbuddy', model: 'default-model' });
   assert.deepEqual(fallback.thinking, { type: 'enabled' });
   assert.equal(fallback.effort, 'low');
+});
+
+
+test('Chinese literary editing has an independent task profile and preserves existing review profiles', () => {
+  const profiles = normalizeCodeBuddyTaskProfiles({
+    accuracyReview: { thinkingMode: 'enabled', effort: 'medium', model: 'accuracy-model' },
+    styleReview: { thinkingMode: 'adaptive', effort: 'xhigh', model: 'voice-model' },
+    chineseEditorial: { thinkingMode: 'enabled', effort: 'high', model: 'editor-model' },
+  });
+  assert.equal(profiles.accuracyReview.model, 'accuracy-model');
+  assert.equal(profiles.accuracyReview.thinkingMode, 'enabled');
+  assert.equal(profiles.styleReview.model, 'voice-model');
+  assert.equal(profiles.styleReview.effort, 'xhigh');
+  assert.equal(profiles.chineseEditorial.model, 'editor-model');
+  assert.equal(profiles.chineseEditorial.thinkingMode, 'enabled');
 });

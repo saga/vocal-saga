@@ -6,7 +6,7 @@
  * Prompt 装配（literaryPrompts）与审校执行（literaryReviewRun）。
  * 这里只保留出口与内置 Prompt 预览，引用方无需感知拆分。
  */
-import { buildLiteraryReviewPrompt } from './literaryPrompts.ts';
+import { buildChineseLiteraryEditingPrompt, buildLiteraryReviewPrompt } from './literaryPrompts.ts';
 import { DEFAULT_LITERARY_ANALYSIS_SYSTEM_PROMPT, DEFAULT_LITERARY_ANALYSIS_USER_PROMPT_TEMPLATE } from './literarySchemas.ts';
 
 export {
@@ -35,8 +35,8 @@ export { runLiteraryReview } from './literaryReviewRun.ts';
  * @returns 系统 Prompt 与用户 Prompt 模板预览。
  */
 export function getDefaultLiteraryTaskPromptPreviews(): {
-  systemPrompts: { literaryAnalysis: string; accuracyReview: string; styleReview: string };
-  userPromptTemplates: { literaryAnalysis: string; accuracyReview: string; styleReview: string };
+  systemPrompts: { literaryAnalysis: string; accuracyReview: string; styleReview: string; chineseEditorial: string };
+  userPromptTemplates: { literaryAnalysis: string; accuracyReview: string; styleReview: string; chineseEditorial: string };
 } {
   const previewSegment = [{
     id: '{{SEGMENT_ID}}',
@@ -53,17 +53,24 @@ export function getDefaultLiteraryTaskPromptPreviews(): {
     contextGraph: { templatePlaceholder: '{{CONTEXT_GRAPH_JSON}}' },
   };
   const accuracy = buildLiteraryReviewPrompt({ ...common, reviewFocus: 'accuracy' });
-  const style = buildLiteraryReviewPrompt({ ...common, reviewFocus: 'style' });
+  const style = buildLiteraryReviewPrompt({ ...common, reviewFocus: 'style', body: { ...common.body, styleReviewScope: 'voice' } });
+  const chineseEditorial = buildChineseLiteraryEditingPrompt({
+    body: { target: 'zh' },
+    segments: [{ id: '{{SEGMENT_ID}}', draft: '{{DRAFT_TRANSLATION}}', kind: 'paragraph' }],
+    voiceContext: { templatePlaceholder: '{{TARGET_LANGUAGE_VOICE_CONTEXT_JSON}}' },
+  });
   return {
     systemPrompts: {
       literaryAnalysis: DEFAULT_LITERARY_ANALYSIS_SYSTEM_PROMPT,
       accuracyReview: accuracy.systemPrompt,
       styleReview: style.systemPrompt,
+      chineseEditorial: chineseEditorial.systemPrompt,
     },
     userPromptTemplates: {
       literaryAnalysis: DEFAULT_LITERARY_ANALYSIS_USER_PROMPT_TEMPLATE,
       accuracyReview: accuracy.prompt,
       styleReview: style.prompt,
+      chineseEditorial: chineseEditorial.prompt,
     },
   };
 }

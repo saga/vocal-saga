@@ -7,6 +7,7 @@ export type CodeBuddyTaskKey =
   | 'translation'
   | 'accuracyReview'
   | 'styleReview'
+  | 'chineseEditorial'
   | 'literaryAnalysis'
   | 'contextGraph';
 
@@ -72,6 +73,13 @@ export const DEFAULT_CODEBUDDY_TASK_PROFILES: CodeBuddyTaskProfiles = {
     effort: 'medium',
   },
   styleReview: {
+    ...common,
+    model: 'deepseek-v4.1-flash',
+    fallbackModel: 'hy3',
+    thinkingMode: 'adaptive',
+    effort: 'high',
+  },
+  chineseEditorial: {
     ...common,
     model: 'deepseek-v4.1-flash',
     fallbackModel: 'hy3',
@@ -151,7 +159,7 @@ export function normalizeCodeBuddyTaskProfile(
 }
 
 /**
- * 将外部配置归一化为五类任务（translation/accuracyReview/styleReview/literaryAnalysis/contextGraph）的完整 profile，
+ * 将外部配置归一化为六类任务（translation/accuracyReview/styleReview/chineseEditorial/literaryAnalysis/contextGraph）的完整 profile，
  * 缺失项按 normalizeCodeBuddyTaskProfile 回退到默认值。
  */
 export function normalizeCodeBuddyTaskProfiles(input: unknown): CodeBuddyTaskProfiles {
@@ -162,6 +170,7 @@ export function normalizeCodeBuddyTaskProfiles(input: unknown): CodeBuddyTaskPro
     translation: normalizeCodeBuddyTaskProfile(raw.translation, 'translation'),
     accuracyReview: normalizeCodeBuddyTaskProfile(raw.accuracyReview, 'accuracyReview'),
     styleReview: normalizeCodeBuddyTaskProfile(raw.styleReview, 'styleReview'),
+    chineseEditorial: normalizeCodeBuddyTaskProfile(raw.chineseEditorial, 'chineseEditorial'),
     literaryAnalysis: normalizeCodeBuddyTaskProfile(raw.literaryAnalysis, 'literaryAnalysis'),
     contextGraph: normalizeCodeBuddyTaskProfile(raw.contextGraph, 'contextGraph'),
   };

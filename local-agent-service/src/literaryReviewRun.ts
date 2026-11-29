@@ -30,6 +30,7 @@ type PreparedReview = {
   voiceContext: Record<string, any>;
   contextGraph: Record<string, any> | null;
   reviewFocus: ReviewFocus;
+  styleReviewScope: 'expression' | 'voice' | 'full';
   chineseMonolingualEdit: boolean;
 };
 
@@ -54,7 +55,10 @@ export async function runLiteraryReview(body: any, requestId: string, sessionSco
       });
 
   const agent = parseAgentModel(body.model || 'auto', body.runtime || body.provider || '');
-  const reviewProfile = getCodeBuddyTaskProfile(body, reviewFocus === 'style' ? 'styleReview' : 'accuracyReview');
+  const reviewTask = body.reviewTask === 'chineseEditorial' || body.reviewTask === 'styleReview' || body.reviewTask === 'accuracyReview'
+    ? body.reviewTask
+    : reviewFocus === 'style' ? 'styleReview' : 'accuracyReview';
+  const reviewProfile = getCodeBuddyTaskProfile(body, reviewTask);
   // 解析模型并执行审校调用（带超时保护）。
   const reviewModel = resolveEffectiveTaskModel(agent.model, reviewProfile);
   const modelRun = await runAgentJson(
@@ -74,13 +78,15 @@ export async function runLiteraryReview(body: any, requestId: string, sessionSco
   }
   if (!Array.isArray(parsed.results)) throw new Error('Reviewer 返回格式异常；请重试，扩展端会保留初译');
 
-  const { translations, findings } = collectReviewResults(parsed, segments, reviewFocus, chineseMonolingualEdit);
+  const { translations, findings, reviewedIds } = collectReviewResults(parsed, segments, reviewFocus, chineseMonolingualEdit);
+  const reviewedIdSet = new Set(reviewedIds);
   const expectedIds = segments.map((item) => item.id);
   return {
     translations,
+    reviewTask,
     ...(chineseMonolingualEdit ? { editorialMode: 'chinese-monolingual' } : {}),
-    reviewedIds: expectedIds.filter((id) => typeof translations[id] === 'string'),
-    missingIds: expectedIds.filter((id) => typeof translations[id] !== 'string'),
+    reviewedIds,
+    missingIds: expectedIds.filter((id) => !reviewedIdSet.has(id)),
     findings: findings.slice(0, 240),
     promptChars: prompt.length,
     systemPromptChars: systemPrompt.length,
@@ -142,7 +148,8 @@ function prepareReviewInputs(body: any): PreparedReview {
     : body.reviewFocus === 'combined' ? 'combined' : 'accuracy';
   const chineseMonolingualEdit = body.chineseMonolingualEdit === true &&
     reviewFocus === 'style' && /^zh(?:[-_]|$)/i.test(String(body.target || 'zh'));
-  return { segments, precedingSegments, translationBrief, voiceContext, contextGraph, reviewFocus, chineseMonolingualEdit };
+  const styleReviewScope = body.styleReviewScope === 'voice' ? 'voice' : body.styleReviewScope === 'full' ? 'full' : 'expression';
+  return { segments, precedingSegments, translationBrief, voiceContext, contextGraph, reviewFocus, styleReviewScope, chineseMonolingualEdit };
 }
 
 /**
@@ -157,10 +164,11 @@ export function collectReviewResults(
   segments: Array<Record<string, any>>,
   reviewFocus: ReviewFocus,
   chineseMonolingualEdit: boolean,
-): { translations: Record<string, string>; findings: any[] } {
+): { translations: Record<string, string>; findings: any[]; reviewedIds: string[] } {
   const byId = new Map(segments.map((item) => [item.id, item]));
   const translations: Record<string, string> = {};
   const findings: any[] = [];
+  const reviewedIds: string[] = [];
   for (const raw of parsed.results.slice(0, 32)) {
     if (!raw || typeof raw.id !== 'string' || !byId.has(raw.id)) continue;
     const original = byId.get(raw.id);
@@ -170,6 +178,7 @@ export function collectReviewResults(
       : typeof raw.finalTranslation === 'string' ? raw.finalTranslation.trim() : '');
     const candidateUsable = candidateText.length > 0 && candidateText.length <= 5000;
     if (!candidateUsable) candidateText = original.draft;
+    else reviewedIds.push(raw.id);
     const candidateFindings = collectSegmentFindings({
       raw, original, candidateText, candidateUsable, reviewFocus, chineseMonolingualEdit,
     });
@@ -197,7 +206,7 @@ export function collectReviewResults(
     }
     translations[raw.id] = usesCandidate ? candidateText : original.draft;
   }
-  return { translations, findings };
+  return { translations, findings, reviewedIds };
 }
 
 /**

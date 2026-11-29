@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DocumentProjectStore } from '../src/documents/projectStore.ts';
 import { collectReviewResults } from '../src/literaryReviewRun.ts';
+import { mergeLiteraryReviewRetryResults } from '../src/documents/translationLiteraryReview.ts';
 
 async function withStore(run) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'vocal-review-application-'));
@@ -288,4 +289,34 @@ test('a must-fix insertion repair remains pending without revised-excerpt eviden
 
   assert.equal(review.translations['ch1-p1'], '“滚出去。”他说。');
   assert.equal(review.findings[0].applicationStatus, 'pending');
+});
+
+
+test('missing-only retries preserve explicit coverage when fallback drafts are present', () => {
+  const initial = {
+    translations: { 'ch1-p1': '门开着。' },
+    reviewedIds: [],
+    missingIds: ['ch1-p1'],
+    findings: [],
+  };
+  const invalidRetry = {
+    translations: { 'ch1-p1': '门开着。' },
+    reviewedIds: [],
+    missingIds: ['ch1-p1'],
+    findings: [],
+  };
+  const invalid = mergeLiteraryReviewRetryResults(initial, invalidRetry, ['ch1-p1']);
+  assert.deepEqual(invalid.reviewedIds, []);
+  assert.deepEqual(invalid.missingIds, ['ch1-p1']);
+
+  const validRetry = {
+    translations: { 'ch1-p1': '门敞开着。' },
+    reviewedIds: ['ch1-p1'],
+    missingIds: [],
+    findings: [],
+  };
+  const valid = mergeLiteraryReviewRetryResults(initial, validRetry, ['ch1-p1']);
+  assert.deepEqual(valid.reviewedIds, ['ch1-p1']);
+  assert.deepEqual(valid.missingIds, []);
+  assert.equal(valid.translations['ch1-p1'], '门敞开着。');
 });
