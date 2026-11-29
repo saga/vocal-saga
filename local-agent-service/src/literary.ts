@@ -14,6 +14,7 @@ export {
   DEFAULT_LITERARY_ANALYSIS_USER_PROMPT_TEMPLATE,
   LITERARY_ANALYSIS_SCHEMA,
   LITERARY_REVIEW_SCHEMA,
+  buildLiteraryReviewSchema,
 } from './literarySchemas.ts';
 export {
   isChineseLiteraryFindingGrounded,
