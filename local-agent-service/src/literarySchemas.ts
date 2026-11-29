@@ -49,7 +49,7 @@ const characterVoiceEvidence = objectSchema({
   dimension: voiceDimension,
   observation: text(240, 1),
   confidence: { type: 'number', minimum: 0, maximum: 1 },
-}, ['segmentId', 'sourceQuote', 'dimension', 'observation']);
+}, ['segmentId', 'sourceQuote', 'dimension', 'observation', 'confidence']);
 
 const contrastRule = objectSchema({
   otherCharacterId: text(100, 1),
@@ -78,7 +78,7 @@ const analysisEntity = objectSchema({
   evidence: literaryEvidenceArray,
   reviewStatus: { type: 'string', enum: ['suggested'] },
   bookSpecificMeaning: { type: 'boolean' },
-}, ['source', 'target', 'kind', 'aliases', 'evidence', 'reviewStatus']);
+}, ['source', 'target', 'kind', 'aliases', 'description', 'evidence', 'reviewStatus']);
 
 const analysisRelationship = objectSchema({
   subject: text(120, 1),
@@ -103,7 +103,7 @@ const analysisCharacterVoice = objectSchema({
     type: 'array', minItems: 1, maxItems: 12, items: characterVoiceEvidence,
   },
   openQuestions: stringArray(8, 200),
-}, ['canonicalSourceName', 'aliases', 'status', 'voiceCore', 'evidence']);
+}, ['characterId', 'canonicalSourceName', 'targetName', 'aliases', 'status', 'confidence', 'voiceCore', 'contrastRules', 'evidence', 'openQuestions']);
 
 const relationshipVoiceRule = objectSchema({
   speakerId: text(100, 1),
@@ -129,7 +129,7 @@ const voiceAnchor = objectSchema({
   attributionConfidence: { type: 'number', minimum: 0, maximum: 1 },
   status: { type: 'string', enum: ['candidate'] },
   tags: stringArray(8, 80),
-}, ['speakerId', 'source', 'target', 'segmentId', 'attributionEvidence', 'attributionConfidence', 'status']);
+}, ['anchorId', 'speakerId', 'source', 'target', 'chapter', 'segmentId', 'attributionEvidence', 'attributionConfidence', 'status', 'tags']);
 
 const reviewFindingProperties: Record<string, unknown> = {
   category: { type: 'string', enum: ['accuracy', 'terminology', 'style'] },
