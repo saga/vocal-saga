@@ -148,7 +148,7 @@ test('literary analysis schema describes every consumed nested collection', () =
       targetName: '艾丽丝',
       aliases: ['Al'],
       status: 'candidate',
-      confidence: 0.8,
+      confidence: null,
       voiceCore: {
         register: '克制',
         syntaxRhythm: ['短句'],
@@ -165,7 +165,7 @@ test('literary analysis schema describes every consumed nested collection', () =
         sourceQuote: 'Alice opened the door.',
         dimension: 'register',
         observation: '表达克制。',
-        confidence: 0.8,
+        confidence: null,
       }],
       openQuestions: [],
     }],
