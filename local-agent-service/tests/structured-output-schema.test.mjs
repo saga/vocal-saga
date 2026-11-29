@@ -127,6 +127,73 @@ test('literary analysis schema describes every consumed nested collection', () =
     openQuestions: [],
   };
   validateStructuredOutput(emptyAnalysis, LITERARY_ANALYSIS_SCHEMA, 'literary analysis');
+  validateStructuredOutput({
+    ...emptyAnalysis,
+    entities: [{
+      source: 'Alice', target: '艾丽丝', kind: 'person', aliases: [],
+      description: '在本章出现的人物。',
+      evidence: [{ segmentId: 's1', sourceQuote: 'Alice opened the door.' }],
+      reviewStatus: 'suggested',
+    }],
+    relationships: [{
+      subject: 'Alice', predicate: 'speaks to', object: 'Bob',
+      evidence: [{ segmentId: 's1', sourceQuote: 'Alice spoke to Bob.' }],
+      reviewStatus: 'suggested',
+    }],
+    styleGuide: { narrativeVoice: '克制', register: '现代书面语', avoid: [] },
+    chapterSummary: 'Alice 与 Bob 交谈。',
+    characterVoices: [{
+      characterId: 'char-alice',
+      canonicalSourceName: 'Alice',
+      targetName: '艾丽丝',
+      aliases: ['Al'],
+      status: 'candidate',
+      confidence: 0.8,
+      voiceCore: {
+        register: '克制',
+        syntaxRhythm: ['短句'],
+        lexicalPreferences: [],
+        discourseHabits: [],
+        stanceModality: [],
+        humorIrony: '',
+        disfluency: '',
+        avoid: [],
+      },
+      contrastRules: [],
+      evidence: [{
+        segmentId: 's1',
+        sourceQuote: 'Alice opened the door.',
+        dimension: 'register',
+        observation: '表达克制。',
+        confidence: 0.8,
+      }],
+      openQuestions: [],
+    }],
+    relationshipVoiceRules: [{
+      speakerId: 'char-alice',
+      addresseeId: 'char-bob',
+      baselineRegister: '礼貌',
+      addressTerms: [],
+      directness: '直接',
+      emotionalDistance: '疏离',
+      sceneDependentShift: '冲突时更简短',
+      evidenceSegmentIds: ['s1'],
+      status: 'candidate',
+    }],
+    voiceAnchors: [{
+      anchorId: 'anchor-1',
+      speakerId: 'char-alice',
+      source: 'I will go.',
+      target: '我会去。',
+      chapter: 'Chapter 1',
+      segmentId: 's1',
+      attributionEvidence: 'Alice said',
+      attributionConfidence: 0.9,
+      status: 'candidate',
+      tags: ['dialogue'],
+    }],
+    openQuestions: ['Bob 是否为 Alice 的同伴？'],
+  }, LITERARY_ANALYSIS_SCHEMA, 'nested literary analysis');
 
   assert.throws(() => validateStructuredOutput({
     ...emptyAnalysis,
