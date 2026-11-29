@@ -208,16 +208,91 @@ export function maskCanonicalTermText(text: string, protections: CanonicalTermPr
  * @param mode 'source' 还原源形式，'target'（默认）还原目标译名
  * @returns 还原后的文本
  */
+/**
+ * 判断译文边界是否属于中文/CJK 文本。仅用于规范译名占位符恢复时，
+ * 判断占位符两侧由模型添加的横向空格是否属于中文排版噪音。
+ *
+ * 不使用分词：这里只检查占位符与相邻字符的边界，不改变普通英文或混合语文本。
+ */
+const CJK_TEXT_BOUNDARY = /[\\p{Script=Han}\\u3000-\\u303F\\uFF01-\\uFF60\\uFFE0-\\uFFE6\\u2018-\\u201F\\u2026\\u2014]/u;
+
+function isCjkTextBoundary(character: string): boolean {
+  return !!character && CJK_TEXT_BOUNDARY.test(character);
+}
+
+function isHorizontalSpacing(character: string): boolean {
+  return character === ' ' || character === '\\t' || character === '\\u00A0' || character === '\\u3000';
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+}
+
+/**
+ * 将文本中的占位标记还原为源形式或目标译名。
+ *
+ * 模型有时会把占位符当作一个独立词，在它与相邻中文之间插入空格。
+ * 恢复时只移除「占位符/CJK 字符」边界上的横向空格；英文、混合语、
+ * 换行和普通文本中的空格保持不变。
+ */
 export function restoreCanonicalTermMarkers(
   text: string,
   protections: CanonicalTermProtection[],
   mode: 'source' | 'target' = 'target',
 ): string {
-  let result = text;
-  for (const item of protections) {
-    result = result.replaceAll(item.marker, mode === 'source' ? item.sourceForm : item.target);
+  if (!text || !protections.length) return text;
+
+  const byMarker = new Map(protections.map((item) => [
+    item.marker,
+    mode === 'source' ? item.sourceForm : item.target,
+  ]));
+  const markerPattern = new RegExp(
+    Array.from(byMarker.keys()).sort((a, b) => b.length - a.length).map(escapeRegExp).join('|'),
+    'gu',
+  );
+  let restored = '';
+  let cursor = 0;
+
+  for (const match of text.matchAll(markerPattern)) {
+    const marker = match[0];
+    const markerIndex = match.index ?? 0;
+    const target = byMarker.get(marker);
+    if (target === undefined) continue;
+
+    restored += text.slice(cursor, markerIndex);
+
+    // 左侧只在「CJK 字符 + 占位译名」之间移除横向空格。
+    let leftSpaceStart = restored.length;
+    while (leftSpaceStart > 0 && isHorizontalSpacing(restored.charAt(leftSpaceStart - 1))) {
+      leftSpaceStart--;
+    }
+    const previousCharacter = leftSpaceStart > 0 ? restored.charAt(leftSpaceStart - 1) : '';
+    if (leftSpaceStart < restored.length &&
+        isCjkTextBoundary(previousCharacter) &&
+        isCjkTextBoundary(target.charAt(0))) {
+      restored = restored.slice(0, leftSpaceStart);
+    }
+
+    restored += target;
+
+    // 右侧同理；连续两个占位符时也按下一个规范译名的首字符判断。
+    const markerEnd = markerIndex + marker.length;
+    let rightSpaceEnd = markerEnd;
+    while (rightSpaceEnd < text.length && isHorizontalSpacing(text.charAt(rightSpaceEnd))) {
+      rightSpaceEnd++;
+    }
+    const nextMarker = Array.from(byMarker.keys()).find((candidate) => text.startsWith(candidate, rightSpaceEnd));
+    const nextCharacter = nextMarker
+      ? byMarker.get(nextMarker)?.charAt(0) || ''
+      : text.charAt(rightSpaceEnd);
+    const shouldRemoveRightSpacing = rightSpaceEnd > markerEnd &&
+      isCjkTextBoundary(target.charAt(target.length - 1)) &&
+      isCjkTextBoundary(nextCharacter);
+
+    cursor = shouldRemoveRightSpacing ? rightSpaceEnd : markerEnd;
   }
-  return result;
+
+  return restored + text.slice(cursor);
 }
 
 /** 校验每个受保护标记在输出中的出现次数，是否与掩码源文一致；只做 includes() 检查会放过模型静默丢弃重复提及的情况。 */
