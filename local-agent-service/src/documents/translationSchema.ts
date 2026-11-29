@@ -60,7 +60,7 @@ export const TRANSLATION_SCHEMA: Record<string, unknown> = {
               aliases: stringList(12, 100),
               kind: {
                 type: 'string',
-                enum: ['person', 'character', 'character_epithet', 'nickname', 'place', 'location', 'organization', 'group', 'clan', 'family', 'dynasty', 'faction', 'object', 'artifact', 'work', 'concept', 'title', 'other'],
+                enum: ['person', 'character', 'human', 'character_epithet', 'nickname', 'place', 'location', 'country', 'nation', 'city', 'region', 'organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company', 'object', 'artifact', 'artefact', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship', 'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft', 'airship', 'submarine', 'train', 'locomotive', 'weapon', 'work', 'book', 'title_of_work', 'concept', 'religion', 'deity', 'language', 'term', 'unit', 'title', 'role', 'rank', 'other'],
               },
               target_proposal: boundedText(120),
               evidence: evidenceSchema,
