@@ -198,6 +198,11 @@ async function main() {
       prompt: '对 ID 为 segment-1 的片段返回完整 finalTranslation 和 findings 数组；没有明确风格问题时 findings 返回空数组。',
     },
     {
+      label: '合并审校实际 Schema',
+      schema: buildLiteraryReviewSchema('combined'),
+      prompt: '对 ID 为 segment-1 的片段返回完整 finalTranslation 和 findings 数组；findings 只包含 accuracy、terminology、style 中与证据相符的问题。',
+    },
+    {
       label: '中文单语编辑实际 Schema',
       schema: buildLiteraryReviewSchema('style', true),
       prompt: '只对中文草稿 ID segment-1 返回 editedText 和 findings 数组；没有明确问题时保持原稿并返回空数组。',
@@ -212,11 +217,11 @@ async function main() {
       schema: ANALYSIS_SCHEMA,
       prompt: '没有可用样本文本，返回完整 Context Graph 对象：所有集合为空数组，所有文风和摘要字符串为空。',
     },
-    {
-      label: 'Context Graph 文风阶段 Schema',
-      schema: buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'style'),
-      prompt: '返回 style 阶段对象，包含 bookSummary、五个文风维度、styleRules、styleAvoid 和 styleEvidence；没有证据时字符串为空、数组为空。',
-    },
+    ...['style', 'characters', 'entities', 'relationships', 'chapters'].map((stage) => ({
+      label: 'Context Graph ' + stage + ' 阶段 Schema',
+      schema: buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, stage),
+      prompt: '只返回 Context Graph ' + stage + ' 阶段 Schema 要求的所有字段。没有可用证据时，允许的字符串字段返回空值，集合返回空数组，不要新增字段。',
+    })),
   ];
   if (!skipPool) {
     // 池化会话是文档任务的真实路径：首轮新建、次轮复用，两轮都必须仍然合规。
