@@ -122,7 +122,10 @@ test('resolveWorkbuddyJson 优先使用原生 structured_output', async () => {
 
 test('文学分析与审校的 schema 约束必填顶层字段', async () => {
   const { LITERARY_ANALYSIS_SCHEMA, LITERARY_REVIEW_SCHEMA } = await import('../src/literary.ts');
-  assert.deepEqual(LITERARY_ANALYSIS_SCHEMA.required, ['entities', 'relationships']);
+  assert.deepEqual(LITERARY_ANALYSIS_SCHEMA.required, [
+    'entities', 'relationships', 'styleGuide', 'chapterSummary',
+    'characterVoices', 'relationshipVoiceRules', 'voiceAnchors', 'openQuestions',
+  ]);
   assert.deepEqual(LITERARY_REVIEW_SCHEMA.required, ['results']);
 });
 
