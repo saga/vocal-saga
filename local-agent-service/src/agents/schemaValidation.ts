@@ -1,4 +1,4 @@
-import Ajv, { type AnySchema, type ValidateFunction } from 'ajv';
+import { Ajv, type AnySchema, type ValidateFunction } from 'ajv';
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const compiledSchemas = new Map<string, ValidateFunction>();
