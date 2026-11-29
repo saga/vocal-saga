@@ -33,6 +33,7 @@ import {
 import { type TranslationItem } from './translationSchema.ts';
 import { buildBatches } from './translationBatchPlan.ts';
 import { takeRunUsage } from './translationRunUsage.ts';
+import { evaluateLiteraryReviewAcceptance } from './translationReviewAcceptance.ts';
 import { processBatch, type RunBatchScope } from './translationRunBatch.ts';
 import {
   buildRunNameDependencyWaves,
@@ -455,23 +456,62 @@ export function finalizeRunExecution(
 ): void {
   let finishedRun = store.finishRun(projectId, runId);
 
-  // 候选采纳属于服务端 Run 的最终化，不依赖浏览器工作区保持打开。
-  // Store 的事务仍会检查来源版本与更新过的人工修订，不允许自动采纳覆盖人工版本。
+  let automaticAcceptance: 'accepted' | 'skipped-needs-review' | 'not-attempted' = 'not-attempted';
+  // 文学翻译启用了审校时，只有每个产生候选的批次都明确通过全部必需审校阶段，才允许自动采纳。
+  // 审校失败/超时/部分覆盖时保留初译候选在 awaiting_acceptance，等待用户复核；绝不静默当作已验收。
   if (finishedRun.status === 'awaiting_acceptance' && Number(finishedRun.counts?.candidate || 0) > 0) {
-    try {
-      finishedRun = autoAcceptFinishedRunCandidates(projectId, runId);
-      store.appendEvent(projectId, runId, 'translations.auto-accepted', {
-        acceptedCount: Number(finishedRun.counts?.accepted || 0),
-        remainingCandidateCount: Number(finishedRun.counts?.candidate || 0),
-        preservedManualCount: Number(finishedRun.counts?.manualPreserved || 0),
-        policy: 'validated-finalization; manual-edits-and-source-hashes-protected',
-      });
-    } catch (acceptError) {
-      // 译文候选会持久保留，扩展的恢复流程可以用同一个幂等操作重试。
-      store.appendEvent(projectId, runId, 'stage.warning', {
-        stage: 'acceptance',
-        warning: '服务端自动采纳未完成，候选已保留供恢复：' +
-          (acceptError instanceof Error ? acceptError.message : String(acceptError)),
+    const literaryReviewEnabled = context.run.translationMode === 'literary' && context.run.reviewEnabled;
+    let readiness = { allowed: true, blockedBatches: [] as Array<{ batchIndex: number; reason: string }> };
+    if (literaryReviewEnabled) {
+      try {
+        const events: any[] = [];
+        let afterEventId = 0;
+        for (let pageIndex = 0; pageIndex < 100; pageIndex++) {
+          const page = store.getEvents(projectId, runId, afterEventId, 1_000, false);
+          if (!page.length) break;
+          events.push(...page);
+          const lastEventId = Number(page[page.length - 1]?.eventId || 0);
+          if (!lastEventId || lastEventId <= afterEventId) throw new Error('Run event pagination did not advance');
+          afterEventId = lastEventId;
+          if (page.length < 1_000) break;
+          if (pageIndex === 99) throw new Error('Run event history exceeded the safe acceptance-check limit');
+        }
+        readiness = evaluateLiteraryReviewAcceptance(events, { translationMode: 'literary', reviewEnabled: true });
+      } catch (gateError) {
+        readiness = {
+          allowed: false,
+          blockedBatches: [{ batchIndex: 0, reason: 'review-history-unavailable: ' +
+            (gateError instanceof Error ? gateError.message : String(gateError)) }],
+        };
+      }
+    }
+    if (readiness.allowed) {
+      try {
+        finishedRun = autoAcceptFinishedRunCandidates(projectId, runId);
+        automaticAcceptance = 'accepted';
+        store.appendEvent(projectId, runId, 'translations.auto-accepted', {
+          acceptedCount: Number(finishedRun.counts?.accepted || 0),
+          remainingCandidateCount: Number(finishedRun.counts?.candidate || 0),
+          preservedManualCount: Number(finishedRun.counts?.manualPreserved || 0),
+          policy: literaryReviewEnabled
+            ? 'all-literary-review-batches-passed; manual-edits-and-source-hashes-protected'
+            : 'validated-finalization; manual-edits-and-source-hashes-protected',
+        });
+      } catch (acceptError) {
+        store.appendEvent(projectId, runId, 'stage.warning', {
+          stage: 'acceptance',
+          warning: '服务端自动采纳未完成，候选已保留供恢复：' +
+            (acceptError instanceof Error ? acceptError.message : String(acceptError)),
+        });
+      }
+    } else {
+      automaticAcceptance = 'skipped-needs-review';
+      store.appendEvent(projectId, runId, 'translations.auto-acceptance.skipped', {
+        reason: 'literary-review-incomplete',
+        blockedBatches: readiness.blockedBatches,
+        candidateCount: Number(finishedRun.counts?.candidate || 0),
+        manualAcceptanceAvailable: true,
+        message: '部分文学审校未完成质量验收；保留初译和已验证候选，不自动采纳，等待人工复核。',
       });
     }
   }
@@ -499,6 +539,7 @@ export function finalizeRunExecution(
     status: finishedRun.status,
     counts: finishedRun.counts || {},
     error: finishedRun.error || null,
+    automaticAcceptance,
     // 本运行累计 token 消耗（仅初译模型调用；审校/预处理各自有 model.usage 事件）。
     usage: finishedUsage,
   });
