@@ -246,3 +246,21 @@ export function resolveEffectiveTaskModel(baseModel: unknown, profile?: CodeBudd
   const base = String(baseModel || '').trim();
   return base || '<runtime-default>';
 }
+
+/**
+ * 本次调用实际使用的模型，包含 provider 差异。
+ *
+ * runner 只对 workbuddy 应用 taskProfile.model；OpenCode 仍使用 agent.model，
+ * 只通过 variant 表达 effort。审计事件必须按同一规则取值，否则会把未生效的
+ * 任务模型写进日志。
+ */
+export function resolveEffectiveAgentModel(
+  agent: { provider?: unknown; model?: unknown } | null | undefined,
+  profile?: CodeBuddyTaskProfile,
+): string {
+  if (String(agent?.provider || '') === 'workbuddy') {
+    return resolveEffectiveTaskModel(agent?.model, profile);
+  }
+  const base = String(agent?.model || '').trim();
+  return base || '<runtime-default>';
+}

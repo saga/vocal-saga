@@ -9,6 +9,7 @@ import {
   codeBuddyThinkingOption,
   normalizeCodeBuddyTaskProfile,
   normalizeCodeBuddyTaskProfiles,
+  resolveEffectiveAgentModel,
   resolveEffectiveTaskModel,
 } from '../src/agents/taskProfiles.ts';
 import { buildWorkbuddyOptions } from '../src/agents/workbuddy.ts';
@@ -124,6 +125,27 @@ test('effective model prefers the task profile over the pool default', () => {
   // 'auto' 表示「不覆盖」，回落到基础模型。
   assert.equal(resolveEffectiveTaskModel('glm-5.3-flash', { ...profile, model: 'auto' }), 'glm-5.3-flash');
   assert.equal(resolveEffectiveTaskModel('glm-5.3-flash', { ...profile, model: '  ' }), 'glm-5.3-flash');
+});
+
+test('effective agent model mirrors the runner provider override rules', () => {
+  const profile = normalizeCodeBuddyTaskProfile({ model: 'deepseek-v4.1-flash' }, 'styleReview');
+  // workbuddy 会应用任务档案里的模型覆盖。
+  assert.equal(
+    resolveEffectiveAgentModel({ provider: 'workbuddy', model: 'glm-5.3-flash' }, profile),
+    'deepseek-v4.1-flash',
+  );
+  // 任务档案为空时沿用池/运行模型。
+  assert.equal(
+    resolveEffectiveAgentModel({ provider: 'workbuddy', model: 'glm-5.3-flash' }, normalizeCodeBuddyTaskProfile({}, 'styleReview')),
+    'glm-5.3-flash',
+  );
+  // OpenCode 不应用 taskProfile.model，仍使用 agent.model。
+  assert.equal(
+    resolveEffectiveAgentModel({ provider: 'opencode', model: 'openai/gpt-5.4' }, profile),
+    'openai/gpt-5.4',
+  );
+  assert.equal(resolveEffectiveAgentModel({ provider: 'workbuddy', model: '' }, profile), 'deepseek-v4.1-flash');
+  assert.equal(resolveEffectiveAgentModel(null, profile), '<runtime-default>');
 });
 
 

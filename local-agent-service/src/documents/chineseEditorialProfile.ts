@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { ANALYSIS_TIMEOUT_MS } from '../config.ts';
 import { parseAgentModel } from '../json.ts';
 import { runAgentStructured } from '../agents/runner.ts';
-import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
+import { getCodeBuddyTaskProfile, resolveEffectiveAgentModel } from '../agents/taskProfiles.ts';
 import { planBookSamples, type BookScanSegment } from './bookScan.ts';
 import { getDocumentProjectStore } from './projectStore.ts';
 
@@ -132,6 +132,9 @@ export async function refreshChineseEditorialProfile(projectId: string, runId: s
   // 那里面可能有针对片段级发现的指令。
   const taskProfile = { ...rawTaskProfile, userPromptTemplate: '', systemPromptAppendix: '' };
   const { prompt, systemPrompt } = buildProfilePrompts(samples);
+  // 事件必须记录实际生效的任务模型。agent.model 只是池默认模型（auto → glm-5.3-flash），
+  // runner 会在调用前用 styleReview 的 taskProfile.model 覆盖它。
+  const effectiveModel = resolveEffectiveAgentModel(agent, taskProfile);
 
   store.appendEvent(projectId, runId, 'chinese-editorial-profile.analysis.started', {
     analysisVersion: ANALYSIS_VERSION,
@@ -140,7 +143,11 @@ export async function refreshChineseEditorialProfile(projectId: string, runId: s
     chapterCount,
     sampleFingerprint,
     provider: agent.provider,
-    model: agent.model || '<runtime-default>',
+    model: effectiveModel,
+    requestedModel: agent.model || '<runtime-default>',
+    thinkingMode: taskProfile.thinkingMode,
+    effort: taskProfile.effort,
+    fallbackModel: taskProfile.fallbackModel,
   });
   const startedAt = Date.now();
   const result = await runAgentStructured(
