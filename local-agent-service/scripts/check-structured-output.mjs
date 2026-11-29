@@ -18,6 +18,14 @@
  *
  * 退出码：0 全部通过；1 有场景失败（或服务没起）。
  */
+import Ajv from 'ajv';
+import { TRANSLATION_SCHEMA } from '../src/documents/translationSchema.ts';
+import { ANALYSIS_SCHEMA } from '../src/documents/contextGraphSchema.ts';
+import { buildContextGraphWorkflowSchema } from '../src/documents/contextGraphWorkflow.ts';
+import { LITERARY_ANALYSIS_SCHEMA, buildLiteraryReviewSchema } from '../src/literarySchemas.ts';
+
+const ajv = new Ajv({ allErrors: true, strict: false });
+
 const args = process.argv.slice(2);
 const baseArg = args.find((item) => item.startsWith('--base='));
 const BASE = (baseArg ? baseArg.slice('--base='.length) : 'http://127.0.0.1:8789').replace(/\/+$/, '');
@@ -67,22 +75,6 @@ const NESTED_PROMPT =
   '把这两句翻译成英文并给出术语表：\n1) 光合作用把光能转成化学能。\n2) 叶绿体是反应场所。\n'
   + '返回 summary 和 segments（每段含 id、translation、terms）。';
 
-function validFlat(value) {
-  return typeof value?.answer === 'string'
-    && typeof value?.confidence === 'number'
-    && Array.isArray(value?.tags);
-}
-
-function validNested(value) {
-  return typeof value?.summary === 'string'
-    && Array.isArray(value?.segments)
-    && value.segments.length > 0
-    && value.segments.every((segment) =>
-      typeof segment?.id === 'string'
-      && typeof segment?.translation === 'string'
-      && Array.isArray(segment?.terms));
-}
-
 async function callOnce({ schema, prompt, label, sessionId }) {
   const body = {
     model,
@@ -128,13 +120,19 @@ async function callOnce({ schema, prompt, label, sessionId }) {
   } catch {
     return { ok: false, label, reason: 'content 不是 JSON：' + String(content).slice(0, 120), seconds };
   }
-  const validator = schema === NESTED_SCHEMA ? validNested : validFlat;
+  let validator;
+  try {
+    validator = ajv.compile(schema);
+  } catch (error) {
+    return { ok: false, label, reason: 'Schema 编译失败：' + (error?.message || error), seconds };
+  }
   if (!validator(parsed)) {
+    const details = (validator.errors || []).slice(0, 5)
+      .map((item) => (item.instancePath || '/') + ' ' + item.message).join('；');
     return {
       ok: false,
       label,
-      reason: 'schema 不合规，实际字段 ' + Object.keys(parsed || {}).join(',')
-        + '（出现了 data 包裹说明 --json-schema 没生效）',
+      reason: 'Schema 不合规：' + details,
       seconds,
     };
   }
@@ -155,15 +153,77 @@ async function main() {
   console.log('模型   : ' + model);
   console.log('');
 
+  const emptyGraph = {
+    bookSummary: '',
+    narrativeStyle: '',
+    styleRegister: '',
+    styleRhythm: '',
+    styleDialogue: '',
+    styleDiction: '',
+    styleRules: [],
+    styleAvoid: [],
+    styleEvidence: [],
+    characters: [],
+    entities: [],
+    relationships: [],
+    chapterSummaries: [],
+    openQuestions: [],
+  };
+  const emptyLiteraryAnalysis = {
+    entities: [],
+    relationships: [],
+    styleGuide: {},
+    chapterSummary: '',
+    characterVoices: [],
+    relationshipVoiceRules: [],
+    voiceAnchors: [],
+    openQuestions: [],
+  };
   const cases = [
-    { label: '扁平 schema', schema: FLAT_SCHEMA, prompt: FLAT_PROMPT },
-    { label: '嵌套 schema', schema: NESTED_SCHEMA, prompt: NESTED_PROMPT },
+    { label: '通用扁平 schema', schema: FLAT_SCHEMA, prompt: FLAT_PROMPT },
+    { label: '通用嵌套 schema', schema: NESTED_SCHEMA, prompt: NESTED_PROMPT },
+    {
+      label: '文档初译实际 Schema',
+      schema: TRANSLATION_SCHEMA,
+      prompt: '只翻译这一段并保持 ID：[{"id":"segment-1","text":"Alice opened the door."}]。返回 translations 数组，元素包含 id 和 translated_text；没有需要记忆的事实时省略 context_delta。',
+    },
+    {
+      label: '准确性审校实际 Schema',
+      schema: buildLiteraryReviewSchema('accuracy'),
+      prompt: '对 ID 为 segment-1 的片段返回完整结果。finalTranslation 为“愿上帝保佑你。”；findings 包含一个 accuracy / must_fix finding，必须提供 sourceExcerpt、draftExcerpt、reason 和 suggestion。',
+    },
+    {
+      label: '文风审校实际 Schema',
+      schema: buildLiteraryReviewSchema('style'),
+      prompt: '对 ID 为 segment-1 的片段返回完整 finalTranslation 和 findings 数组；没有明确风格问题时 findings 返回空数组。',
+    },
+    {
+      label: '中文单语编辑实际 Schema',
+      schema: buildLiteraryReviewSchema('style', true),
+      prompt: '只对中文草稿 ID segment-1 返回 editedText 和 findings 数组；没有明确问题时保持原稿并返回空数组。',
+    },
+    {
+      label: '文学分析实际 Schema',
+      schema: LITERARY_ANALYSIS_SCHEMA,
+      prompt: '没有足够原文证据，返回完整文学分析对象：所有集合为空数组，styleGuide 为空对象，chapterSummary 为空字符串。',
+    },
+    {
+      label: 'Context Graph 全量 Schema',
+      schema: ANALYSIS_SCHEMA,
+      prompt: '没有可用样本文本，返回完整 Context Graph 对象：所有集合为空数组，所有文风和摘要字符串为空。',
+    },
+    {
+      label: 'Context Graph 文风阶段 Schema',
+      schema: buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'style'),
+      prompt: '返回 style 阶段对象，包含 bookSummary、五个文风维度、styleRules、styleAvoid 和 styleEvidence；没有证据时字符串为空、数组为空。',
+    },
   ];
   if (!skipPool) {
     // 池化会话是文档任务的真实路径：首轮新建、次轮复用，两轮都必须仍然合规。
     const sessionId = 'check-structured-' + Date.now();
-    cases.push({ label: '池化会话 · 首轮', schema: NESTED_SCHEMA, prompt: NESTED_PROMPT, sessionId });
-    cases.push({ label: '池化会话 · 复用轮', schema: NESTED_SCHEMA, prompt: NESTED_PROMPT, sessionId });
+    const pooledCase = cases.find((item) => item.label === '文档初译实际 Schema');
+    cases.push({ label: '池化会话 · 首轮（初译 Schema）', schema: pooledCase.schema, prompt: pooledCase.prompt, sessionId });
+    cases.push({ label: '池化会话 · 复用轮（初译 Schema）', schema: pooledCase.schema, prompt: pooledCase.prompt, sessionId });
   }
 
   let failed = 0;
