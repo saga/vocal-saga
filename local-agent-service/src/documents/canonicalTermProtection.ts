@@ -205,14 +205,14 @@ export function maskCanonicalTermText(text: string, protections: CanonicalTermPr
  * 判断译文边界是否属于中文/CJK 文本。这里只用于识别规范译名占位符
  * 与相邻中文之间的排版空格，不对正文执行分词或全局空格归一化。
  */
-const CJK_TEXT_BOUNDARY = /[\\p{Script=Han}\\u3000-\\u303F\\uFF01-\\uFF60\\uFFE0-\\uFFE6\\u2018-\\u201F\\u2026\\u2014]/u;
+const CJK_TEXT_BOUNDARY = /[\p{Script=Han}\u3000-\u303F\uFF01-\uFF60\uFFE0-\uFFE6\u2018-\u201F\u2026\u2014]/u;
 
 function isCjkTextBoundary(character: string): boolean {
   return !!character && CJK_TEXT_BOUNDARY.test(character);
 }
 
 function isHorizontalSpacing(character: string): boolean {
-  return character === ' ' || character === '\\t' || character === '\\u00A0' || character === '\\u3000';
+  return character === ' ' || character === '\t' || character === '\u00A0' || character === '\u3000';
 }
 
 /**
@@ -233,7 +233,7 @@ export function restoreCanonicalTermMarkers(
     item.marker,
     mode === 'source' ? item.sourceForm : item.target,
   ]));
-  const markerPattern = /__VSA_TERM_\\d{3}__/gu;
+  const markerPattern = /__VSA_TERM_\d{3}__/gu;
   let restored = '';
   let cursor = 0;
 
