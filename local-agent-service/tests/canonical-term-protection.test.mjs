@@ -158,7 +158,7 @@ test('restoring canonical names removes model-added spaces only at Chinese text 
   const marker = protections[0].marker;
 
   assert.equal(
-    restoreCanonicalTermMarkers(`“${marker} 确认道，${marker}\\t感到心跳加快。”`, protections),
+    restoreCanonicalTermMarkers(`“${marker} 确认道，${marker}\t感到心跳加快。”`, protections),
     '“薮确认道，薮感到心跳加快。”',
   );
   assert.equal(
@@ -176,8 +176,8 @@ test('restoring canonical names removes model-added spaces only at Chinese text 
     'preserve spaces in English and mixed-language text',
   );
   assert.equal(
-    restoreCanonicalTermMarkers(`中文\\n${marker}\\n中文`, protections),
-    '中文\\n薮\\n中文',
+    restoreCanonicalTermMarkers(`中文\n${marker}\n中文`, protections),
+    '中文\n薮\n中文',
     'preserve line breaks',
   );
   assert.equal(
