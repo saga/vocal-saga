@@ -1,0 +1,218 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { validateStructuredOutput } from '../src/agents/schemaValidation.ts';
+import {
+  LITERARY_ANALYSIS_SCHEMA,
+  buildLiteraryReviewSchema,
+} from '../src/literarySchemas.ts';
+import { normalizeAnalyzedEntities, normalizeAnalyzedRelationships } from '../src/literaryAnalysis.ts';
+import { ANALYSIS_SCHEMA } from '../src/documents/contextGraphSchema.ts';
+import { buildContextGraphWorkflowSchema } from '../src/documents/contextGraphWorkflow.ts';
+import { TRANSLATION_SCHEMA } from '../src/documents/translationSchema.ts';
+
+test('translation schema preserves dynamic IDs while constraining each result and context delta', () => {
+  const result = validateStructuredOutput({
+    translations: [{ id: 'segment-dynamic-17', translated_text: '有效译文。' }],
+    context_delta: {
+      entity_candidates: [{
+        local_id: 'king',
+        canonical_source: 'The King',
+        aliases: ['King'],
+        kind: 'person',
+        target_proposal: '国王',
+        evidence: [{ segment_id: 'segment-dynamic-17', quote: 'The King' }],
+        book_specific_meaning: true,
+      }],
+    },
+  }, TRANSLATION_SCHEMA, 'translation');
+
+  assert.equal(result.translations[0].id, 'segment-dynamic-17');
+  assert.throws(() => validateStructuredOutput({
+    translations: [{ id: 'segment-dynamic-17', translated_text: '有效译文。', debug: true }],
+  }, TRANSLATION_SCHEMA, 'translation'));
+  assert.throws(() => validateStructuredOutput({
+    translations: [{ id: '', translated_text: '有效译文。' }],
+  }, TRANSLATION_SCHEMA, 'translation'));
+});
+
+test('review schemas are task-specific and distinguish bilingual review from Chinese-only editing', () => {
+  const accuracySchema = buildLiteraryReviewSchema('accuracy');
+  const styleSchema = buildLiteraryReviewSchema('style');
+  const combinedSchema = buildLiteraryReviewSchema('combined');
+  const chineseSchema = buildLiteraryReviewSchema('style', true);
+
+  const accuracyResult = {
+    results: [{
+      id: 'segment-1',
+      finalTranslation: '愿上帝保佑你。',
+      findings: [{
+        category: 'accuracy',
+        priority: 'must_fix',
+        sourceExcerpt: 'God help you',
+        draftExcerpt: '上帝帮助你',
+        reason: '语义关系不正确。',
+        suggestion: '按语境重译。',
+      }],
+    }],
+  };
+  validateStructuredOutput(accuracyResult, accuracySchema, 'accuracy review');
+  validateStructuredOutput({
+    results: [{ id: 'segment-1', finalTranslation: '她缓缓关上门。', findings: [] }],
+  }, styleSchema, 'style review');
+  validateStructuredOutput({
+    results: [{ id: 'segment-1', finalTranslation: '愿上帝保佑你。', findings: [] }],
+  }, combinedSchema, 'combined review');
+
+  assert.throws(() => validateStructuredOutput({
+    results: [{
+      id: 'segment-1',
+      finalTranslation: '愿上帝保佑你。',
+      findings: [{
+        category: 'style',
+        priority: 'optional',
+        sourceExcerpt: 'God help you',
+        draftExcerpt: '上帝帮助你',
+        reason: '不自然。',
+        suggestion: '调整表达。',
+      }],
+    }],
+  }, accuracySchema, 'accuracy review'), /enum/);
+
+  validateStructuredOutput({
+    results: [{
+      id: 'segment-1',
+      editedText: '而她缓缓关上门。',
+      findings: [{
+        category: 'style',
+        priority: 'optional',
+        targetExcerpt: '她关上门',
+        reason: '节奏略显平直。',
+        suggestion: '保留动作但调整语序。',
+      }],
+    }],
+  }, chineseSchema, 'Chinese editorial');
+
+  assert.throws(() => validateStructuredOutput({
+    results: [{
+      id: 'segment-1',
+      finalTranslation: '不能用双语结果字段冒充中文编辑结果。',
+      findings: [],
+    }],
+  }, chineseSchema, 'Chinese editorial'));
+  assert.throws(() => validateStructuredOutput({
+    results: [{
+      id: 'segment-1',
+      finalTranslation: '愿上帝保佑你。',
+      findings: [{
+        category: 'accuracy',
+        priority: 'must_fix',
+        sourceExcerpt: 'God help you',
+        reason: '缺少初译证据。',
+        suggestion: '重译。',
+      }],
+    }],
+  }, accuracySchema, 'accuracy review'));
+});
+
+test('literary analysis schema describes every consumed nested collection', () => {
+  const emptyAnalysis = {
+    entities: [],
+    relationships: [],
+    styleGuide: {},
+    chapterSummary: '',
+    characterVoices: [],
+    relationshipVoiceRules: [],
+    voiceAnchors: [],
+    openQuestions: [],
+  };
+  validateStructuredOutput(emptyAnalysis, LITERARY_ANALYSIS_SCHEMA, 'literary analysis');
+
+  assert.throws(() => validateStructuredOutput({
+    ...emptyAnalysis,
+    entities: [{ source: 'Alice', target: '艾丽丝', kind: 'person' }],
+  }, LITERARY_ANALYSIS_SCHEMA, 'literary analysis'));
+  assert.throws(() => validateStructuredOutput({
+    ...emptyAnalysis,
+    unconsumedField: true,
+  }, LITERARY_ANALYSIS_SCHEMA, 'literary analysis'));
+});
+
+test('literary analysis memory only accepts entity and relationship claims grounded in current source evidence', () => {
+  const segments = [
+    { id: 's1', text: 'Alice spoke with Bob during the dinner.' },
+    { id: 's2', text: 'Alice returned home before dawn.' },
+  ];
+  const entities = normalizeAnalyzedEntities([
+    {
+      source: 'Alice', target: '艾丽丝', kind: 'person', aliases: [],
+      description: '当前片段中的人物。',
+      evidence: [{ segmentId: 's1', sourceQuote: 'Alice spoke with Bob' }],
+    },
+    {
+      source: 'Invented Name', target: '虚构名称', kind: 'person', aliases: [],
+      description: '没有证据的名称。',
+      evidence: [{ segmentId: 's2', sourceQuote: 'Alice returned home' }],
+    },
+  ], 'zh', segments);
+  assert.equal(entities.length, 1);
+  assert.equal(entities[0].source, 'Alice');
+  assert.equal(entities[0].reviewStatus, 'suggested');
+
+  const relationships = normalizeAnalyzedRelationships([
+    {
+      subject: 'Alice', predicate: 'spoke with', object: 'Bob',
+      evidence: [{ segmentId: 's1', sourceQuote: 'Alice spoke with Bob during the dinner.' }],
+    },
+    {
+      subject: 'Alice', predicate: 'knows', object: 'Bob',
+      evidence: [
+        { segmentId: 's2', sourceQuote: 'Alice returned home before dawn.' },
+        { segmentId: 's1', sourceQuote: 'Bob waited outside.' },
+      ],
+    },
+  ], segments);
+  assert.equal(relationships.length, 1);
+  assert.equal(relationships[0].reviewStatus, 'suggested');
+});
+
+test('Context Graph full and staged schemas reject undeclared nested fields', () => {
+  const emptyGraph = {
+    bookSummary: '',
+    narrativeStyle: '',
+    styleRegister: '',
+    styleRhythm: '',
+    styleDialogue: '',
+    styleDiction: '',
+    styleRules: [],
+    styleAvoid: [],
+    styleEvidence: [],
+    characters: [],
+    entities: [],
+    relationships: [],
+    chapterSummaries: [],
+    openQuestions: [],
+  };
+  validateStructuredOutput(emptyGraph, ANALYSIS_SCHEMA, 'Context Graph');
+  const styleSchema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'style');
+  validateStructuredOutput({
+    bookSummary: '',
+    narrativeStyle: '',
+    styleRegister: '',
+    styleRhythm: '',
+    styleDialogue: '',
+    styleDiction: '',
+    styleRules: [],
+    styleAvoid: [],
+    styleEvidence: [],
+  }, styleSchema, 'Context Graph style stage');
+
+  assert.throws(() => validateStructuredOutput({
+    ...emptyGraph,
+    characters: [{ name: 'Alice', unexpected: 'not in schema' }],
+  }, ANALYSIS_SCHEMA, 'Context Graph'));
+  assert.throws(() => validateStructuredOutput({
+    ...emptyGraph,
+    debug: true,
+  }, ANALYSIS_SCHEMA, 'Context Graph'));
+});
