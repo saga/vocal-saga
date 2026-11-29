@@ -190,32 +190,32 @@ async function main() {
     {
       label: '准确性审校实际 Schema',
       schema: buildLiteraryReviewSchema('accuracy'),
-      prompt: '对 ID 为 segment-1 的片段返回完整结果。finalTranslation 为“愿上帝保佑你。”；findings 包含一个 accuracy / must_fix finding，必须提供 sourceExcerpt、draftExcerpt、reason 和 suggestion。',
+      prompt: '原文：God help you if you did not give him the money. 初译：上帝帮助你，如果你不给他钱。请返回 ID 为 segment-1 的完整审校结果，finalTranslation 为完整修订译文。findings 包含一个 accuracy / must_fix finding，sourceExcerpt 和 draftExcerpt 必须分别逐字引用上面的原文与初译，并提供 reason 和 suggestion。',
     },
     {
       label: '文风审校实际 Schema',
       schema: buildLiteraryReviewSchema('style'),
-      prompt: '对 ID 为 segment-1 的片段返回完整 finalTranslation 和 findings 数组；没有明确风格问题时 findings 返回空数组。',
+      prompt: '原文：She closed the old door behind her. 初译：她把旧门关上了。请对 ID 为 segment-1 返回完整 finalTranslation 和 findings 数组；没有明确风格问题时保持译文并返回空数组。',
     },
     {
       label: '合并审校实际 Schema',
       schema: buildLiteraryReviewSchema('combined'),
-      prompt: '对 ID 为 segment-1 的片段返回完整 finalTranslation 和 findings 数组；findings 只包含 accuracy、terminology、style 中与证据相符的问题。',
+      prompt: '原文：God help you if you did not give him the money. 初译：上帝帮助你，如果你不给他钱。请对 ID 为 segment-1 返回完整 finalTranslation 和 findings 数组；findings 只包含 accuracy、terminology、style 中与证据相符的问题，证据必须逐字引用原文与初译。',
     },
     {
       label: '中文单语编辑实际 Schema',
       schema: buildLiteraryReviewSchema('style', true),
-      prompt: '只对中文草稿 ID segment-1 返回 editedText 和 findings 数组；没有明确问题时保持原稿并返回空数组。',
+      prompt: '中文草稿 ID segment-1：她把门关上了。只做中文表达编辑，不看源文也不反推原意。返回 editedText 和 findings 数组；没有明确问题时原样返回草稿并给空数组。',
     },
     {
       label: '文学分析实际 Schema',
       schema: LITERARY_ANALYSIS_SCHEMA,
-      prompt: '没有足够原文证据，返回完整文学分析对象：所有集合为空数组，styleGuide 为空对象，chapterSummary 为空字符串。',
+      prompt: '没有足够原文证据，返回完整文学分析对象，结构示例如下：' + JSON.stringify(emptyLiteraryAnalysis) + '。所有集合保持为空，不要根据常识编造人物或关系。',
     },
     {
       label: 'Context Graph 全量 Schema',
       schema: ANALYSIS_SCHEMA,
-      prompt: '没有可用样本文本，返回完整 Context Graph 对象：所有集合为空数组，所有文风和摘要字符串为空。',
+      prompt: '没有可用样本文本，返回完整 Context Graph 对象，结构示例如下：' + JSON.stringify(emptyGraph) + '。保持全部数组为空，不得编造内容。',
     },
     ...['style', 'characters', 'entities', 'relationships', 'chapters'].map((stage) => ({
       label: 'Context Graph ' + stage + ' 阶段 Schema',
