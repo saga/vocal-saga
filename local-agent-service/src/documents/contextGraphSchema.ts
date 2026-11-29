@@ -47,7 +47,7 @@ const contextEvidence = schemaObject({
   quote: schemaText(240, 1),
 }, ['segmentId', 'quote']);
 const contextEvidenceArray = {
-  type: 'array', minItems: 1, maxItems: 12, items: contextEvidence,
+  type: 'array', minItems: 1, maxItems: 8, items: contextEvidence,
 };
 
 /** 模型结构化输出的 JSON Schema。改这里必须同步 v10 的 ANALYSIS 版本号。 */
@@ -117,7 +117,7 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
     }, ['name', 'aliases', 'kind', 'significance', 'suggestedTranslation', 'evidence']),
   },
   relationships: {
-    type: 'array', maxItems: 800,
+    type: 'array', maxItems: 100,
     items: schemaObject({
       from: schemaText(120, 1),
       to: schemaText(120, 1),
