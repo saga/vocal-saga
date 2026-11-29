@@ -542,10 +542,12 @@ async function runStyleReview(
   const task = options.task;
   const stage = task === 'chineseEditorial'
     ? 'chinese-literary-editing'
-    : options.styleReviewScope === 'voice' ? 'style-review-voice' : 'style-review-expression';
+    : options.styleReviewScope === 'voice' ? 'style-review-voice'
+      : options.styleReviewScope === 'full' ? 'style-review-full' : 'style-review-expression';
   const label = task === 'chineseEditorial'
     ? '中文单语文学编辑'
-    : options.styleReviewScope === 'voice' ? '人物声音与叙述风格审校' : '双语文学表达审校';
+    : options.styleReviewScope === 'voice' ? '人物声音与叙述风格审校'
+      : options.styleReviewScope === 'full' ? '双语文学表达与人物声音审校' : '双语文学表达审校';
   try {
     store.appendEvent(projectId, runId, 'stage.started', {
       stage, batchIndex, timeoutMs: REVIEW_TIMEOUT_MS, reviewStrength: scope.reviewStrength, label,
@@ -960,7 +962,7 @@ function emitReviewOutcome(
     ' · durationMs=' + reviewDurationMs);
   if ((review.missingIds || []).length || review.retryError) {
     store.appendEvent(projectId, runId, 'stage.warning', {
-      stage: 'review', batchIndex,
+      stage: 'accuracy-review', batchIndex,
       warning: '准确性终审仍有片段未覆盖：' + (review.missingIds || []).join(', ') +
         (review.retryError ? '；补审重试失败：' + String(review.retryError).slice(0, 300) : ''),
       durationMs: Date.now() - reviewStartedAt,

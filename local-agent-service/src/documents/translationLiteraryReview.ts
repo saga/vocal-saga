@@ -149,6 +149,58 @@ export function mergeConfirmedMemoryNameMappings(
 }
 
 /**
+ * 合并缺失片段补审结果。translations 可能包含回退初译，不能用它推断模型是否真正审校过。
+ */
+export function mergeLiteraryReviewRetryResults(
+  initial: Record<string, any>,
+  retry: Record<string, any>,
+  expectedIds: string[],
+): Record<string, any> {
+  const reviewed = new Set<string>([
+    ...(Array.isArray(initial.reviewedIds) ? initial.reviewedIds : []),
+    ...(Array.isArray(retry.reviewedIds) ? retry.reviewedIds : []),
+  ].filter((id: unknown): id is string => typeof id === 'string'));
+  const usage = addTurnUsage(initial.usage ?? null, retry.usage ?? null);
+  return {
+    ...initial,
+    translations: { ...(initial.translations || {}), ...(retry.translations || {}) },
+    findings: [...(initial.findings || []), ...(retry.findings || [])],
+    reviewedIds: expectedIds.filter((id) => reviewed.has(id)),
+    missingIds: expectedIds.filter((id) => !reviewed.has(id)),
+    promptChars: Number(initial.promptChars || 0) + Number(retry.promptChars || 0),
+    systemPromptChars: Math.max(Number(initial.systemPromptChars || 0), Number(retry.systemPromptChars || 0)),
+    contextChars: Number(initial.contextChars || 0) + Number(retry.contextChars || 0),
+    usage,
+    usageSummary: summarizeTurnUsage(usage),
+    retryError: undefined,
+  };
+}
+
+/** 规范译名保护失败的片段必须从有效覆盖中移除，不能让 fallback 初译冒充终审核验。 */
+function markCanonicalFallbacksUnreviewed(result: any, fallbackIds: string[]): any {
+  if (!fallbackIds.length) return result;
+  const fallback = new Set(fallbackIds);
+  const reviewedIds = (Array.isArray(result.reviewedIds) ? result.reviewedIds : [])
+    .filter((id: unknown): id is string => typeof id === 'string' && !fallback.has(id));
+  const missingIds = new Set<string>(
+    (Array.isArray(result.missingIds) ? result.missingIds : [])
+      .filter((id: unknown): id is string => typeof id === 'string'),
+  );
+  for (const id of fallbackIds) missingIds.add(id);
+  return { ...result, reviewedIds, missingIds: Array.from(missingIds) };
+}
+
+function reviewAuditStage(input: Record<string, any>): string {
+  if (input.reviewTask === 'chineseEditorial') return 'chinese-literary-editing';
+  if (input.reviewTask === 'styleReview') {
+    if (input.styleReviewScope === 'voice') return 'style-review-voice';
+    if (input.styleReviewScope === 'full') return 'style-review-full';
+    return 'style-review-expression';
+  }
+  return 'accuracy-review';
+}
+
+/**
  * 运行文学 Reviewer，并对其漏掉的 ID 做一次有界补审。
  * 调用前后都会保护/恢复强规范译名标记；重试只包含 missingIds，不重复提交整批。
  * 此函数只产出修订建议，外层必须再次检查 Run 状态并通过 Store 原子提交候选与 findings。
@@ -189,14 +241,16 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
       { ...result, translations: safeTranslations },
       protectedReview.protections,
     ) as any;
-    return fallbackIds.length ? { ...restored, canonicalTermFallbackIds: fallbackIds } : restored;
+    return fallbackIds.length
+      ? { ...markCanonicalFallbacksUnreviewed(restored, fallbackIds), canonicalTermFallbackIds: fallbackIds }
+      : restored;
   };
   const store = getDocumentProjectStore();
   const projectId = typeof input.projectId === 'string' ? input.projectId : '';
   const runId = typeof input.runId === 'string' ? input.runId : '';
   if (projectId && runId) {
     store.appendEvent(projectId, runId, 'review.audit.input', {
-      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
+      stage: reviewAuditStage(input),
       requestId, sessionScope,
       responseShape: 'review-input-snapshot',
       audit: { input: reviewInput },
@@ -206,14 +260,14 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
   try {
     rawInitial = await runLiteraryReview(reviewInput, requestId, sessionScope);
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.output', {
-      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
+      stage: reviewAuditStage(input),
       requestId, sessionScope,
       responseShape: 'parsed-review-result',
       audit: { response: rawInitial },
     });
   } catch (error) {
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.failed', {
-      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
+      stage: reviewAuditStage(input),
       requestId, sessionScope, error: error instanceof Error ? error.message : String(error),
       audit: { input: reviewInput },
     });
@@ -229,38 +283,23 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
   try {
     const retryInput = { ...reviewInput, segments: retrySegments };
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-input', {
-      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
+      stage: reviewAuditStage(input),
       requestId: requestId + '-missing-retry', parentRequestId: requestId,
       sessionScope, missingIds, audit: { input: retryInput },
     });
     const rawRetry = await runLiteraryReview(retryInput, requestId + '-missing-retry', sessionScope);
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-output', {
-      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
+      stage: reviewAuditStage(input),
       requestId: requestId + '-missing-retry', parentRequestId: requestId,
       sessionScope, audit: { response: rawRetry },
     });
     const retry = restoreReview(rawRetry);
-    const translations = { ...(initial.translations || {}), ...(retry.translations || {}) };
-    const expectedIds = (Array.isArray(originalSegments) ? originalSegments : []).map((segment: any) => segment.id);
-    const reviewedIds = expectedIds.filter((id: string) => typeof translations[id] === 'string');
-    return {
-      ...initial,
-      translations,
-      findings: [...(initial.findings || []), ...(retry.findings || [])],
-      reviewedIds,
-      missingIds: expectedIds.filter((id: string) => typeof translations[id] !== 'string'),
-      promptChars: Number(initial.promptChars || 0) + Number(retry.promptChars || 0),
-      systemPromptChars: Math.max(Number(initial.systemPromptChars || 0), Number(retry.systemPromptChars || 0)),
-      contextChars: Number(initial.contextChars || 0) + Number(retry.contextChars || 0),
-      // 补审是第二次模型调用，用量必须合并，否则审校成本永远只记首轮。
-      usage: addTurnUsage(initial.usage ?? null, retry.usage ?? null),
-      usageSummary: summarizeTurnUsage(addTurnUsage(initial.usage ?? null, retry.usage ?? null)),
-      retryError: undefined,
-    };
+    const expectedIds = originalSegments.map((segment: any) => String(segment.id));
+    return mergeLiteraryReviewRetryResults(initial, retry, expectedIds);
   } catch (error) {
     const retryError = error instanceof Error ? error.message : String(error);
     if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-failed', {
-      stage: input.reviewTask === 'chineseEditorial' ? 'chinese-literary-editing' : input.reviewTask === 'styleReview' ? 'style-review' : 'accuracy-review',
+      stage: reviewAuditStage(input),
       requestId: requestId + '-missing-retry',
       parentRequestId: requestId,
       sessionScope,
