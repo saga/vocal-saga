@@ -16,13 +16,15 @@ export function validateStructuredOutput<T>(
   const schemaKey = JSON.stringify(schema);
   let validate = compiledSchemas.get(schemaKey);
   if (!validate) {
+    let compiled: ValidateFunction;
     try {
-      validate = ajv.compile(schema as AnySchema);
+      compiled = ajv.compile(schema as AnySchema);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(taskLabel + ' 的 JSON Schema 无法编译：' + message);
     }
-    compiledSchemas.set(schemaKey, validate);
+    compiledSchemas.set(schemaKey, compiled);
+    validate = compiled;
   }
 
   if (!validate(value)) {
