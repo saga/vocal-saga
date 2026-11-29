@@ -1,4 +1,4 @@
-import Ajv, { type ValidateFunction } from 'ajv';
+import Ajv, { type AnySchema, type ValidateFunction } from 'ajv';
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const compiledSchemas = new Map<string, ValidateFunction>();
@@ -17,7 +17,7 @@ export function validateStructuredOutput<T>(
   let validate = compiledSchemas.get(schemaKey);
   if (!validate) {
     try {
-      validate = ajv.compile(schema);
+      validate = ajv.compile(schema as AnySchema);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(taskLabel + ' 的 JSON Schema 无法编译：' + message);
