@@ -161,6 +161,7 @@ export function buildContextGraphWorkflowSchema(
     type: 'object',
     properties: Object.fromEntries(stage.fields.map((field) => [field, properties[field]])),
     required: [...stage.fields],
+    additionalProperties: false,
   };
 }
 
