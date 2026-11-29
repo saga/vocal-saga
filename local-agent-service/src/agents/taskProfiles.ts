@@ -159,7 +159,7 @@ export function normalizeCodeBuddyTaskProfile(
 }
 
 /**
- * 将外部配置归一化为五类任务（translation/accuracyReview/styleReview/literaryAnalysis/contextGraph）的完整 profile，
+ * 将外部配置归一化为六类任务（translation/accuracyReview/styleReview/chineseEditorial/literaryAnalysis/contextGraph）的完整 profile，
  * 缺失项按 normalizeCodeBuddyTaskProfile 回退到默认值。
  */
 export function normalizeCodeBuddyTaskProfiles(input: unknown): CodeBuddyTaskProfiles {

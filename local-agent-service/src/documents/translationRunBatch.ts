@@ -51,7 +51,6 @@ interface BatchReviewState {
   translationBrief: TranslationBrief | null;
   reviewVoiceContext: any;
   failedIds: string[];
-  styleReviewAttempted: boolean;
   /** 文风/编辑候选仅暂存，等待最后的双语准确性终审验证后再提交。 */
   pendingStyleCandidateIds: Set<string>;
   pendingStyleFindings: Array<{ segmentId: string; finding: Record<string, any> }>;
@@ -59,7 +58,6 @@ interface BatchReviewState {
     task: string; stage: string; status: 'completed' | 'partial' | 'failed' | 'timeout';
     reviewedCount: number; missingIds: string[]; durationMs: number;
   }>;
-  chineseMonolingualEdit: boolean;
 }
 
 /** 单批次翻译流程：构建 brief、有界重试、保存候选与 context delta、调度审校。 */
@@ -191,11 +189,9 @@ export async function processBatch(
     translationBrief,
     reviewVoiceContext: null,
     failedIds,
-    styleReviewAttempted: false,
     pendingStyleCandidateIds: new Set<string>(),
     pendingStyleFindings: [],
     reviewTaskOutcomes: [],
-    chineseMonolingualEdit: false,
   });
   if (scope.detachReviews) {
     // 这里不要 await：这次审校还在飞的时候，另一个翻译批次就该能开跑。
@@ -375,7 +371,6 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
   }
 
   const targetIsChinese = /^zh(?:[-_]|$)/i.test(String(batchContext.run.targetLang || ''));
-  state.chineseMonolingualEdit = scope.reviewStrength === 'strong' && targetIsChinese;
   try {
     if (scope.reviewStrength === 'medium') {
       // 中档：先做双语文学表达审校，再做独立准确性/术语终审。
