@@ -212,7 +212,7 @@ export function buildLiteraryReviewSchema(
     },
   }, ['id', resultTranslationField, 'findings']);
   return objectSchema({
-    results: { type: 'array', minItems: 1, maxItems: 32, items: resultItem },
+    results: { type: 'array', maxItems: 32, items: resultItem },
   }, ['results']);
 }
 
