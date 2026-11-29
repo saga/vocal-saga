@@ -75,6 +75,7 @@ import { buildPageCacheFingerprint } from './translate/pageCacheKey';
 import {
   savePageTranslation, describeD1Error, utf8ByteLength,
   getD1Databases, createD1FailoverDatabase, readPageTranslationCandidates,
+  buildOriginalContentHash, isOriginalContentHash,
   type PageTranslationCandidate,
 } from './translate/pageStore';
 import type { PromptStyle, TranslationMode } from './translate/service/shared';
@@ -350,7 +351,7 @@ export function createApp(env?: Record<string, unknown>, storage?: StorageAdapte
   for (const route of [
     '/translate/*', '/s/*', '/openrt/*', '/nvd/*', '/mimo/*',
     '/gemini/*', '/oc/*', '/cf/*', '/fanyi/page', '/fanyi/page/check',
-    '/api/translate/*',
+    '/fanyi/save-original', '/api/translate/*',
   ]) {
     app.use(route, publicTranslationRateLimit);
   }
@@ -913,9 +914,18 @@ ${pager}
     if (!db) return c.json({ error: 'D1 not available' }, 500);
     try {
       const row: any = await db.prepare(
-        'SELECT id, url, source_lang, target_lang, html FROM translations WHERE id = ?'
+        'SELECT id, url, source_lang, target_lang, html, content_hash FROM translations WHERE id = ?'
       ).bind(Number(id)).first();
       if (!row) return c.json({ error: 'translation not found' }, 404);
+
+      // 原文存档行没有译文标记，不能走译文健康检查；直接展示原文，
+      // 否则会被判为损坏缓存并重定向到重新翻译。
+      if (isOriginalContentHash(row.content_hash)) {
+        return new Response(processTranslationHtml(row.html, row.url || ''), {
+          status: 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
+      }
 
       // 若当前记录健康，直接返回（保持 /article/:id 的语义）
       if (isHealthyCachedHtml(row.html)) {
@@ -1390,6 +1400,76 @@ ${pager}
         ...(rejectedParkingPage ? { code: 'DOMAIN_PARKING_PAGE' } : {}),
       }, rejectedParkingPage ? 422 : 500);
     }
+  });
+
+  // ── POST /fanyi/save-original ─────────────────────────
+  // 只存档当前页面的原始 HTML：不调用 LLM，不进入翻译缓存命中路径。
+  // 与译文共用 translations 表，但原文行使用独立的 content_hash 前缀；
+  // /fanyi/page/check 不会把它当译文命中，/article/:id 会直接展示原文。
+  app.post('/fanyi/save-original', async (c) => {
+    const body = await c.req.json().catch(() => ({} as any));
+    const { html, url } = body;
+
+    if (!html || typeof html !== 'string' || html.length === 0) {
+      return c.json({ error: 'html is required' }, 400);
+    }
+    if (!url || typeof url !== 'string') {
+      return c.json({ error: 'url is required' }, 400);
+    }
+
+    const clientInfo = extractClientInfo({
+      client: body.client,
+      userAgentHeader: c.req.header('user-agent'),
+    });
+    const clientLabel = formatClientLabel(clientInfo);
+    const sid = c.req.header('x-session-id') || body.sessionId || '-';
+
+    const VALID_LANG_RE = /^(auto|[a-zA-Z]{2,3})(-[a-zA-Z]{2,3})?$/;
+    const source = body.source || c.req.query('source');
+    const target = body.target || c.req.query('target') || 'zh';
+    const sourceStored = source && VALID_LANG_RE.test(source) ? source : 'auto';
+    const targetStored = VALID_LANG_RE.test(target) ? target : 'zh';
+    const title = typeof body.title === 'string' ? body.title.slice(0, 500) : '';
+
+    const htmlUtf8Bytes = utf8ByteLength(html);
+    console.log(
+      `[fanyi/save-original] url=${url} titleChars=${title.length} htmlChars=${html.length} ` +
+        `htmlUtf8Bytes=${htmlUtf8Bytes} client=${clientLabel} sid=${sid}`,
+    );
+
+    const dbDatabases = getD1Databases(c.env);
+    if (!dbDatabases.length) {
+      return c.json({ error: 'D1 not available' }, 503);
+    }
+
+    const contentHash = buildOriginalContentHash(html);
+    try {
+      await savePageTranslation(
+        dbDatabases,
+        {
+          url: cacheKeyUrl(url),
+          title,
+          sourceLang: sourceStored,
+          targetLang: targetStored,
+          html,
+          contentHash,
+        },
+        {
+          onAttemptError: (error, attempt, willRetry) => {
+            console.error(
+              `[D1] save-original attempt ${attempt} failed for ${url} sid=${sid} ` +
+                `htmlBytes=${htmlUtf8Bytes} willRetry=${willRetry}: ${describeD1Error(error)}`,
+            );
+          },
+        },
+      );
+    } catch (e) {
+      const detail = describeD1Error(e) || 'D1 write failed';
+      console.error(`[D1] save-original failed for ${url} sid=${sid} htmlBytes=${htmlUtf8Bytes}: ${detail}`);
+      return c.json({ error: 'save failed', detail }, 500);
+    }
+
+    return c.json({ ok: true, url, contentHash, htmlChars: html.length, htmlUtf8Bytes });
   });
 
   // ── GET /api/v1/models ────────────────────────────────

@@ -679,3 +679,11 @@ prepareHtmlForServer 时在 clone 上把 `link[rel=stylesheet]` 替换为
   **因此这类失败不会出现在 Worker 日志里**。直连失败时扩展通过 `proxyServerFetch`
   改由 background 重试一次，重试仍失败才向用户报错。服务端无需为此改动。
 - 快照 partial 只是显示层降级，不会阻断翻译；缓存页样式缺失与翻译失败是两条独立链路。
+
+---
+### 原文存档 only-save 接口（2026-11-29）
+
+- 扩展 popup 的「保存原文」按钮与右键菜单「保存原文」都向 content script 发 `saveOriginal` 消息。content script 复用 `prepareHtmlForServer()` 采集与翻译相同的 HTML（已翻译页会先还原双语结构），再 POST 到 `/fanyi/save-original`。请求体只有 html / url / title / source / target / client / sessionId，不含 provider、apiKey 或 blocks，不进入翻译流程。
+- 服务端把原文写入同一张 `translations` 表，但 `content_hash` 使用 `original-v1:` 前缀（`buildOriginalContentHash`）。`/fanyi/page/check` 的指纹是 `page-v4:...`，两种前缀永不相等，原文行不会被当成译文缓存命中；同一 URL+语言的原文行与译文行可以并存。
+- `/article/:id` 识别原文前缀后直接展示原文，不跑译文健康检查。原文没有双语标记，否则会被判为损坏缓存并重定向到重新翻译。
+- 服务端地址从 `config.serverUrl` 派生：以 `/fanyi/page` 结尾则替换末段，否则追加 `/fanyi/save-original`。content script 直连失败时仍由 `proxyServerFetch` 经 background 重试。

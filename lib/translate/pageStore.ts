@@ -9,6 +9,24 @@
  * 同时把错误消息（含 cause）显式取出来，否则 Cloudflare 日志里只剩 stack。
  */
 
+import { simpleHash } from './cacheKey';
+
+/**
+ * 原文存档行的 content_hash 前缀。
+ *
+ * 与译文共用 translations 表，但原文行不能被 /fanyi/page/check 当成可复用译文；
+ * 独立前缀让缓存挑选与详情展示都能明确区分两种记录。
+ */
+export const ORIGINAL_CONTENT_HASH_PREFIX = 'original-v1:';
+
+export function buildOriginalContentHash(html: string): string {
+  return `${ORIGINAL_CONTENT_HASH_PREFIX}${simpleHash(html).toString(36)}`;
+}
+
+export function isOriginalContentHash(hash: unknown): boolean {
+  return typeof hash === 'string' && hash.startsWith(ORIGINAL_CONTENT_HASH_PREFIX);
+}
+
 export interface PageTranslationRow {
   url: string;
   title: string;
