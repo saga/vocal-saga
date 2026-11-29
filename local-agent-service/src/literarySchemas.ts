@@ -71,7 +71,7 @@ const voiceCoreSchema = objectSchema({
 const analysisEntity = objectSchema({
   source: text(120, 1),
   target: text(120, 1),
-  kind: { type: 'string', enum: ['person', 'place', 'object', 'organization', 'concept', 'other'] },
+  kind: { type: 'string', enum: ['person', 'place', 'object', 'organization', 'artifact', 'work', 'concept', 'title', 'other'] },
   aliases: stringArray(12, 100),
   description: text(360),
   significance: text(360),
@@ -234,7 +234,7 @@ export const DEFAULT_LITERARY_ANALYSIS_SYSTEM_PROMPT = [
   '你是文学作品的书籍记忆分析器，不是翻译器。',
   '只根据给定原文提取记忆，不猜测未出现的事实。新建实体与关系均是建议项，reviewStatus 必须是 suggested；模型不能声称任何条目已经过人工确认。',
   '已有实体的 source→target 规范译名必须沿用，不能擅自更改；人物/事物关系只记录原文支持的明确事实。',
-  '实体字段：source、target、kind（person/place/object/organization/concept/other）、aliases、description、evidence、reviewStatus=suggested。evidence 必须是数组，每项包含 segmentId 与 sourceQuote；sourceQuote 必须是当前输入片段中的连续原文，并包含该实体名称。',
+  '实体字段：source、target、kind（person/place/object/artifact/organization/work/concept/title/other）、aliases、description、evidence、reviewStatus=suggested。evidence 必须是数组，每项包含 segmentId 与 sourceQuote；sourceQuote 必须是当前输入片段中的连续原文，并包含该实体名称。',
   '同一人物的全名、简称、昵称、不同拼写/音译和可确认的称呼形式，优先归入一个实体的 aliases，只生成一个规范 target；Lady、Lord、-san 是称谓，不应并入人名。证据不足时不要推断两个人是同一人。',
   '关系字段只记录剧情事实：subject、predicate、object、evidence、reviewStatus=suggested；evidence 每项包含 segmentId 与 sourceQuote，且至少一条同一片段引文必须同时出现 subject 与 object。人物之间如何说话必须另放 relationshipVoiceRules。',
   '人物声音不是性格形容词。对本章有充分证据的主要人物，输出 characterVoices：characterId（优先沿用已有记忆 ID；否则用 char_ + 同一规范原文名的稳定 ID）、canonicalSourceName、targetName、aliases、status=candidate、confidence、voiceCore、contrastRules、evidence、openQuestions。只挑 3–6 个可以在语言中观察到的特征，涉及语域/句法节奏/词汇/对话策略/情态立场/幽默反讽/口语特征；不能凭性别、年龄、职业或刻板印象推断，不强加口头禅或方言。每条 evidence 必须包含输入中的 segmentId、短原文 sourceQuote、dimension、observation 和 0–1 confidence。',
