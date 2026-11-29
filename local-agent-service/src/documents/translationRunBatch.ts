@@ -408,6 +408,14 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
       ' · durationMs=' + (Date.now() - reviewStartedAt) +
       ' · error=' + summarizeError(error));
     restoreInitialDrafts(state);
+    if (state.pendingStyleFindings.length && store.getRunStatus(projectId, runId) !== 'cancelled') {
+      const pendingFindings = state.pendingStyleFindings.map(({ segmentId, finding }) => {
+        const pending: Record<string, any> = { ...finding, applicationStatus: 'pending' };
+        delete pending.applicationMethod;
+        return { segmentId, finding: pending };
+      });
+      store.saveCandidates(projectId, runId, [], pendingFindings);
+    }
     if (store.getRunStatus(projectId, runId) !== 'cancelled') {
       store.appendEvent(projectId, runId, 'stage.warning', {
         stage: 'accuracy-review', batchIndex,
@@ -514,7 +522,7 @@ function appendReviewContextEvent(scope: RunBatchScope, state: BatchReviewState)
 type StyleReviewOptions = {
   task: 'chineseEditorial' | 'styleReview';
   chineseMonolingualEdit: boolean;
-  styleReviewScope?: 'expression' | 'voice';
+  styleReviewScope?: 'expression' | 'voice' | 'full';
 };
 
 /** 独立执行一个表达/人物声音/中文编辑子任务；修改只暂存，不提前写入候选库。 */
@@ -741,8 +749,10 @@ async function runBilingualReview(
     return false;
   }
 
-  const reviewedIds = new Set(Array.isArray(result.reviewedIds) ? result.reviewedIds : []);
-  const missingIds = new Set(Array.isArray(result.missingIds) ? result.missingIds : []);
+  const reviewedIds = new Set<string>(Array.isArray(result.reviewedIds)
+    ? result.reviewedIds.filter((id: unknown): id is string => typeof id === 'string') : []);
+  const missingIds = new Set<string>(Array.isArray(result.missingIds)
+    ? result.missingIds.filter((id: unknown): id is string => typeof id === 'string') : []);
   const candidates = collectRevisedCandidates(result, state.initialDrafts);
   const chineseVerification = verifyChineseEditorialEdits(state, result, candidates);
 

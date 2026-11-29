@@ -48,7 +48,7 @@ test('strong non-Chinese style review combines literary expression and voice wit
 test('Chinese literary editing is not injected into non-Chinese style review', () => {
   const { systemPrompt } = buildLiteraryReviewPrompt({
     ...base,
-    body: { ...base.body, target: 'ja' },
+    body: { ...base.body, target: 'ja', styleReviewScope: 'voice' },
     reviewFocus: 'style',
   });
   assert.doesNotMatch(systemPrompt, /Chinese Literary Editing/);
