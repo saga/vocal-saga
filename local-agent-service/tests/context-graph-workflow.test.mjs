@@ -24,7 +24,7 @@ test('literary style dimensions are optional observations, not translation prere
     assert.equal(ANALYSIS_SCHEMA.properties[field].minLength, undefined, field + ' may be empty when evidence is limited');
   }
   assert.equal(ANALYSIS_SCHEMA.properties.styleRules.minItems, undefined);
-  assert.match(CONTEXT_GRAPH_ANALYSIS_VERSION, /context-graph-v10-default-adoption/);
+  assert.match(CONTEXT_GRAPH_ANALYSIS_VERSION, /context-graph-v11-attribute-evidence/);
 });
 
 test('B defines five isolated stages with stage-specific required schemas', () => {
@@ -41,7 +41,7 @@ test('B defines five isolated stages with stage-specific required schemas', () =
     assert.deepEqual(Object.keys(schema.properties), fields);
     assert.deepEqual(schema.required, fields);
   }
-  assert.equal(CONTEXT_GRAPH_WORKFLOW_VERSION, 'context-graph-workflow-v2-canonical-entity-quality');
+  assert.equal(CONTEXT_GRAPH_WORKFLOW_VERSION, 'context-graph-workflow-v3-attribute-evidence');
 });
 
 test('strategy defaults to the checkpointed parallel workflow and A stays an explicit opt-in', () => {
