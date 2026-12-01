@@ -898,10 +898,10 @@ test('strong review stages have non-overlapping Chinese editing, voice and bilin
     voiceContext: {},
     contextGraph: null,
   });
-  assert.match(voice.systemPrompt, /只检查人物声音与叙述风格/);
+  assert.match(voice.systemPrompt, /独立的人物声音与叙述风格审校阶段/);
   assert.match(voice.systemPrompt, /说话人\/听话人归属/);
   assert.doesNotMatch(voice.systemPrompt, /中文文学编辑（Chinese Literary Editing）/);
-  assert.doesNotMatch(voice.systemPrompt, /一般性的中文润色|翻译腔清理/);
+  assert.match(voice.systemPrompt, /不要进行一般性的中文润色、翻译腔清理/);
 
   const accuracy = buildLiteraryReviewPrompt({
     body: { target: 'zh' },
@@ -913,7 +913,7 @@ test('strong review stages have non-overlapping Chinese editing, voice and bilin
     contextGraph: null,
   });
   assert.match(accuracy.systemPrompt, /只输出 accuracy 或 terminology findings/);
-  assert.doesNotMatch(accuracy.systemPrompt, /style-expression 与 style-full 需要检查翻译腔/);
+  assert.doesNotMatch(accuracy.systemPrompt, /中文文学编辑（Chinese Literary Editing）/);
   assert.doesNotMatch(accuracy.systemPrompt, /只检查人物声音与叙述风格/);
 });
 
