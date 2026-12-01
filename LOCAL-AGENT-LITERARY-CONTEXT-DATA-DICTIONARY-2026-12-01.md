@@ -27,14 +27,28 @@ TranslationBrief 是一次 Run / batch 的有界快照，不是把 LiteraryMemor
 | `precedingSegments` | 当前 Run 锁定版本的 source_segments；可附最新 accepted 中文译文 | 相邻段落的代词、对白轮次和中文衔接 | 只取配置窗口；accepted 翻译必须 source hash 匹配；每段 1,200 字符 | 保留；不是当前翻译目标 |
 | `translationBrief` metadata | TranslationBrief 自身 | 版本、hash、revision、预算与知识边界追踪 | 不承载重复正文 | 保留 |
 
-## 3. 已确认的重复项与处理
+## 3. 相似字段的差异矩阵
+
+| 维度 | Context Graph | VoiceContext / LiteraryMemory | 是否重复 | 冲突处理原则 |
+|---|---|---|---|---|
+| 人物身份 | `characters[].role`、`traits`、`voice`；每个字段有 attributeEvidence | `characterVoices[].role`、`traits`、`voiceCore`、`contrastRules`、状态与画像证据 | 有局部重叠，但不是同一记录 | Graph 是原文事实观察；VoiceContext 是目标语人物声音画像及可采纳状态。不得把 Graph 候选直接覆盖用户编辑的 Voice Profile |
+| 人物别名 | 节点 `aliases`，按首次出现边界过滤 | Profile `aliases`，随画像证据/状态过滤 | 部分重叠 | 保留各自证据与画像身份；规范名称保护仍由 glossary/nameMappings 负责 |
+| 实体类别与意义 | `entities[].kind/significance`，每项有独立证据 | `voiceContext.entities[].kind/targetConfidence/confirmationSource` | kind 可能重叠；其余不同 | Graph 解释原作实体是什么；Memory 表达译名状态、确认来源与目标置信度 |
+| 实体译名 | `nameMappings` 结合 Graph 候选、Run 决议与已采纳译文 | `voiceContext.entities[].target` 及确认状态 | 表面重叠 | 只有用户确认/修改或满足独立佐证门槛的映射才能成为强保护；模型默认 target 仍是候选 |
+| 普通关系 | `relationships[].kind/description`，两端节点和关系属性分别有时间证据 | `voiceContext.relationships[].subject/predicate/object`，有 reviewStatus / confirmationSource / confidence | 部分重叠 | Graph 表达原文关系；Memory 表达已采纳/用户确认的关系判断。不能仅按同一对端点合并 |
+| 关系称谓/声音规则 | Graph 可提供有原文属性证据的 `voiceRule` | `relationshipVoiceRules` 记录 speaker/addressee、称谓、语域及证据片段 | 有主题相似但职责不同 | Graph voiceRule 是原文观察；Memory rule 是可用于目标语的关系表达指导，需保留用户确认状态 |
+| 文风 | `contextGraph.styleGuide` | `voiceContext.styleGuide`（同一原作 Style Guide 的 Memory 镜像） | 是 | TranslationBrief 只序列化 Graph 的最终文风正文；VoiceContext 仅保留状态/来源元数据 |
+| 章节摘要 | `contextGraph.chapterSummaries` | `voiceContext.chapterSummaries`（同一摘要的 Memory 镜像/旧投影） | 是 | TranslationBrief 只序列化 Graph 的时间受限摘要 |
+| 中文表达偏好 | 无对应职责 | `chineseEditorialProfile` | 否 | 只保留在 VoiceContext；不能与原作 Style Guide 混为一谈 |
+
+## 4. 已确认的重复项与处理
 
 1. **Style Guide 正文重复**：Context Graph 已经通过 `applyStyleGuide` 选择最终文风基线；VoiceContext 中同一份 `styleGuide` 不应再序列化一遍。保留 VoiceContext 的 `styleGuideStatus` / `styleGuideOrigin` 元数据和 `chineseEditorialProfile`。
 2. **Chapter summaries 重复**：TranslationBrief 已将 Context Graph 的章节摘要作为权威投影；VoiceContext 不再重复携带同一份摘要。
 3. **不能按字段名直接删除的相似项**：Context Graph entities/relationships 与 VoiceContext entities/relationships，以及 Context Graph characters 与 VoiceContext characterVoices，来源、确认语义和使用目的不同。只有在逐字段比较、状态优先级明确、回归语料证明无损后，才考虑合并。
 4. **不能合并的双语职责**：原作 Style Guide 解释原作的叙述风格；Chinese Editorial Profile 解释目标中文表达偏好。两者必须保留独立职责。
 
-## 4. 下一步验收
+## 5. 下一步验收
 
 - [x] 记录字段级数据归属与时间边界。
 - [x] TranslationBrief 中 Style Guide 正文只保留在 Context Graph。
@@ -43,7 +57,7 @@ TranslationBrief 是一次 Run / batch 的有界快照，不是把 LiteraryMemor
 - [ ] 用固定文学回归语料比较精简前后准确性、人物声音、中文自然度和跨批连续性。
 - [ ] 记录相同批次精简前后的 Prompt 字符数 / Token 数；不以 Token 下降单独作为成功标准。
 
-## 5. 代码位置
+## 6. 代码位置
 
 - `src/documents/translationBrief.ts`
 - `src/documents/briefTemporalMemory.ts`
