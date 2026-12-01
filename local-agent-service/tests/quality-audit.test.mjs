@@ -16,6 +16,7 @@ const realNovelFixture = JSON.parse(readFileSync(
 const { getDocumentProjectStore } = await import('../src/documents/projectStore.ts');
 const { runProjectQualityAudit } = await import('../src/documents/qualityAudit.ts');
 const { createQualityRepairRun } = await import('../src/documents/qualityRepairRun.ts');
+const { buildTranslationBrief } = await import('../src/documents/translationBrief.ts');
 const {
   createProjectQualityEvaluation,
   submitProjectQualityEvaluationReviews,
@@ -94,6 +95,68 @@ test('book audit finds missing translations, confirmed-name drift and repeated-l
     'an acceptance operation must not overwrite a newer manual edit with a repair candidate');
   assert.equal(afterRepairAcceptance.find((item) => item.id === 'missing-1').acceptedTranslation,
     '账本仍然藏在地板下面。');
+});
+
+test('quality repair pins parent Prompt and LiteraryMemory and inherits matching TranslationBrief snapshots', () => {
+  const store = getDocumentProjectStore();
+  const project = store.createProject({
+    title: 'Parent Snapshot Repair Test',
+    format: 'txt',
+    sourceFileName: 'parent-snapshot-repair.txt',
+    prompt: { translationMode: 'literary', sourceLang: 'en', targetLang: 'zh', glossary: { document_terms: [
+      { source: 'Old title', target: '旧称' },
+    ] } },
+    segments: [
+      { id: 'parent-snapshot-1', text: 'The old title appeared above the door.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      { id: 'parent-snapshot-2', text: 'The ledger remained beneath the floor.', kind: 'paragraph', contextPath: 'Chapter 1' },
+    ],
+  });
+  const originalMemory = store.saveLiteraryMemory(project.projectId, {
+    entities: [{ source: 'old title', target: '旧称', kind: 'other', reviewStatus: 'confirmed', confirmationSource: 'user-confirmed' }],
+    relationships: [], styleGuide: {}, chapterSummaries: [], recentExamples: [],
+    characterVoices: [], relationshipVoiceRules: [], voiceAnchors: [],
+  });
+  ensureTestContextGraph(store, project);
+
+  const parent = store.createRun(project.projectId, { scope: { type: 'all' } });
+  const parentContext = store.getRunContext(project.projectId, parent.runId);
+  const parentBrief = buildTranslationBrief(parentContext,
+    store.getRunSegmentsForExecution(project.projectId, parent.runId).map((item) => ({
+      id: item.id, text: item.text, kind: item.kind, contextPath: item.context_path,
+    })));
+  assert.equal(store.saveTranslationBriefSnapshot(
+    project.projectId, parent.runId, 1, parentBrief,
+  ), true);
+  store.saveCandidate(project.projectId, parent.runId, 'parent-snapshot-1', '旧称出现在门楣上方。');
+  store.finishRun(project.projectId, parent.runId);
+  store.acceptCandidates(project.projectId, parent.runId);
+
+  const report = runProjectQualityAudit(project.projectId, parent.runId);
+  const missing = report.findings.find((item) =>
+    item.type === 'missing-translation' && item.segmentIds.includes('parent-snapshot-2'));
+  assert.ok(missing, 'the audit should identify the intentionally untranslated second segment');
+
+  store.savePrompt(project.projectId, {
+    translationMode: 'literary', sourceLang: 'en', targetLang: 'zh',
+    glossary: { document_terms: [{ source: 'New title', target: '新称' }] },
+  });
+  store.saveLiteraryMemory(project.projectId, {
+    entities: [{ source: 'new title', target: '新称', kind: 'other', reviewStatus: 'confirmed', confirmationSource: 'user-confirmed' }],
+    relationships: [], styleGuide: {}, chapterSummaries: [], recentExamples: [],
+    characterVoices: [], relationshipVoiceRules: [], voiceAnchors: [],
+  });
+
+  const repair = createQualityRepairRun(project.projectId, report.auditId, [missing.findingId]);
+  assert.equal(repair.run.parentRunId, parent.runId);
+  assert.equal(repair.run.promptRevisionId, parent.promptRevisionId,
+    'repair must use the parent Prompt revision rather than the current project Prompt');
+  assert.equal(repair.run.literaryMemoryRevisionId, originalMemory.memoryRevisionId,
+    'repair must use the parent LiteraryMemory revision rather than the current project memory');
+  const repairContext = store.getRunContext(project.projectId, repair.run.runId);
+  assert.equal(repairContext.parentBriefSnapshots.length, 1);
+  assert.equal(repairContext.parentBriefSnapshots[0].contextHash, parentBrief.contextHash);
+  assert.deepEqual(repairContext.parentBriefSnapshots[0].sourceSegmentIds,
+    ['parent-snapshot-1', 'parent-snapshot-2']);
 });
 
 test('book consistency audit catches a changed repeated dialogue after the first 16 occurrences', () => {
