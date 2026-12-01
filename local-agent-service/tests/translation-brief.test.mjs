@@ -208,7 +208,7 @@ test('historical accepted examples are bounded and never duplicate preceding seg
     sourceFileName: 'bounded-accepted-examples.txt',
     prompt: {
       translationMode: 'literary', sourceLang: 'en', targetLang: 'zh',
-      translationStrategy: { precedingContextSegments: 4 },
+      config: { translationStrategy: { precedingContextSegments: 4 } },
     },
     segments,
   });
