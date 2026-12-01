@@ -125,6 +125,9 @@ export async function refreshChineseEditorialProfile(projectId: string, runId: s
     samples: samples.map((sample) => [sample.segmentId, sample.targetText]),
   });
   if (isProfileRefreshRedundant(store, projectId, runId, ctx.revisionId, sampleFingerprint)) return;
+  if (shouldDeferIncrementalProfileRefresh(
+    store, projectId, runId, ctx.revisionId, samples, acceptedCount,
+  )) return;
 
   const agent = parseAgentModel(String(ctx.run.model || 'auto'), String(ctx.run.provider || 'workbuddy'));
   const rawTaskProfile = getCodeBuddyTaskProfile(ctx.context.prompt?.config || {}, 'styleReview');
@@ -167,6 +170,8 @@ export async function refreshChineseEditorialProfile(projectId: string, runId: s
     generated: parseGeneratedProfile(result.result, samples),
     sampleFingerprint,
     sampleCount: samples.length,
+    acceptedCount,
+    samples,
     chapterCount,
     startedAt,
     usage: result.usage || null,
@@ -255,6 +260,58 @@ function selectProfileSamples(
     return null;
   }
   return { samples, chapterCount: distinctChapters.size || 1, acceptedCount: rows.length };
+}
+
+/**
+ * 对已生效的模型默认档案做增量门禁。
+ *
+ * 新增样本不足 8 条时先等待下一批已采纳译文，避免每个小 Run 都重新分析全书；
+ * 已有样本译文被人工修改或样本被撤销时立即刷新，因为这不是单纯的小幅增量。
+ * 旧档案没有逐样本指纹时维持旧行为，不凭缺失元数据跳过必要更新。
+ */
+export function shouldDeferIncrementalProfileRefresh(
+  store: ProfileStore,
+  projectId: string,
+  runId: string,
+  revisionId: string,
+  samples: ProfileSample[],
+  acceptedCount: number,
+): boolean {
+  const existing = store.getCurrentLiteraryMemory(projectId).memory.chineseEditorialProfile;
+  if (existing?.status !== 'confirmed' || existing.sourceRevisionId !== revisionId ||
+      existing.confirmationSource !== 'model-default' ||
+      !Array.isArray(existing.sampleSegmentFingerprints)) return false;
+
+  const previous = new Map<string, string>(
+    existing.sampleSegmentFingerprints.flatMap((item: any) =>
+      typeof item?.segmentId === 'string' && typeof item?.fingerprint === 'string'
+        ? [[item.segmentId, item.fingerprint] as [string, string]] : []),
+  );
+  const current = new Map(samples.map((sample) => [
+    sample.segmentId, fingerprint(sample.targetText),
+  ] as [string, string]));
+  const changedExisting = Array.from(previous).some(([id, value]) =>
+    current.has(id) && current.get(id) !== value);
+  const removedExisting = Array.from(previous.keys()).some((id) => !current.has(id));
+  if (changedExisting || removedExisting) return false;
+
+  const addedSamples = Array.from(current.keys()).filter((id) => !previous.has(id)).length;
+  const acceptedBaseline = Math.max(0, Number(existing.acceptedSegmentCount || 0));
+  const acceptedDelta = Math.max(0, acceptedCount - acceptedBaseline);
+  const threshold = 8;
+  if (addedSamples > 0 && acceptedDelta < threshold) {
+    store.appendEvent(projectId, runId, 'chinese-editorial-profile.update.deferred', {
+      reason: 'incremental-accepted-sample-threshold-not-reached',
+      acceptedSegmentCount: acceptedCount,
+      previousAcceptedSegmentCount: acceptedBaseline,
+      acceptedDelta,
+      addedSelectedSamples: addedSamples,
+      threshold,
+      profileFingerprint: existing.sampleFingerprint || null,
+    });
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -363,6 +420,8 @@ async function adoptGeneratedProfile(args: {
   generated: GeneratedProfile;
   sampleFingerprint: string;
   sampleCount: number;
+  acceptedCount: number;
+  samples: ProfileSample[];
   chapterCount: number;
   startedAt: number;
   usage: unknown;
@@ -383,6 +442,11 @@ async function adoptGeneratedProfile(args: {
     analysisVersion: ANALYSIS_VERSION,
     sampleFingerprint,
     sampleCount: args.sampleCount,
+    acceptedSegmentCount: args.acceptedCount,
+    sampleSegmentFingerprints: args.samples.map((sample) => ({
+      segmentId: sample.segmentId,
+      fingerprint: fingerprint(sample.targetText),
+    })),
     chapterCount: args.chapterCount,
     generatedAt,
     profile,
