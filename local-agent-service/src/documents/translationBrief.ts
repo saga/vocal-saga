@@ -333,7 +333,7 @@ function resolveVisiblePrecedingSegments(
         kind: String(row.kind || ''),
         contextPath: String(row.context_path || ''),
         ...(typeof row.accepted_translation === 'string' && row.accepted_translation.trim()
-          ? { acceptedTranslation: row.accepted_translation }
+          ? { acceptedTranslation: row.accepted_translation.slice(0, 1_200) }
           : {}),
       });
     }
