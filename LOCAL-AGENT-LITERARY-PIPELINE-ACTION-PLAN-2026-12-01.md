@@ -153,8 +153,10 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 - [ ] **P2.2 Prompt Cache 观测与排序优化**
   - 现状核查：Workbuddy usage 已解析并汇总 `cache_read_input_tokens` 与 `cache_creation_input_tokens`，且区分输入总量、缓存命中和缓存写入；`literaryPrompts.ts` 已按稳定前缀优先组织字段。
   - 第一阶段已通过 PR #63 合并（`27721a9`）：增加隐私安全的 Prompt 输入观测，记录 system prompt SHA-256 指纹、system prompt 字符数、user prompt 字符数与 UTF-8 字节数；不记录 Prompt 正文。Runner 的开始/完成日志共享 request ID，可与同次调用的 Provider cache read/write usage 对照。Local Agent Service 440 项测试、typecheck、离线 Schema 检查、API manifest 检查、synthetic bookScan benchmark 均通过。
-  - **仍未完成**：当前指纹仅代表 system prompt，不等于 Provider 实际缓存前缀/缓存键；尚未按任务类型拆分 user prompt 的稳定段与动态段，也尚未把这些指标写入结构化 Run 事件形成可查询关联。
-  - 下一阶段按 Prompt builder 的明确边界分别记录稳定前缀指纹、动态段长度，再结合 Provider cache read/write usage 分析；在证据充分前不调整字段排序或删减上下文。
+  - PR #64 已合并（merge commit：`ea7a240`）：复用现有 `batch.prompt.ready` 事件，不另建日志流；按 Prompt builder 的真实字段顺序记录稳定书籍上下文指纹、字符数/UTF-8 字节数，并分别记录 TranslationBrief 动态元数据、前文片段、当前批次片段、规范译名 marker reminder、批次 ID 输出约束和模板长度。动态原文/译文正文不进入新增观测字段。
+  - 新增回归验证：只改变批次原文/前文时稳定上下文指纹不变；动态片段长度独立变化；遥测字段不包含 Prompt 或源文内容。Local Agent Service 测试、typecheck、离线 Schema、API manifest 和仓库完整 validate 均通过。
+  - **仍未完成**：这些是结构体积/指纹，不是 Provider 实际缓存键；尚未收集真实 Run 样本分析稳定上下文指纹与 cache read/write Token 的关系，也未验证不同批次/模型/缓存 TTL 下的命中差异。Cloudflare `Workers Builds: ss` 检查失败，但本 PR 未改 Worker 源码或配置，且检查未提供可诊断构建日志；不能归因于本次改动。
+  - 后续收集多个真实文学 Run 的 `batch.prompt.ready` 与 `model.usage` 事件，按 requestId / model / cacheRetention 分组，比较稳定上下文指纹、动态段体积和 cache read/write Token；证据充分前不调整字段排序或删减上下文。
 
 - [ ] **P2.3 bookScan 索引和存储优化**
   - 现状核查：bookScan 已使用 worker_threads，并有 deterministic synthetic benchmark。仓库另有真实小说来源的回归 fixture `tests/fixtures/alice-adventures-real-novel.json`，但仅 22 段、1,119 个源文字符、覆盖 5 章，适合功能/边界回归，不足以代表长篇索引负载；其中译文示例是人工控制样例，不是模型 Run 数据。
