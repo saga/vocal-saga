@@ -100,18 +100,16 @@ test('canonical markers allow natural omission but reject invented duplicate occ
   assert.equal(canonicalMarkerCountsMatch(masked, masked, protections), true);
   assert.deepEqual(describeCanonicalMarkerMismatch(masked, masked, protections), []);
 
-  // 模型把标记当普通词翻译掉了：expected=2 / actual=0
-  const dropped = describeCanonicalMarkerMismatch(masked, '矢部 lay in the hot bath. Later, 矢部 stirred.', protections);
-  assert.equal(dropped.length, 1);
-  assert.equal(dropped[0].expected, 2);
-  assert.equal(dropped[0].actual, 0);
-  assert.equal(dropped[0].sourceForm, 'Yabu');
+  // 中文可自然省略重复人名；保留一个或全部省略都不触发无意义重试。
+  assert.deepEqual(describeCanonicalMarkerMismatch(masked, marker + ' lay in the hot bath. Later, he stirred.', protections), []);
+  assert.deepEqual(describeCanonicalMarkerMismatch(masked, 'He lay in the hot bath. Later, he stirred.', protections), []);
 
-  // 重复出现的标记被合并成一次：expected=2 / actual=1，处置方式与上一种不同
-  const merged = describeCanonicalMarkerMismatch(masked, marker + ' lay in the hot bath. Later, 薮 stirred.', protections);
-  assert.equal(merged.length, 1);
-  assert.equal(merged[0].expected, 2);
-  assert.equal(merged[0].actual, 1);
+  // 额外复制标记意味着凭空重复名称，仍然拒绝。
+  const duplicated = describeCanonicalMarkerMismatch(masked, marker + ' lay. ' + marker + ' stirred. ' + marker, protections);
+  assert.equal(duplicated.length, 1);
+  assert.equal(duplicated[0].expected, 2);
+  assert.equal(duplicated[0].actual, 3);
+  assert.equal(duplicated[0].sourceForm, 'Yabu');
 });
 
 test('marker reminder identifies protected names without requiring mechanical repetition', () => {
