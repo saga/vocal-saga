@@ -126,8 +126,7 @@ export function buildTranslationBrief(
   const selectedPrecedingSegments = strategy.precedingContextSegments > 0
     ? precedingSegments.slice(-strategy.precedingContextSegments)
     : [];
-  const visiblePrecedingSegments = resolveVisiblePrecedingSegments(projectId, sourceRevisionId, selectedPrecedingSegments,
-    context?.run?.translationMode === 'literary');
+  const visiblePrecedingSegments = resolveVisiblePrecedingSegments(projectId, sourceRevisionId, selectedPrecedingSegments);
   // 配置预算先约束可选历史材料，再按相关性裁剪低优先级连续性记忆；
   // 当前片段、术语表与用户确认/Run 规范译名始终保留。
   const glossary = filterGlossaryForBatch(context, items);
@@ -306,7 +305,7 @@ function resolveVisiblePrecedingSegments(
   projectId: string,
   sourceRevisionId: string,
   selectedPrecedingSegments: BriefSegment[],
-  includeAcceptedTranslations = false,
+  includeAcceptedTranslations = true,
 ): BriefSegment[] {
   // 前文元数据要从本次 Run 锁定的源文里取。有些调用方只给 id 和 text，
   // 但检索对白参与者需要真实的片段类型，不能靠正文猜。
