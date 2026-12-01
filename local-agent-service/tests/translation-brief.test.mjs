@@ -218,6 +218,8 @@ test('historical accepted examples are bounded and never duplicate preceding seg
   const source = store.getSegments(project.projectId, { limit: 20 }).find((item) => item.id === segments[12].id);
   const preceding = store.getSegments(project.projectId, { limit: 20 }).find((item) => item.id === segments[11].id);
   const brief = buildTranslationBrief(context, [source], [preceding]);
+  assert.equal(preceding.accepted_translation, '玛拉档案灯笼秘密。' + '这是已采纳译文风格示例。'.repeat(35),
+    'test fixture should expose the accepted manual translation for the exact source hash');
 
   assert.ok(brief.voiceContext.recentExamples.length <= 8);
   assert.ok(JSON.stringify(brief.voiceContext.recentExamples).length <= 4_000);
