@@ -295,8 +295,8 @@ function acceptCanonicalTranslations(
 ): Map<string, string> {
   const { termProtections, maskedSourceById } = request;
   const translations = new Map<string, string>();
-  const missingProtectedMarkers = new Set<string>();
-  // 逐片段的标记差异明细：只有片段 id 无法判断是「标记被翻译掉」还是「重复标记被合并」。
+  const invalidMarkerSegments = new Set<string>();
+  // 逐片段记录超出源文次数的标记；低于源文次数属于允许的自然省略。
   const markerMismatches: Array<{ segmentId: string; markers: CanonicalMarkerMismatch[] }> = [];
   let omittedMarkerOccurrences = 0;
   for (const [id, rawTranslation] of parsedTranslations) {
@@ -308,7 +308,7 @@ function acceptCanonicalTranslations(
       omittedMarkerOccurrences += Math.max(0, expected - actual);
     }
     if (mismatch.length) {
-      missingProtectedMarkers.add(id);
+      invalidMarkerSegments.add(id);
       if (markerMismatches.length < 20) markerMismatches.push({ segmentId: id, markers: mismatch });
       continue;
     }
@@ -332,8 +332,8 @@ function acceptCanonicalTranslations(
       visibleButUnprotectedNames,
       protectedSegmentCount: Array.from(maskedSourceById.values()).filter((text) =>
         termProtections.some((item) => text.includes(item.marker))).length,
-      missingMarkerSegmentIds: Array.from(missingProtectedMarkers).slice(0, 20),
-      rejectedSegmentCount: missingProtectedMarkers.size,
+      invalidMarkerSegmentIds: Array.from(invalidMarkerSegments).slice(0, 20),
+      rejectedSegmentCount: invalidMarkerSegments.size,
       omittedMarkerOccurrences,
       markerMismatches,
     });
