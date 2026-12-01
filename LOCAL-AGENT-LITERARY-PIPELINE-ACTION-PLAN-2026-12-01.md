@@ -142,7 +142,9 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 ### P2 — 长期清理与成本优化
 
 - [ ] **P2.1 context_delta 精简评估**
-  - 现状核查：`translation.context-delta.parsed` 已记录实体候选、实体提及、关系、open questions、conflicts 的逐类 accepted/rejected 数量；`translation.context-delta.saved` 记录最终各类保留数量。当前缺少序列化字符/字节数、字段级体积占比和长期记忆合并后的留存率，因此还没有证据支持删字段或改成仅保留 new_terms。
+  - 现状核查：`translation.context-delta.parsed` 已记录实体候选、实体提及、关系、open questions、conflicts 的逐类 accepted/rejected 数量；`translation.context-delta.saved` 记录最终各类保留数量。
+  - PR #61（`641d4cf`）增加候选/校验后 context_delta 的序列化字符数、UTF-8 字节数、字段级字符数和保留比例，并把最终体积写入 Run 事件；只增加观测，不删字段、不改变合并策略。
+  - **尚未完成**：收集真实长篇小说多个 Run 的体积、字段分布、接受/拒绝率、长期记忆合并后的留存率和后续批次实际使用率，再决定是否缩减字段。
   - 保留新术语、别名、实体、人物关系和状态变化等长篇小说必要增量。
   - 依据实际存储利用率、错误率和 Token 占用决定是否缩减字段，不预先退化为仅 new_terms。
 
