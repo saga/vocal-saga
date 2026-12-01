@@ -11,7 +11,7 @@ process.env.LOCAL_AGENT_DATABASE = path.join(testDataDir, 'service.sqlite');
 
 const { getDocumentProjectStore } = await import('../src/documents/projectStore.ts');
 const { buildProjectVoiceContext } = await import('../src/documents/voiceContext.ts');
-const { buildProjectContextGraphBundle } = await import('../src/documents/contextGraph.ts');
+const { buildProjectContextGraphBundle, getContextGraph } = await import('../src/documents/contextGraph.ts');
 const { selectRecentPriorChapterSummaries } = await import('../src/documents/contextGraph.ts');
 const { contextGraphCandidateDisposition } = await import('../src/documents/contextGraph.ts');
 const { buildTranslationBrief, summarizeTranslationBrief, MAX_TRANSLATION_BRIEF_CHARS } = await import('../src/documents/translationBrief.ts');
@@ -659,6 +659,7 @@ test('source-ordered dynamic memory replaces conflicting unconfirmed Context Gra
     ],
   });
   ensureTestContextGraph(store, project);
+  getContextGraph(project.projectId);
   const { db, currentSourceRevisionId } = store.getProjectContext(project.projectId);
   const source = store.getSegments(project.projectId, { limit: 10 });
   // Calling the production bundle ensures the graph schema exists before inserting a test candidate.
