@@ -82,6 +82,7 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 
 - [ ] **P0.6 核对 PR #47 Structured Output 的运行时兼容性**
   - 已完成静态验证接入：PR #53（`08e48b3`）增加 `check:structured -- --validate-only`，CI 会对文档初译、审校、文学分析、Context Graph 全量及分阶段 Schema 执行 AJV 编译；Local Agent Service tests、typecheck、离线 Schema 检查和仓库 CI 均通过。
+  - PR #47 的 Cloudflare `Workers Builds: ss` check 确认失败（build ID `6679c39e-3946-4e81-853c-4e9893b8c2ca`），但 PR #47 文件变更仅涉及 `local-agent-service`，没有修改 Worker 源码或 Worker 配置；同一提交的 GitHub tests / validate 均成功。现有 Check 输出只有 build ID，没有构建日志，因此可判断它不是本次 Structured Output 代码直接改动 Worker 的结果，但尚不能从 Cloudflare 构建日志确认部署环境根因。
   - **仍未完成**：尚未用实际配置的 Workbuddy 模型执行 live smoke test，因此不能宣称 SDK / text-JSON fallback / 池化会话的 Provider 兼容性已验证。
   - 跑完整 `check:structured`、Local Agent Service tests、TypeScript typecheck 和仓库 CI。
   - 使用已配置的 Workbuddy 模型执行 opt-in live smoke test；覆盖 SDK、text-JSON fallback、OpenCode 实际路径。
