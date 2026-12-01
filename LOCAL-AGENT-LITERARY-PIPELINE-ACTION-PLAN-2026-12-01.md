@@ -107,11 +107,12 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 不得把互补信息误删；Chinese Editorial Profile 不等同于原作 Style Guide，应保留其目标语侧职责。
   - 验收：对同一批次记录精简前后 Prompt 内容与 Token，同时用固定回归语料比较翻译质量。
 
-- [ ] **P1.3 优化 Name Dependency Barrier**
+- [x] **P1.3 优化 Name Dependency Barrier**（既有实现核验 + PR #55 回归覆盖，merge commit：`7bca775`）
   - 用户确认/项目确认译名直接复用。
   - 首次出现未确认名称可形成 provisional decision，但必须明确标记，不得冒充 confirmed。
   - 后续审校确认后再升级；发生冲突时可追踪依赖批次并执行定点修复。
   - 减少无候选批次的 barrier 等待，但不取消必要的一致性约束。
+  - PR #55 新增集成回归：首批出现 Tennent 时，首批与无关批次仍可并发，后续再次出现 Tennent 的批次进入下一波；普通/unknown kind 不触发全局屏障。已有代码同时验证首用候选必须在审校后的候选译文中仍存在，用户确认快照优先于 provisional；Run 结束后只回校非用户确认记忆，不改写已采纳正文。
 
 - [ ] **P1.4 Quality Repair Run 复用父 Run 快照**
   - 保留独立修复 Run、父子关联、来源版本、source hash、修复前后译文、findings 和应用状态。
