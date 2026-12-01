@@ -220,7 +220,14 @@ test('historical accepted examples are bounded and never duplicate preceding seg
   const context = store.getRunContext(project.projectId, run.runId);
   const source = store.getSegments(project.projectId, { limit: 20 }).find((item) => item.id === segments[12].id);
   const preceding = store.getSegments(project.projectId, { limit: 20 }).find((item) => item.id === segments[11].id);
-  const brief = buildTranslationBrief(context, [source], [preceding]);
+  const configuredContext = {
+    ...context,
+    prompt: {
+      ...context.prompt,
+      config: { ...context.prompt.config, translationStrategy: { precedingContextSegments: 4 } },
+    },
+  };
+  const brief = buildTranslationBrief(configuredContext, [source], [preceding]);
   assert.equal(preceding.acceptedTranslation, '玛拉档案灯笼秘密。' + '这是已采纳译文风格示例。'.repeat(35),
     'test fixture should expose the accepted manual translation for the exact source hash');
 
