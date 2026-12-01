@@ -366,20 +366,29 @@ export function getRunContext(store: DocumentProjectStore, projectId: string, ru
     : legacyMemory
       ? sanitizeProjectLiteraryMemory(legacyMemory)
       : sanitizeProjectLiteraryMemory({});
+  const childSegmentIds = new Set((db.prepare(
+    'SELECT segment_id FROM run_segments WHERE run_id = ?',
+  ).all(run.run_id) as Array<{ segment_id: string }>).map((row) => String(row.segment_id)));
   const parentBriefSnapshots = run.parent_run_id
     ? (db.prepare(
         'SELECT batch_index, source_revision_id, prompt_revision_id, memory_revision_id, brief_hash, brief_chars, source_segment_ids_json, brief_json ' +
         'FROM translation_briefs WHERE run_id = ? ORDER BY batch_index',
-      ).all(run.parent_run_id) as any[]).map((row) => ({
-        batchIndex: Number(row.batch_index),
-        sourceRevisionId: row.source_revision_id,
-        promptRevisionId: row.prompt_revision_id,
-        memoryRevisionId: row.memory_revision_id || null,
-        contextHash: row.brief_hash,
-        contextChars: Number(row.brief_chars || 0),
-        sourceSegmentIds: parseJson(row.source_segment_ids_json, []),
-        brief: parseJson(row.brief_json, {}),
-      }))
+      ).all(run.parent_run_id) as any[]).flatMap((row) => {
+        const sourceSegmentIds = parseJson<string[]>(row.source_segment_ids_json, []);
+        // A narrow repair should only load the parent Briefs that cover its own
+        // selected segments; a whole-book parent may have hundreds of snapshots.
+        if (!sourceSegmentIds.some((id) => childSegmentIds.has(String(id)))) return [];
+        return [{
+          batchIndex: Number(row.batch_index),
+          sourceRevisionId: row.source_revision_id,
+          promptRevisionId: row.prompt_revision_id,
+          memoryRevisionId: row.memory_revision_id || null,
+          contextHash: row.brief_hash,
+          contextChars: Number(row.brief_chars || 0),
+          sourceSegmentIds,
+          brief: parseJson(row.brief_json, {}),
+        }];
+      })
     : [];
   return {
     project,
