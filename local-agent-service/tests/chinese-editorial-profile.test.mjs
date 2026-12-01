@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 const { shouldDeferIncrementalProfileRefresh } = await import('../src/documents/chineseEditorialProfile.ts');
 
@@ -12,6 +13,8 @@ function profileStore(profile) {
   };
 }
 
+const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
 const baseProfile = {
   status: 'confirmed',
   confirmationSource: 'model-default',
@@ -19,8 +22,8 @@ const baseProfile = {
   sampleFingerprint: 'previous-profile-fingerprint',
   acceptedSegmentCount: 10,
   sampleSegmentFingerprints: [
-    { segmentId: 's1', fingerprint: 'hash-s1' },
-    { segmentId: 's2', fingerprint: 'hash-s2' },
+    { segmentId: 's1', fingerprint: hash('unchanged one') },
+    { segmentId: 's2', fingerprint: hash('unchanged two') },
   ],
 };
 
