@@ -11,11 +11,12 @@ process.env.LOCAL_AGENT_DATABASE = path.join(testDataDir, 'service.sqlite');
 
 const { getDocumentProjectStore } = await import('../src/documents/projectStore.ts');
 const { buildProjectVoiceContext } = await import('../src/documents/voiceContext.ts');
-const { buildProjectContextGraphBundle } = await import('../src/documents/contextGraph.ts');
+const { buildProjectContextGraphBundle, getContextGraph } = await import('../src/documents/contextGraph.ts');
 const { selectRecentPriorChapterSummaries } = await import('../src/documents/contextGraph.ts');
 const { contextGraphCandidateDisposition } = await import('../src/documents/contextGraph.ts');
 const { buildTranslationBrief, summarizeTranslationBrief, MAX_TRANSLATION_BRIEF_CHARS } = await import('../src/documents/translationBrief.ts');
 const { sanitizeProjectLiteraryMemory } = await import('../src/documents/voiceContext.ts');
+const { writeChapterSnapshots } = await import('../src/documents/contextGraphStore.ts');
 const { buildBatches, buildUserPrompt } = await import('../src/documents/translationAgent.ts');
 const { buildCanonicalTermProtections } = await import('../src/documents/canonicalTermProtection.ts');
 
@@ -659,6 +660,7 @@ test('source-ordered dynamic memory replaces conflicting unconfirmed Context Gra
     ],
   });
   ensureTestContextGraph(store, project);
+  getContextGraph(project.projectId);
   const { db, currentSourceRevisionId } = store.getProjectContext(project.projectId);
   const source = store.getSegments(project.projectId, { limit: 10 });
   // Calling the production bundle ensures the graph schema exists before inserting a test candidate.
@@ -1542,3 +1544,75 @@ function expectRelationshipAbsent(brief) {
     'a relationship supported only by a future segment must not be injected into an earlier batch',
   );
 }
+
+
+test('TranslationBrief keeps style guide and chapter summaries in Context Graph only', () => {
+  const store = getDocumentProjectStore();
+  const project = store.createProject({
+    title: 'Context Ownership',
+    format: 'txt',
+    sourceFileName: 'context-ownership.txt',
+    prompt: { translationMode: 'literary', sourceLang: 'en', targetLang: 'zh' },
+    segments: [
+      { id: 'ownership-prior', text: 'Alice entered the archive.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      { id: 'ownership-current', text: 'Alice opened the ledger.', kind: 'paragraph', contextPath: 'Chapter 2' },
+    ],
+  });
+  ensureTestContextGraph(store, project);
+  getContextGraph(project.projectId);
+  const { db, currentSourceRevisionId } = store.getProjectContext(project.projectId);
+  const now = new Date().toISOString();
+  writeChapterSnapshots(db, currentSourceRevisionId, store.getSegments(project.projectId, { limit: 10 }));
+  const setMeta = db.prepare(
+    'INSERT INTO context_graph_meta(source_revision_id, key, value, updated_at) VALUES (?, ?, ?, ?) ' +
+    'ON CONFLICT(source_revision_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',
+  );
+  for (const [key, value] of Object.entries({
+    narrativeStyle: 'Restrained close third-person narration.',
+    styleRegister: 'Measured literary prose.',
+    styleRhythm: 'Long periodic sentences balanced with short beats.',
+    styleDialogue: 'Dialogue remains understated.',
+    styleDiction: 'Concrete verbs and restrained modifiers.',
+    styleRules: ['Preserve the restrained narrative distance.'],
+    styleAvoid: [],
+  })) setMeta.run(currentSourceRevisionId, key, JSON.stringify(value), now);
+  db.prepare(
+    'UPDATE context_graph_chapters SET summary = ?, summary_kind = ?, segment_ids_json = ?, updated_at = ? ' +
+    'WHERE source_revision_id = ? AND chapter_key = ?',
+  ).run('Alice entered the archive.', 'model', JSON.stringify(['ownership-prior']), now,
+    currentSourceRevisionId, 'Chapter 1');
+
+  store.saveLiteraryMemory(project.projectId, {
+    version: 2,
+    entities: [], relationships: [],
+    styleGuide: {
+      narrativeVoice: 'Restrained close third-person narration.',
+      register: 'Measured literary prose.',
+      rhythm: 'Long periodic sentences balanced with short beats.',
+      dialogue: 'Dialogue remains understated.',
+      diction: 'Concrete verbs and restrained modifiers.',
+      rules: ['Preserve the restrained narrative distance.'],
+      avoid: [],
+    },
+    styleGuideStatus: 'confirmed',
+    styleGuideOrigin: 'context-graph',
+    chapterSummaries: [{ chapter: 'Chapter 1', summary: 'Alice entered the archive.' }],
+    recentExamples: [], characterVoices: [], relationshipVoiceRules: [], voiceAnchors: [],
+  });
+  const run = store.createRun(project.projectId, { scope: { type: 'ids', ids: ['ownership-current'] } });
+  const context = store.getRunContext(project.projectId, run.runId);
+  const source = store.getSegments(project.projectId, { limit: 10 })
+    .find((item) => item.id === 'ownership-current');
+  const brief = buildTranslationBrief(context, [source], [{
+    id: 'ownership-prior', text: 'Alice entered the archive.', contextPath: 'Chapter 1',
+  }]);
+
+  assert.equal(brief.contextGraph.styleGuide.narrativeVoice, 'Restrained close third-person narration.');
+  assert.deepEqual(brief.voiceContext.styleGuide, {},
+    'the same original style guide must not be serialized a second time in VoiceContext');
+  assert.deepEqual(brief.contextGraph.chapterSummaries.map((item) => item.chapter), ['Chapter 1']);
+  assert.deepEqual(brief.voiceContext.chapterSummaries, [],
+    'Context Graph owns the chapter summary projection for this TranslationBrief');
+  assert.ok(brief.voiceContext.characterVoices);
+  assert.ok(brief.voiceContext.chineseEditorialProfile);
+});
