@@ -873,6 +873,50 @@ test('literary translation contract treats 信达雅 as simultaneous quality goa
     'style-only review should not be overloaded with the bilingual accuracy checklist');
 });
 
+test('strong review stages have non-overlapping Chinese editing, voice and bilingual accuracy scopes', async () => {
+  const { buildLiteraryReviewPrompt, buildChineseLiteraryEditingPrompt } = await import('../src/literaryPrompts.ts');
+  const segments = [{ id: 's1', source: 'He said nothing.', draft: '他什么也没说。' }];
+
+  const chineseEditorial = buildChineseLiteraryEditingPrompt({
+    body: { target: 'zh' },
+    segments,
+    voiceContext: { chineseEditorialProfile: { profile: { register: '克制' } }, characterVoices: [] },
+  });
+  assert.match(chineseEditorial.systemPrompt, /不是翻译器，也不是双语审校者/);
+  assert.match(chineseEditorial.systemPrompt, /不会收到外文原文/);
+  assert.doesNotMatch(chineseEditorial.prompt, /He said nothing/,
+    'Chinese-only editing must not receive source text or make fidelity decisions');
+  assert.match(chineseEditorial.systemPrompt, /翻译腔/);
+  assert.match(chineseEditorial.systemPrompt, /语序|句子停顿/);
+
+  const voice = buildLiteraryReviewPrompt({
+    body: { target: 'zh', styleReviewScope: 'voice' },
+    segments,
+    reviewFocus: 'style',
+    translationBrief: null,
+    precedingSegments: [],
+    voiceContext: {},
+    contextGraph: null,
+  });
+  assert.match(voice.systemPrompt, /独立的人物声音与叙述风格审校阶段/);
+  assert.match(voice.systemPrompt, /说话人\/听话人归属/);
+  assert.doesNotMatch(voice.systemPrompt, /中文文学编辑（Chinese Literary Editing）/);
+  assert.match(voice.systemPrompt, /不要进行一般性的中文润色、翻译腔清理/);
+
+  const accuracy = buildLiteraryReviewPrompt({
+    body: { target: 'zh' },
+    segments,
+    reviewFocus: 'accuracy',
+    translationBrief: null,
+    precedingSegments: [],
+    voiceContext: {},
+    contextGraph: null,
+  });
+  assert.match(accuracy.systemPrompt, /只输出 accuracy 或 terminology findings/);
+  assert.doesNotMatch(accuracy.systemPrompt, /中文文学编辑（Chinese Literary Editing）/);
+  assert.doesNotMatch(accuracy.systemPrompt, /只检查人物声音与叙述风格/);
+});
+
 test('medium and strong literary review include short lines, dialogue and title-like segments', async () => {
   const { selectModelReviewTargets } = await import('../src/documents/translationAgent.ts');
   const items = [
