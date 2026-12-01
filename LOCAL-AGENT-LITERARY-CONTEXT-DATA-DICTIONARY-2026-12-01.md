@@ -53,9 +53,9 @@ TranslationBrief 是一次 Run / batch 的有界快照，不是把 LiteraryMemor
 - [x] 记录字段级数据归属与时间边界。
 - [x] TranslationBrief 中 Style Guide 正文只保留在 Context Graph。
 - [x] TranslationBrief 中章节摘要正文只保留在 Context Graph。
-- [ ] 对 Context Graph / VoiceContext 的人物、实体、关系做逐字段差异矩阵；明确用户确认、模型默认、证据强度和字段优先级。
+- [x] 对 Context Graph / VoiceContext 的人物、实体、关系做逐字段差异矩阵；明确用户确认、模型默认、证据强度和字段优先级。
 - [ ] 用固定文学回归语料比较精简前后准确性、人物声音、中文自然度和跨批连续性。
-- [ ] 记录相同批次精简前后的 Prompt 字符数 / Token 数；不以 Token 下降单独作为成功标准。
+- [x] 记录相同批次精简前后的 Prompt 字符数；固定回归样本从 3,580 字符降至 3,153 字符，减少 427 字符（约 11.9%）。Token 数尚未单独统计；不以 Token 下降单独作为成功标准。
 
 ## 6. 代码位置
 
