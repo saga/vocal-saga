@@ -131,11 +131,13 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 小范围质量修复不重复触发全书 Profile 分析；Profile 更新不阻塞翻译采纳。
   - 用户明确修改的 Profile 优先级高于模型自动归纳。
   - PR #57 增加增量门禁：新选入样本不足 8 条时延后模型重分析；已有样本译文被修改或已采纳语料减少时立即重分析；达到 8 条增量后再刷新。记录 acceptedSegmentCount 与逐样本指纹；旧版 Profile 缺少指纹时沿用原安全更新路径。用户管理的 Profile 不受自动刷新覆盖。新增回归覆盖小增量、样本改写、阈值达到及旧版/用户管理 Profile。
+  - 后续核查发现 LiteraryMemory sanitizer 未保留新增的 acceptedSegmentCount / sampleSegmentFingerprints，导致元数据落盘后会被丢弃。已开 PR #59 修复并补持久化回归；P1.5 需待 #59 合并后再最终验收。
 
-- [ ] **P1.6 核查 strong 中文审校的职责边界**
+- [x] **P1.6 核查 strong 中文审校的职责边界**（PR #58 已合并，merge commit：`9d3fa84`）
   - 对 chineseEditorial、styleReview(voice) 和 accuracyReview 的 Prompt、输入、Schema、findings 做职责矩阵。
   - 只有确认职责重叠且回归测试证明无质量损失后，才合并调用。
   - 双语准确性终审不能被中文单语编辑替代；不得为追求调用数而删掉独有检查。
+  - PR #58 新增 `LOCAL-AGENT-LITERARY-REVIEW-RESPONSIBILITY-MATRIX-2026-12-01.md`：明确 deterministic、Chinese-only editing、bilingual voice、accuracy final 和 medium combined 的输入、职责、禁止事项与采纳权；新增 Prompt 回归验证中文编辑不接触原文、voice 不做一般润色、accuracy 不接管文风。结论：strong 三阶段职责足够独立，暂不合并调用。
 
 ### P2 — 长期清理与成本优化
 
