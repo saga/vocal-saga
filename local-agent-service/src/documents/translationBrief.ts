@@ -317,7 +317,7 @@ function resolveVisiblePrecedingSegments(
     const rows = projectContext.db.prepare(
       'SELECT s.segment_id, s.text, s.kind, s.context_path, ' +
       '(SELECT r.translation_text FROM translation_results r ' +
-        'WHERE r.source_revision_id = s.source_revision_id AND r.segment_id = s.segment_id ' +
+        'WHERE r.segment_id = s.segment_id ' +
           'AND r.source_hash = s.source_hash AND r.accepted = 1 ' +
         'ORDER BY COALESCE(r.accepted_at, r.created_at) DESC, r.created_at DESC, r.rowid DESC LIMIT 1) AS accepted_translation ' +
       'FROM source_segments s WHERE s.source_revision_id = ? AND s.segment_id IN (' + ids.map(() => '?').join(',') + ')'
