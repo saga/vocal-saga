@@ -28,6 +28,9 @@ jobs:
       - name: TypeScript typecheck
         working-directory: local-agent-service
         run: npm run typecheck
+      - name: Validate Structured Output schemas offline
+        working-directory: local-agent-service
+        run: npm run check:structured -- --validate-only
       - name: Check API route manifest drift
         working-directory: local-agent-service
         run: npm run check:api-contract

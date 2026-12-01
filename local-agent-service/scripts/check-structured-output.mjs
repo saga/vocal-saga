@@ -30,6 +30,7 @@ const args = process.argv.slice(2);
 const baseArg = args.find((item) => item.startsWith('--base='));
 const BASE = (baseArg ? baseArg.slice('--base='.length) : 'http://127.0.0.1:8789').replace(/\/+$/, '');
 const skipPool = args.includes('--skip-pool');
+const validateOnly = args.includes('--validate-only');
 const modelArg = args.find((item) => !item.startsWith('--')) || '';
 // 不带模型名时用 workbuddy:<空>，服务侧会落到 DEFAULT_WORKBUDDY_MODEL（自动挑的那个）。
 const model = modelArg ? (modelArg.includes(':') ? modelArg : 'workbuddy:' + modelArg) : 'workbuddy';
@@ -140,18 +141,19 @@ async function callOnce({ schema, prompt, label, sessionId }) {
 }
 
 async function main() {
-  try {
-    const ping = await fetch(BASE + '/health', { signal: AbortSignal.timeout(3000) });
-    if (!ping.ok) throw new Error('health ' + ping.status);
-  } catch (error) {
-    console.error('无法连接本机服务 ' + BASE + '（' + (error?.message || error) + '）');
-    console.error('请先在 local-agent-service 目录执行 npm start，再重跑本脚本。');
-    process.exit(1);
+  if (!validateOnly) {
+    try {
+      const ping = await fetch(BASE + '/health', { signal: AbortSignal.timeout(3000) });
+      if (!ping.ok) throw new Error('health ' + ping.status);
+    } catch (error) {
+      console.error('无法连接本机服务 ' + BASE + '（' + (error?.message || error) + '）');
+      console.error('请先在 local-agent-service 目录执行 npm start，再重跑本脚本。');
+      process.exit(1);
+    }
+    console.log('服务   : ' + BASE);
+    console.log('模型   : ' + model);
+    console.log('');
   }
-
-  console.log('服务   : ' + BASE);
-  console.log('模型   : ' + model);
-  console.log('');
 
   const emptyGraph = {
     bookSummary: '',
@@ -223,6 +225,22 @@ async function main() {
       prompt: '只返回 Context Graph ' + stage + ' 阶段 Schema 要求的所有字段。没有可用证据时，允许的字符串字段返回空值，集合返回空数组，不要新增字段。',
     })),
   ];
+  if (validateOnly) {
+    let invalid = 0;
+    for (const item of cases) {
+      try {
+        ajv.compile(item.schema);
+        console.log('  PASS  ' + item.label + ' · schema 可编译');
+      } catch (error) {
+        invalid++;
+        console.error('  FAIL  ' + item.label + ' · ' + (error?.message || error));
+      }
+    }
+    if (invalid) process.exit(1);
+    console.log('全部 Schema 可编译。此模式不调用 Provider；真实模型兼容性请运行不带 --validate-only 的 smoke test。');
+    process.exit(0);
+  }
+
   if (!skipPool) {
     // 池化会话是文档任务的真实路径：首轮新建、次轮复用，两轮都必须仍然合规。
     const sessionId = 'check-structured-' + Date.now();
