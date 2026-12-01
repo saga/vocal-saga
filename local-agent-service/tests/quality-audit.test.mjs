@@ -128,6 +128,7 @@ test('quality repair pins parent Prompt and LiteraryMemory and inherits matching
     project.projectId, parent.runId, 1, parentBrief,
   ), true);
   store.saveCandidate(project.projectId, parent.runId, 'parent-snapshot-1', '旧称出现在门楣上方。');
+  store.markRunSegments(project.projectId, parent.runId, ['parent-snapshot-2'], 'failed');
   store.finishRun(project.projectId, parent.runId);
   store.acceptCandidates(project.projectId, parent.runId);
 
