@@ -162,9 +162,11 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 不为了减少预处理调用而删除对人物/关系/风格有实际贡献的分析。
 
 - [ ] **P2.4 清理遗留 literaryAnalysis / literaryVoiceStabilize**
-  - 现状核查：`longTaskRoutes.ts` 仍注册 `POST /api/translate/document/literary/analyze` 并直接调用 `runLiteraryAnalysis`；`literaryAnalysis.ts` 仍导入并调用 `stabilizeVoiceAnalysis`；`localApiRoutes.ts` 仍输出 literaryAnalysis Prompt preview。因此两模块仍处于活跃 API 路径，不能直接删除。下一步必须先盘点客户端调用、历史数据和迁移方案，再决定弃用顺序。
-  - 全面检索 API、UI、任务队列、持久化记录和兼容调用方。
-  - 确认迁移路径和历史数据兼容后再删除；未确认前不做破坏性清理。
+  - 现状核查：`longTaskRoutes.ts` 仍注册 `POST /api/translate/document/literary/analyze` 并调用 `runLiteraryAnalysis`；`literaryAnalysis.ts` 仍调用 `stabilizeVoiceAnalysis`；`localApiRoutes.ts` 仍输出 literaryAnalysis Prompt preview。
+  - 已核实真实客户端调用：`saga/fanyi-extension/src/entrypoints/document/useDocumentTranslation.ts` 的 `analyzeLiteraryChapterViaLocalAgent` 仍 POST 此 endpoint；`src/__tests__/documentTranslation.test.ts` 有全书预分析、逐章分析和记忆合并回归；`docs/ebook-literary-translation.md` 仍将其列为 EPUB/PDF 文学工作流 API。不是只有服务端自引用或死代码。
+  - 因此当前不能删除 route、`runLiteraryAnalysis` 或 `stabilizeVoiceAnalysis`。它们仍承担书籍级实体、关系、章节摘要和人物声音记忆的增量分析；项目式 Context Graph 工作流能否完整替代旧 `LiteraryBookMemory` 契约尚未验证。
+  - 下一步先比较两套记忆模型的字段、确认/采纳语义、章节增量策略和扩展端恢复状态；设计兼容迁移后，再同步改造 `fanyi-extension` 调用与测试，最后移除旧 endpoint / Prompt preview / 模块。历史本地阅读会话中的 LiteraryBookMemory 迁移也必须纳入。
+  - 未完成客户端迁移、旧会话数据兼容和端到端回归前，不做破坏性清理。
 
 ## 4. 建议实施顺序与依赖
 
