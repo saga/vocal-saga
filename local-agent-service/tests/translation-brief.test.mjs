@@ -1542,3 +1542,73 @@ function expectRelationshipAbsent(brief) {
     'a relationship supported only by a future segment must not be injected into an earlier batch',
   );
 }
+
+
+test('TranslationBrief keeps style guide and chapter summaries in Context Graph only', () => {
+  const store = getDocumentProjectStore();
+  const project = store.createProject({
+    title: 'Context Ownership',
+    format: 'txt',
+    sourceFileName: 'context-ownership.txt',
+    prompt: { translationMode: 'literary', sourceLang: 'en', targetLang: 'zh' },
+    segments: [
+      { id: 'ownership-prior', text: 'Alice entered the archive.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      { id: 'ownership-current', text: 'Alice opened the ledger.', kind: 'paragraph', contextPath: 'Chapter 2' },
+    ],
+  });
+  ensureTestContextGraph(store, project);
+  const { db, currentSourceRevisionId } = store.getProjectContext(project.projectId);
+  const now = new Date().toISOString();
+  const setMeta = db.prepare(
+    'INSERT INTO context_graph_meta(source_revision_id, key, value, updated_at) VALUES (?, ?, ?, ?) ' +
+    'ON CONFLICT(source_revision_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',
+  );
+  for (const [key, value] of Object.entries({
+    narrativeStyle: 'Restrained close third-person narration.',
+    styleRegister: 'Measured literary prose.',
+    styleRhythm: 'Long periodic sentences balanced with short beats.',
+    styleDialogue: 'Dialogue remains understated.',
+    styleDiction: 'Concrete verbs and restrained modifiers.',
+    styleRules: JSON.stringify(['Preserve the restrained narrative distance.']),
+    styleAvoid: JSON.stringify([]),
+  })) setMeta.run(currentSourceRevisionId, key, value, now);
+  db.prepare(
+    'UPDATE context_graph_chapters SET summary = ?, summary_kind = ?, segment_ids_json = ?, updated_at = ? ' +
+    'WHERE source_revision_id = ? AND chapter_key = ?',
+  ).run('Alice entered the archive.', 'model', JSON.stringify(['ownership-prior']), now,
+    currentSourceRevisionId, 'Chapter 1');
+
+  store.saveLiteraryMemory(project.projectId, {
+    version: 2,
+    entities: [], relationships: [],
+    styleGuide: {
+      narrativeStyle: 'Restrained close third-person narration.',
+      register: 'Measured literary prose.',
+      rhythm: 'Long periodic sentences balanced with short beats.',
+      dialogue: 'Dialogue remains understated.',
+      diction: 'Concrete verbs and restrained modifiers.',
+      rules: ['Preserve the restrained narrative distance.'],
+      avoid: [],
+    },
+    styleGuideStatus: 'confirmed',
+    styleGuideOrigin: 'context-graph',
+    chapterSummaries: [{ chapter: 'Chapter 1', summary: 'Alice entered the archive.' }],
+    recentExamples: [], characterVoices: [], relationshipVoiceRules: [], voiceAnchors: [],
+  });
+  const run = store.createRun(project.projectId, { scope: { type: 'ids', ids: ['ownership-current'] } });
+  const context = store.getRunContext(project.projectId, run.runId);
+  const source = store.getSegments(project.projectId, { limit: 10 })
+    .find((item) => item.id === 'ownership-current');
+  const brief = buildTranslationBrief(context, [source], [{
+    id: 'ownership-prior', text: 'Alice entered the archive.', contextPath: 'Chapter 1',
+  }]);
+
+  assert.equal(brief.contextGraph.styleGuide.narrativeStyle, 'Restrained close third-person narration.');
+  assert.deepEqual(brief.voiceContext.styleGuide, {},
+    'the same original style guide must not be serialized a second time in VoiceContext');
+  assert.deepEqual(brief.contextGraph.chapterSummaries.map((item) => item.chapter), ['Chapter 1']);
+  assert.deepEqual(brief.voiceContext.chapterSummaries, [],
+    'Context Graph owns the chapter summary projection for this TranslationBrief');
+  assert.ok(brief.voiceContext.characterVoices);
+  assert.ok(brief.voiceContext.chineseEditorialProfile);
+});
