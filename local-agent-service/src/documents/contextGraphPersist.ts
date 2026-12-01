@@ -583,8 +583,15 @@ function persistRelationships(ctx: GraphPersistContext): void {
       relationshipDiagnostics.droppedNoValidEvidence++;
       continue;
     }
-    const edge = saveEdge(db, revisionId, fromId, toId, safeText(raw.kind, 80) || 'relationship', {
-      description: safeText(raw.description, 500), voiceRule: safeText(raw.voiceRule, 500), evidenceCount: evidence.length,
+    const relationshipKind = safeText(raw.kind, 80) || 'relationship';
+    const description = safeText(raw.description, 500);
+    const voiceRule = safeText(raw.voiceRule, 500);
+    const edge = saveEdge(db, revisionId, fromId, toId, relationshipKind, {
+      description, voiceRule,
+      attributeEvidence: validatedAttributeEvidence(raw.attributeEvidence, {
+        kind: [relationshipKind], description: [description], voiceRule: [voiceRule],
+      }, evidenceFromModel, 'relationship-attribute'),
+      evidenceCount: evidence.length,
     }, evidence);
     savedEdges.add(edge);
   }
