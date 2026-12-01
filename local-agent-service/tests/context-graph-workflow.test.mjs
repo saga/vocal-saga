@@ -82,6 +82,21 @@ test('entity extraction explicitly covers recurring named vessels and resolves v
   assert.match(prompt, /significance 应用简短、来自原文的身份\/作用描述区分同名对象/);
 });
 
+test('Context Graph prompts require independent evidence for every projected attribute', () => {
+  const characters = buildContextGraphWorkflowPrompt('characters', 'SAMPLED SOURCE TEXT', {}, false);
+  const entities = buildContextGraphWorkflowPrompt('entities', 'SAMPLED SOURCE TEXT', {}, false);
+  const relationships = buildContextGraphWorkflowPrompt('relationships', 'SAMPLED SOURCE TEXT', {}, false);
+  assert.match(characters, /attributeEvidence/);
+  assert.match(characters, /每一项 trait/);
+  assert.match(entities, /significance/);
+  assert.match(entities, /attributeEvidence/);
+  assert.match(relationships, /description、voiceRule/);
+  assert.match(relationships, /attributeEvidence/);
+  assert.ok(ANALYSIS_SCHEMA.properties.characters.items.properties.attributeEvidence);
+  assert.ok(ANALYSIS_SCHEMA.properties.entities.items.properties.attributeEvidence);
+  assert.ok(ANALYSIS_SCHEMA.properties.relationships.items.properties.attributeEvidence);
+});
+
 test('stage waves cover every stage once and keep dependencies in earlier waves', () => {
   const flat = CONTEXT_GRAPH_STAGE_WAVES.flat();
   assert.equal(flat.length, CONTEXT_GRAPH_WORKFLOW_STAGES.length);
