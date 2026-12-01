@@ -119,6 +119,7 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 现状核查：`createQualityRepairRun` 只传 `parentRunId`；`createRun` 会重新锁定当前 Prompt / LiteraryMemory revision，并未复用父 Run 的 TranslationBrief 快照。已有保护覆盖 source revision、accepted translation snapshot、父 Run 范围和人工采纳不覆盖新手工修改；但“父 Run 快照复用”仍未实现。
   - PR #56 已完成：修复 Run 显式继承父 Run 的 Prompt revision、LiteraryMemory revision（包括显式 null）及 run fingerprint；父 Run 的 TranslationBrief 快照进入子 Run 上下文。
   - 修复片段按父 Brief 批次边界重新分组；当前自适应批次即使变化，也不会跨父快照混批。匹配的批次复用原 Brief 并写入 `translation-brief.inherited` 事件；未覆盖片段明确记录 fallback，再用父 Run 锁定的 Prompt/Memory 和同一 source revision 重建。
+  - PR #62（`ce3e1b0`）进一步限制只加载与修复 Run 的 segment IDs 相交的父 Brief，避免单段修复把父 Run 全书所有 Brief JSON 一次性载入内存；回归测试覆盖两个父批次、单段返工只继承相关快照。
   - 回归测试覆盖父 Run 建立后修改当前 Prompt 与 LiteraryMemory，修复 Run 仍使用父版本并读到原 Brief；Local Agent Service tests、typecheck、离线 Schema、API manifest、book-scan benchmark、完整 CI 和 fiction quality regression fixtures 均通过。
   - 保留独立修复 Run、父子关联、来源版本、source hash、修复前后译文、findings 和应用状态。
   - 复用父 Run 已验证的 Context Graph / glossary / brief 快照，只重跑受影响片段及必要邻近上下文。
