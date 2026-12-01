@@ -13,7 +13,7 @@ import type { DocumentTranslationStrategy } from './documentStrategy.ts';
 import { buildProjectVoiceContext } from './voiceContext.ts';
 import type { TranslationBrief } from './translationBrief.ts';
 import { buildTranslationBrief, summarizeTranslationBrief } from './translationBrief.ts';
-import { combineTranslationContextDeltas, type ValidatedTranslationContextDelta } from './translationContextDelta.ts';
+import { combineTranslationContextDeltas, measureTranslationContextDelta, type ValidatedTranslationContextDelta } from './translationContextDelta.ts';
 import type { TranslationItem } from './translationSchema.ts';
 import { buildDocumentBatchSessionScope, type ConcurrencyLimiter } from './translationConcurrency.ts';
 import { buildDeterministicBatchReview, resolveBilingualVerifiedChineseEdits, selectModelReviewTargets, selectVerifiedStyleReviewCandidates } from './translationReviewPolicy.ts';
@@ -303,6 +303,7 @@ function saveBatchContextDelta(
 ): void {
   const { store, projectId, runId } = scope;
   const contextDelta = combineTranslationContextDeltas(contextDeltaParts);
+  const sizeMetrics = measureTranslationContextDelta(contextDelta);
   const validation = {
     modelAttempts: Math.max(1, contextDeltaParts.length),
     entityCandidateCount: contextDelta.entityCandidates.length,
@@ -310,6 +311,9 @@ function saveBatchContextDelta(
     relationshipCount: contextDelta.relationshipDeltas.length,
     openQuestionCount: contextDelta.openQuestions.length,
     conflictCount: contextDelta.conflicts.length,
+    contextDeltaChars: sizeMetrics.serializedChars,
+    contextDeltaBytes: sizeMetrics.serializedBytes,
+    contextDeltaFieldChars: sizeMetrics.fieldChars,
   };
   try {
     const deltaPersisted = store.saveTranslationContextDelta(
