@@ -366,18 +366,35 @@ export function getRunContext(store: DocumentProjectStore, projectId: string, ru
     : legacyMemory
       ? sanitizeProjectLiteraryMemory(legacyMemory)
       : sanitizeProjectLiteraryMemory({});
+  const parentBriefSnapshots = run.parent_run_id
+    ? (db.prepare(
+        'SELECT batch_index, source_revision_id, prompt_revision_id, memory_revision_id, brief_hash, brief_chars, source_segment_ids_json, brief_json ' +
+        'FROM translation_briefs WHERE run_id = ? ORDER BY batch_index',
+      ).all(run.parent_run_id) as any[]).map((row) => ({
+        batchIndex: Number(row.batch_index),
+        sourceRevisionId: row.source_revision_id,
+        promptRevisionId: row.prompt_revision_id,
+        memoryRevisionId: row.memory_revision_id || null,
+        contextHash: row.brief_hash,
+        contextChars: Number(row.brief_chars || 0),
+        sourceSegmentIds: parseJson(row.source_segment_ids_json, []),
+        brief: parseJson(row.brief_json, {}),
+      }))
+    : [];
   return {
     project,
     memoryRevisionId: memoryRow?.memory_revision_id || null,
     memory,
     run: {
       runId: run.run_id, sourceRevisionId: run.source_revision_id, promptRevisionId: run.prompt_revision_id,
+      parentRunId: run.parent_run_id || null,
       literaryMemoryRevisionId: run.literary_memory_revision_id || null,
       status: run.status, scope: parseJson(run.scope_json, {}), runFingerprint: run.run_fingerprint,
       provider: run.provider, model: run.model, sourceLang: run.source_lang, targetLang: run.target_lang,
       translationMode: run.translation_mode, reviewEnabled: Boolean(run.review_enabled),
     },
     prompt: prompt ? store.publicPrompt(prompt) : null,
+    parentBriefSnapshots,
   };
 }
 
