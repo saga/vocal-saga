@@ -411,6 +411,14 @@ function normalizeChineseEditorialProfile(raw: Record<string, any>): Record<stri
       analysisVersion: text(candidate.analysisVersion, 120),
       sampleFingerprint: text(candidate.sampleFingerprint, 128),
       sampleCount: Math.max(0, Math.min(1000, Number(candidate.sampleCount) || 0)),
+      acceptedSegmentCount: Math.max(0, Math.min(1_000_000, Number(candidate.acceptedSegmentCount) || 0)),
+      sampleSegmentFingerprints: Array.isArray(candidate.sampleSegmentFingerprints)
+        ? candidate.sampleSegmentFingerprints.slice(0, 24).flatMap((item: any) => {
+            const segmentId = text(item?.segmentId, 160);
+            const sampleFingerprint = text(item?.fingerprint, 128);
+            return segmentId && sampleFingerprint ? [{ segmentId, fingerprint: sampleFingerprint }] : [];
+          })
+        : [],
       chapterCount: Math.max(0, Math.min(500, Number(candidate.chapterCount) || 0)),
       generatedAt: text(candidate.generatedAt, 64),
       basedOnFingerprint: text(candidate.basedOnFingerprint, 128) || null,
@@ -441,6 +449,16 @@ function normalizeChineseEditorialProfile(raw: Record<string, any>): Record<stri
     analysisVersion: pendingEditorialUpdate?.analysisVersion || text(rawEditorial.analysisVersion, 120),
     sampleFingerprint: pendingEditorialUpdate?.sampleFingerprint || text(rawEditorial.sampleFingerprint, 128),
     sampleCount: pendingEditorialUpdate?.sampleCount ?? Math.max(0, Math.min(1000, Number(rawEditorial.sampleCount) || 0)),
+    acceptedSegmentCount: pendingEditorialUpdate?.acceptedSegmentCount ??
+      Math.max(0, Math.min(1_000_000, Number(rawEditorial.acceptedSegmentCount) || 0)),
+    sampleSegmentFingerprints: pendingEditorialUpdate?.sampleSegmentFingerprints ??
+      (Array.isArray(rawEditorial.sampleSegmentFingerprints)
+        ? rawEditorial.sampleSegmentFingerprints.slice(0, 24).flatMap((item: any) => {
+            const segmentId = text(item?.segmentId, 160);
+            const sampleFingerprint = text(item?.fingerprint, 128);
+            return segmentId && sampleFingerprint ? [{ segmentId, fingerprint: sampleFingerprint }] : [];
+          })
+        : []),
     chapterCount: pendingEditorialUpdate?.chapterCount ?? Math.max(0, Math.min(500, Number(rawEditorial.chapterCount) || 0)),
     generatedAt: pendingEditorialUpdate?.generatedAt || text(rawEditorial.generatedAt, 64),
     ...(pendingEditorialUpdate ? { previousFingerprint: text(rawEditorial.sampleFingerprint, 128), acceptedUpdateAt: new Date().toISOString() } : {}),
