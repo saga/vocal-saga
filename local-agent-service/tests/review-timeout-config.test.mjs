@@ -11,6 +11,8 @@ const {
   STYLE_REVIEW_TIMEOUT_MS,
   REVIEW_BATCH_MAX_SEGMENTS,
   REVIEW_BATCH_MAX_SOURCE_CHARS,
+  REVIEW_BATCH_MAX_COMBINED_CHARS,
+  REVIEW_BATCH_MAX_INPUT_CHARS,
   getReviewTimeoutMs,
 } = await import('../src/config.ts');
 
@@ -23,7 +25,9 @@ test('literary review task timeouts are independently configurable', () => {
   assert.equal(getReviewTimeoutMs('accuracyReview'), 330000);
 });
 
-test('review chunk limits default to four segments and three thousand source characters', () => {
-  assert.equal(REVIEW_BATCH_MAX_SEGMENTS, 4);
-  assert.equal(REVIEW_BATCH_MAX_SOURCE_CHARS, 3000);
+test('review chunk defaults support adaptive sizing without an artificial 4-segment ceiling', () => {
+  assert.equal(REVIEW_BATCH_MAX_SEGMENTS, 12);
+  assert.equal(REVIEW_BATCH_MAX_SOURCE_CHARS, 6000);
+  assert.equal(REVIEW_BATCH_MAX_COMBINED_CHARS, 12000);
+  assert.equal(REVIEW_BATCH_MAX_INPUT_CHARS, 28000);
 });

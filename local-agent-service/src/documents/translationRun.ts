@@ -32,7 +32,7 @@ import {
 } from './translationConcurrency.ts';
 import { type TranslationItem } from './translationSchema.ts';
 import { buildBatches } from './translationBatchPlan.ts';
-import { takeRunUsage } from './translationRunUsage.ts';
+import { takeRunCallStats, takeRunUsage } from './translationRunUsage.ts';
 import { evaluateLiteraryReviewAcceptance } from './translationReviewAcceptance.ts';
 import { processBatch, type RunBatchScope } from './translationRunBatch.ts';
 import {
@@ -357,6 +357,10 @@ export async function prepareRunExecution(
       getCodeBuddyTaskProfile(context.prompt.config || {},
         reviewStrength === 'strong' ? 'styleReview' : 'accuracyReview'),
     ));
+  const targetIsChinese = /^zh(?:[-_]|$)/i.test(String(context.run.targetLang || 'zh'));
+  const plannedReviewStagesPerBatch = reviewStrength === 'strong'
+    ? (targetIsChinese ? 3 : 2)
+    : reviewStrength === 'medium' ? 1 : 0;
   store.appendEvent(projectId, runId, 'plan.ready', {
     batchCount: batches.length,
     segmentCount: items.length,
@@ -365,7 +369,9 @@ export async function prepareRunExecution(
     reviewConcurrency,
     reviewDrainConcurrency: modelReviewEnabled ? reviewDrainConcurrency : 0,
     reviewStrength,
-    reviewModelCallsPerBatch: reviewStrength === 'strong' ? 2 : reviewStrength === 'medium' ? 1 : 0,
+    plannedReviewStagesPerBatch,
+    reviewModelCallsPerBatch: plannedReviewStagesPerBatch,
+    plannedBaseModelCalls: batches.length * (1 + plannedReviewStagesPerBatch),
     poolSize,
     reviewTimeoutMs: reviewEnabled ? REVIEW_TIMEOUT_MS : 0,
     maxBatchSegments: strategy.maxBatchSegments,
@@ -535,13 +541,15 @@ export function finalizeRunExecution(
   }
 
   const finishedUsage = summarizeTurnUsage(takeRunUsage(runId));
+  const callStats = takeRunCallStats(runId);
   store.appendEvent(projectId, runId, 'run.finished', {
     status: finishedRun.status,
     counts: finishedRun.counts || {},
     error: finishedRun.error || null,
     automaticAcceptance,
-    // 本运行累计 token 消耗（仅初译模型调用；审校/预处理各自有 model.usage 事件）。
+    // 本运行累计 token 消耗与实际模型调用次数（包含重试、失败与超时）。
     usage: finishedUsage,
+    ...(callStats ? { callStats } : {}),
   });
   // run 级终点必须在文件日志里也留一行：只写 project_events 时，日志里看不出
   // 「哪一次 run 结束了、结果如何」，排查只能靠打开项目 DB。
@@ -725,10 +733,13 @@ async function executeRun(projectId: string, runId: string): Promise<void> {
           .map((item: any) => item.id);
         if (stuckIds.length) store.markRunSegments(projectId, runId, stuckIds, 'failed', message);
         store.setRunStatus(projectId, runId, 'failed', message);
+        const failedUsage = summarizeTurnUsage(takeRunUsage(runId));
+        const failedCallStats = takeRunCallStats(runId);
         store.appendEvent(projectId, runId, 'run.failed', {
           error: message,
-          // 失败也要清账：把已发生的 token 消耗随失败事件透出，避免累加到下一次重试。
-          usage: summarizeTurnUsage(takeRunUsage(runId)),
+          // 失败也要清账：把已发生的 token 消耗与调用次数随失败事件透出，避免累加到下一次重试。
+          usage: failedUsage,
+          ...(failedCallStats ? { callStats: failedCallStats } : {}),
         });
       }
     } catch (persistError) {

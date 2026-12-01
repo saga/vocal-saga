@@ -374,15 +374,14 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
   }
 
   const targetIsChinese = /^zh(?:[-_]|$)/i.test(String(batchContext.run.targetLang || ''));
+  const finalReviewFocus = scope.reviewStrength === 'medium' ? 'combined' : 'accuracy';
+  const finalReviewStage = finalReviewFocus === 'combined' ? 'combined-review' : 'accuracy-review';
   try {
     if (scope.reviewStrength === 'medium') {
-      // 中档：先做双语文学表达审校，再做独立准确性/术语终审。
-      await runStyleReview(scope, state, {
-        task: 'styleReview', chineseMonolingualEdit: false, styleReviewScope: 'expression',
-      });
-      if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+      // 中档：一次合并双语文学审校，同时覆盖原文准确性、专名、中文自然度与人物声音。
+      await runBilingualReview(scope, state, 'combined');
     } else {
-      // 强档中文：独立的中文单语编辑、人物声音/叙述风格审校，最后双语准确性终审。
+      // 强档：职责分离——中文单语编辑（只看中文表现）、人物声音/叙述风格审校、双语准确性终审。
       if (targetIsChinese) {
         await runStyleReview(scope, state, {
           task: 'chineseEditorial', chineseMonolingualEdit: true,
@@ -393,13 +392,13 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
         task: 'styleReview', chineseMonolingualEdit: false, styleReviewScope: targetIsChinese ? 'voice' : 'full',
       });
       if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+      await runBilingualReview(scope, state, 'accuracy');
     }
-    await runBilingualReview(scope, state);
   } catch (error) {
     if (!state.reviewTaskOutcomes.some((item) => item.task === 'accuracyReview')) {
       const status = reviewFailureStatus(error);
       state.reviewTaskOutcomes.push({
-        task: 'accuracyReview', stage: 'accuracy-review', status,
+        task: 'accuracyReview', stage: finalReviewStage, status,
         reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
         durationMs: Date.now() - reviewStartedAt,
       });
@@ -421,9 +420,9 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
     }
     if (store.getRunStatus(projectId, runId) !== 'cancelled') {
       store.appendEvent(projectId, runId, 'stage.warning', {
-        stage: 'accuracy-review', batchIndex,
-        warning: '准确性终审失败，未通过终审的文学编辑修改已回退，保留初译：' +
-          (error instanceof Error ? error.message : String(error)),
+        stage: finalReviewStage, batchIndex,
+        warning: (finalReviewFocus === 'combined' ? '合并双语文学审校失败' : '准确性终审失败，未通过终审的文学编辑修改已回退，保留初译') +
+          '：' + (error instanceof Error ? error.message : String(error)),
         durationMs: Date.now() - reviewStartedAt,
       });
     }
@@ -658,6 +657,8 @@ async function runStyleReview(
       status, durationMs,
       reviewChunkCount: result.reviewChunkCount || 1,
       reviewChunkCompletedCount: result.reviewChunkCompletedCount || 0,
+      modelCallCount: result.modelCallCount || 1,
+      retryCallCount: result.retryCallCount || 0,
       chunkErrors: result.chunkErrors || [],
     });
     if (status !== 'completed') {
@@ -711,17 +712,22 @@ function recordReviewTaskUsage(
   });
 }
 
-/** 双语准确性审校：请求、中文单语编辑的双语复核、候选与 finding 的原子提交。 */
+/** 双语审校：支持合并文学审校（medium）与准确性终审（strong），含中文单语编辑复核与原子提交。 */
 async function runBilingualReview(
   scope: RunBatchScope,
   state: BatchReviewState,
+  reviewFocus: 'accuracy' | 'combined' = 'accuracy',
 ): Promise<boolean> {
   const { store, projectId, runId } = scope;
   const { batchContext, batchIndex, batch, translations, translationBrief } = state;
   const accuracyStartedAt = Date.now();
+  const isCombined = reviewFocus === 'combined';
+  const stage = isCombined ? 'combined-review' : 'accuracy-review';
+  const label = isCombined ? '合并双语文学审校' : '双语准确性与术语终审';
+  const requestId = runId + '-' + stage + '-' + batchIndex;
   store.appendEvent(projectId, runId, 'stage.started', {
-    stage: 'accuracy-review', task: 'accuracyReview', batchIndex,
-    timeoutMs: getReviewTimeoutMs('accuracyReview'), reviewStrength: scope.reviewStrength, label: '双语准确性与术语终审',
+    stage, task: 'accuracyReview', reviewFocus, batchIndex,
+    timeoutMs: getReviewTimeoutMs('accuracyReview'), reviewStrength: scope.reviewStrength, label,
   });
   const reviewScope = buildDocumentBatchSessionScope({
     projectId, runId,
@@ -735,8 +741,9 @@ async function runBilingualReview(
   try {
     result = await runLiteraryReviewWithMissingRetry({
     projectId, runId,
-    reviewType: 'accuracy-terminology',
+    reviewType: isCombined ? 'combined-literary' : 'accuracy-terminology',
     reviewTask: 'accuracyReview',
+    ...(isCombined ? { styleReviewScope: 'full' } : {}),
     taskProfiles: batchContext.prompt.config?.taskProfiles || {},
     chapterTitle: batch[0]?.contextPath || batchContext.project.title,
     target: batchContext.run.targetLang,
@@ -746,16 +753,16 @@ async function runBilingualReview(
     precedingSegments: state.precedingSegments,
     voiceContext: state.reviewVoiceContext,
     translationBrief: translationBrief || undefined,
-    reviewFocus: 'accuracy',
+    reviewFocus,
     segments: state.reviewTargets.map((item) => ({
       id: item.id, source: item.text, draft: translations.get(item.id)!,
       initialDraft: state.initialDrafts.get(item.id),
       kind: item.kind, contextPath: item.contextPath,
     })),
-    }, runId + '-accuracy-review-' + batchIndex, reviewScope);
+    }, requestId, reviewScope);
   } catch (error) {
     state.reviewTaskOutcomes.push({
-      task: 'accuracyReview', stage: 'accuracy-review', status: reviewFailureStatus(error),
+      task: 'accuracyReview', stage, status: reviewFailureStatus(error),
       reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
       durationMs: Date.now() - accuracyStartedAt,
     });
@@ -765,7 +772,7 @@ async function runBilingualReview(
   if (store.getRunStatus(projectId, runId) === 'cancelled') {
     restoreInitialDrafts(state);
     store.appendEvent(projectId, runId, 'review.discarded', {
-      batchIndex, reason: 'cancelled while accuracy reviewer was in flight',
+      batchIndex, stage, reason: 'cancelled while accuracy reviewer was in flight',
     });
     return false;
   }
@@ -827,7 +834,7 @@ async function runBilingualReview(
   if (!store.saveCandidates(projectId, runId, candidates, findings)) {
     restoreInitialDrafts(state);
     store.appendEvent(projectId, runId, 'review.discarded', {
-      batchIndex, reason: 'Run left active state before atomic final review commit',
+      batchIndex, stage, reason: 'Run left active state before atomic final review commit',
       revisedCount: candidates.length, findingCount: findings.length,
     });
     return false;
@@ -837,11 +844,11 @@ async function runBilingualReview(
   const missingList = Array.from(missingIds);
   const status = missingList.length || result.retryError ? 'partial' : 'completed';
   state.reviewTaskOutcomes.push({
-    task: 'accuracyReview', stage: 'accuracy-review', status,
+    task: 'accuracyReview', stage, status,
     reviewedCount: coveredIds.size, missingIds: missingList,
     durationMs: Date.now() - accuracyStartedAt,
   });
-  emitReviewOutcome(scope, state, result, candidates.length, accuracyStartedAt);
+  emitReviewOutcome(scope, state, result, candidates.length, accuracyStartedAt, stage, requestId, reviewFocus);
   return true;
 }
 
@@ -926,6 +933,9 @@ function emitReviewOutcome(
   review: any,
   revisedCount: number,
   reviewStartedAt: number,
+  stage: string,
+  requestId: string,
+  reviewFocus: 'accuracy' | 'combined',
 ): void {
   const { store, projectId, runId, batches } = scope;
   const { batchContext, batchIndex, translationBrief } = state;
@@ -939,7 +949,7 @@ function emitReviewOutcome(
       'accuracyReview',
     );
     store.appendEvent(projectId, runId, 'model.usage', {
-      stage: 'accuracy-review', task: 'accuracyReview', batchIndex, requestId: runId + '-accuracy-review-' + batchIndex,
+      stage, task: 'accuracyReview', reviewFocus, batchIndex, requestId,
       provider: batchContext.run.provider, model: review.model || null,
       thinkingMode: taskProfile.thinkingMode,
       effort: taskProfile.effort,
@@ -948,8 +958,9 @@ function emitReviewOutcome(
     });
   }
   store.appendEvent(projectId, runId, 'stage.completed', {
-    stage: 'accuracy-review',
+    stage,
     task: 'accuracyReview',
+    reviewFocus,
     batchIndex,
     reviewStrength: scope.reviewStrength,
     reviewedIds: review.reviewedIds,
@@ -957,6 +968,7 @@ function emitReviewOutcome(
     findingCount: review.findings.length,
     accuracyFindingCount: review.findings.filter((item: any) => item.category === 'accuracy').length,
     terminologyFindingCount: review.findings.filter((item: any) => item.category === 'terminology').length,
+    styleFindingCount: review.findings.filter((item: any) => item.category === 'style').length,
     revisedCount,
     promptChars: review.promptChars,
     systemPromptChars: review.systemPromptChars,
@@ -964,24 +976,29 @@ function emitReviewOutcome(
     translationBriefHash: review.translationBriefHash || translationBrief?.contextHash || null,
     reviewChunkCount: review.reviewChunkCount || 1,
     reviewChunkCompletedCount: review.reviewChunkCompletedCount || 0,
+    ...(review.reviewChunkStrategy ? { reviewChunkStrategy: review.reviewChunkStrategy } : {}),
+    modelCallCount: review.modelCallCount || 1,
+    retryCallCount: review.retryCallCount || 0,
     chunkErrors: review.chunkErrors || [],
     durationMs: reviewDurationMs,
   });
   // 审校耗时是判断「为什么一批要一分多钟」的第一手依据，必须进文件日志。
-  logInfo('document-agent', 'accuracy review done · run=' + runId +
+  logInfo('document-agent', stage + ' done · run=' + runId +
     ' · batch=' + batchIndex + '/' + batches.length +
     ' · strength=' + scope.reviewStrength +
+    ' · focus=' + reviewFocus +
     ' · segments=' + state.reviewTargets.length +
     ' · findings=' + review.findings.length +
     ' · missing=' + (Array.isArray(review.missingIds) ? review.missingIds.length : 0) +
     ' · revised=' + revisedCount +
+    ' · calls=' + (review.modelCallCount || 1) +
     ' · promptChars=' + (review.promptChars || 0) +
     ' · model=' + (review.model || '<运行时默认>') +
     ' · durationMs=' + reviewDurationMs);
   if ((review.missingIds || []).length || review.retryError) {
     store.appendEvent(projectId, runId, 'stage.warning', {
-      stage: 'accuracy-review', batchIndex,
-      warning: '准确性终审仍有片段未覆盖：' + (review.missingIds || []).join(', ') +
+      stage, batchIndex,
+      warning: (reviewFocus === 'combined' ? '合并双语文学审校' : '准确性终审') + '仍有片段未覆盖：' + (review.missingIds || []).join(', ') +
         (review.retryError ? '；补审重试失败：' + String(review.retryError).slice(0, 300) : ''),
       durationMs: Date.now() - reviewStartedAt,
     });

@@ -64,14 +64,18 @@ export function runMetrics(projectId: string, runId: string): any {
   const eventRows = db.prepare('SELECT event_type, payload_json FROM project_events WHERE run_id = ? ORDER BY event_id').all(runId) as any[];
   const events = eventRows.map((row) => ({ type: String(row.event_type), payload: (() => { try { return JSON.parse(row.payload_json); } catch { return {}; } })() }));
   const translationCalls = events.filter((event) => event.type === 'batch.prompt.ready').length;
-  const reviewCalls = events.filter((event) => event.type === 'stage.started' && ['review', 'style-review'].includes(String(event.payload.stage))).length;
+  const reviewStageNames = new Set([
+    'review', 'style-review', 'style-review-expression', 'style-review-voice',
+    'style-review-full', 'accuracy-review', 'combined-review', 'chinese-literary-editing',
+  ]);
+  const reviewCalls = events.filter((event) => event.type === 'stage.started' && reviewStageNames.has(String(event.payload.stage))).length;
   const translationInputChars = events.filter((event) => event.type === 'batch.prompt.ready').reduce((sum, event) =>
     sum + Number(event.payload.userPromptChars || 0) + Number(event.payload.systemPromptChars || 0), 0);
-  const reviewerInputChars = events.filter((event) => ['stage.completed', 'stage.warning'].includes(event.type) && ['review', 'style-review'].includes(String(event.payload.stage)))
+  const reviewerInputChars = events.filter((event) => ['stage.completed', 'stage.warning'].includes(event.type) && reviewStageNames.has(String(event.payload.stage)))
     .reduce((sum, event) => sum + Number(event.payload.promptChars || 0) + Number(event.payload.systemPromptChars || 0), 0);
   const durationMs = events.filter((event) =>
     event.type === 'batch.model.response' || event.type === 'model.call.failed' ||
-    ['stage.completed', 'stage.warning'].includes(event.type) && ['review', 'style-review'].includes(String(event.payload.stage))
+    ['stage.completed', 'stage.warning'].includes(event.type) && reviewStageNames.has(String(event.payload.stage))
   ).reduce((sum, event) => sum + Number(event.payload.durationMs || 0), 0);
   const missing = segments.filter((segment) => !translationById.get(segment.id)?.trim()).length;
   const coverage = segments.length ? Math.round(((segments.length - missing) / segments.length) * 1000) / 10 : 100;

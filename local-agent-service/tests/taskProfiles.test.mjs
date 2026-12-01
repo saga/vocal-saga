@@ -17,7 +17,15 @@ import { buildWorkbuddyOptions } from '../src/agents/workbuddy.ts';
 test('literary translation defaults to enabled thinking at low effort', () => {
   assert.deepEqual(codeBuddyThinkingOption(DEFAULT_CODEBUDDY_TASK_PROFILES.translation), { type: 'enabled' });
   assert.deepEqual(codeBuddyThinkingOption(DEFAULT_CODEBUDDY_TASK_PROFILES.accuracyReview), { type: 'adaptive' });
+  assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.thinkingMode, 'enabled');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.effort, 'low');
+  // 防止缺省或非法配置意外关闭初译 Thinking。
+  const normalizedEmpty = normalizeCodeBuddyTaskProfiles(undefined);
+  assert.equal(normalizedEmpty.translation.thinkingMode, 'enabled');
+  assert.equal(normalizedEmpty.translation.effort, 'low');
+  const normalizedInvalid = normalizeCodeBuddyTaskProfile({ thinkingMode: 'invalid', effort: 'invalid' }, 'translation');
+  assert.equal(normalizedInvalid.thinkingMode, 'enabled');
+  assert.equal(normalizedInvalid.effort, 'low');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.styleReview.effort, 'high');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.chineseEditorial.effort, 'high');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.chineseEditorial.thinkingMode, 'adaptive');

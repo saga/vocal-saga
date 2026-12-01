@@ -33,7 +33,7 @@ import {
 import { buildDocumentBatchSessionScope } from './translationConcurrency.ts';
 import { sourceNameMatches } from './briefSourceContext.ts';
 import { buildBatchOutputConstraint, buildUserPrompt, type TranslationParseDiagnostics, parseTranslations } from './translationPrompt.ts';
-import { addRunUsage } from './translationRunUsage.ts';
+import { addRunUsage, recordRunModelCall } from './translationRunUsage.ts';
 import { LITERARY_TRANSLATION_CONTRACT, MANDATORY_TRANSLATION_CONTRACT, TRANSLATION_SCHEMA, type TranslationItem } from './translationSchema.ts';
 
 /** 只保留 12 位十六进制前缀：足够发现漂移，又不会把整段契约复制进事件流。 */
@@ -228,6 +228,7 @@ async function requestTranslation(
   requestStartedAt: number,
 ): Promise<unknown> {
   const { agent, userPrompt, systemPrompt, sessionScope, translationProfile, effectiveModel } = request;
+  const isRetry = !/-a0$/.test(requestId);
   try {
     const modelRun = await runAgentStructured(
       agent, userPrompt, systemPrompt, TRANSLATION_SCHEMA, requestId, sessionScope,
@@ -235,6 +236,12 @@ async function requestTranslation(
     );
     const turnUsage = modelRun.usage;
     addRunUsage(context.run.runId, turnUsage);
+    recordRunModelCall(context.run.runId, {
+      role: 'translation',
+      stage: 'translate',
+      retry: isRetry,
+      durationMs: Date.now() - requestStartedAt,
+    });
     if (turnUsage) {
       store.appendEvent(context.project.projectId, context.run.runId, 'model.usage', {
         stage: 'translate', batchIndex, requestId,
@@ -250,6 +257,15 @@ async function requestTranslation(
     }
     return modelRun.result;
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    recordRunModelCall(context.run.runId, {
+      role: 'translation',
+      stage: 'translate',
+      retry: isRetry,
+      failed: true,
+      timedOut: /timeout|timed out|超时/i.test(message),
+      durationMs: Date.now() - requestStartedAt,
+    });
     store.appendEvent(context.project.projectId, context.run.runId, 'model.call.failed', {
       stage: 'translate', batchIndex, requestId,
       provider: agent.provider, model: effectiveModel, requestedModel: agent.model || '<runtime-default>',
@@ -258,7 +274,7 @@ async function requestTranslation(
       fallbackModel: translationProfile.fallbackModel,
       promptCacheRetention: translationProfile.promptCacheRetention,
       durationMs: Date.now() - requestStartedAt,
-      error: (error instanceof Error ? error.message : String(error)).slice(0, 500),
+      error: message.slice(0, 500),
     });
     throw error;
   }

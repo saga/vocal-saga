@@ -834,6 +834,8 @@ test('literary translation contract treats 信达雅 as simultaneous quality goa
     contextGraph: null,
   });
   assert.match(prompt.systemPrompt, /必须同时检查准确性与文学表达/);
+  assert.match(prompt.systemPrompt, /人物声音与叙述视角/);
+  assert.match(prompt.systemPrompt, /检查说话人\/听话人归属/);
   assert.doesNotMatch(prompt.systemPrompt, /准确性优先，文风其次/);
 
   assert.match(LITERARY_TRANSLATION_CONTRACT, /人称及单复数、指代对象、动作施事者和受事者/);

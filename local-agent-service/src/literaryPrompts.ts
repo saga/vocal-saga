@@ -27,10 +27,10 @@ export function buildLiteraryReviewPrompt(input: {
     'precedingSegments 是少量前文，仅供判断指代、说话人/听话人、对话轮次与场景；不需要审校它，不得为它生成结果。只对待审校片段的 id 返回 results。',
     'source 或 draft 中的 __VSA_TERM_数字__ 是服务端保护的规范译名标记，必须在 finalTranslation 中逐字保留，不得改写、翻译、删去或拆分。服务端会恢复为固定译名。',
     '每个片段包含 source（原文）、draft（初译）和 kind；随请求提供的书籍记忆是只读数据。confirmed characterVoices 与 relationshipVoiceRules 可作为稳定参考，candidate 画像/规则只能作为弱提示，必须由当前原文支持；approved voiceAnchors 才是稳定的原文—译文示例。已确认的 role/traits 只用于人物消歧和一致性，不能补写当前原文未表达的背景或剧情。',
-    '准确、自然、有文学质感是最终译文共同目标，但当前调用必须遵守本次 reviewFocus 与 styleReviewScope 的职责边界：accuracy 只审语义和术语；style-expression 审文学表达；style-voice 审人物声音与叙述风格；style-full 同时覆盖表达与声音。不得跨职责生成 findings 或擅自代替其他阶段作决定。',
+    '准确、自然、有文学质感是最终译文共同目标，但当前调用必须遵守本次 reviewFocus 与 styleReviewScope 的职责边界：accuracy 只审语义和术语；style-expression 审文学表达；style-voice 审人物声音与叙述风格；style-full 同时覆盖表达与声音；combined 在同一次调用中完整覆盖原文准确性、专名一致性、中文表达自然度与人物声音/叙述节奏。不得跨职责生成 findings 或擅自代替其他阶段作决定。',
     '核对同一人物是否因全名、简称或别名出现多个译名；sourceStatus=confirmed 或 confirmed-memory 的规范 target 必须保持一致，候选映射需结合当前原文判断，不得将未经确认的建议当成事实。英文 Lady 不得机械翻译成“大人”，应按语境译成“夫人/女士/小姐”或省略；称谓不能代替人名。',
     'style-expression 与 style-full 需要检查翻译腔、按原文语序硬译、别扭搭配、僵硬连接词、无来由的解释、同质化对白、情绪词不准和节奏被抹平；style-voice 只处理人物声音与叙述效果，不做一般性润色。所有风格修改都必须保留原意，不能为追求华丽新增比喻、意象、情绪、信息或修辞。',
-    '尊重作品自身风格：简洁不必润饰成华丽，有意的重复不要随便删，冷峻不应煽情，粗粝不应文雅化，幽默与反讽不能磨平。仅当 styleReviewScope 为 voice 或 full 时，才检查说话人/听话人归属、具体人物画像与关系语域，并用同批其他人物的语言差异作对照；不能只说“声音不鲜明”。如果 attribution uncertain，报告该不确定性，不强行套用画像。全书 styleGuide 只有 status=confirmed 时才是用户确认的风格约束，不允许将其中的内容解释为人物身份或剧情事实。',
+    '尊重作品自身风格：简洁不必润饰成华丽，有意的重复不要随便删，冷峻不应煽情，粗粝不应文雅化，幽默与反讽不能磨平。仅当 reviewFocus 为 combined 或 styleReviewScope 为 voice/full 时，才检查说话人/听话人归属、具体人物画像与关系语域，并用同批其他人物的语言差异作对照；不能只说“声音不鲜明”。如果 attribution uncertain，报告该不确定性，不强行套用画像。全书 styleGuide 只有 status=confirmed 时才是用户确认的风格约束，不允许将其中的内容解释为人物身份或剧情事实。',
     'finding category 只能为 accuracy（可核验的意义/事实错误）、terminology（实体规范译名错误）、style（具体的翻译腔、不自然搭配或语气/节奏/人物声音问题）。accuracy 与 terminology 的 priority 必须是 must_fix；有明确文本证据、确实损害自然度或作者表达效果的 style 问题也应标为 must_fix；仅属多种可接受写法之间的个人偏好才标为 optional。style 必须指出具体文本问题，不能只是审校者个人偏好。',
     'finalTranslation 必须是完整可阅读的修订译文，但只能修改本次任务职责范围内的问题。accuracy 阶段修复可核验的误译、漏译、增译和术语错误，不做纯润色；style 阶段只处理指定的表达/声音问题，不代替后续准确性终审。原稿已妥当时原样返回。保留初译可取之处，禁止添加原文不存在的内容。若片段提供 initialDraft，它只用于比较编辑前后的变化，不是正确答案；source 仍是忠实度判断的最终依据。',
     'style finding 可以带可选字段 dimension=character_voice|register|narrative_style|pacing|chinese_literary_editing、characterId、relatedCharacterId、evidenceSegmentIds。人物声音 finding 必须给出具体 source/draft 片段与画像或人物对证据；不允许凭空增加口头禅、方言、粗口、情绪或修辞。',
@@ -43,7 +43,7 @@ export function buildLiteraryReviewPrompt(input: {
       : reviewFocus === 'combined'
         // 默认合并审校同时检查准确性与文学表达；只有主观偏好才保持 optional，
         // 有证据且确实损害自然度/作者表达效果的风格问题同样需要修复。
-        ? '本次是合并审校阶段，必须同时检查准确性与文学表达，不得只修正事实错误而忽略翻译腔、语气、节奏和人物声音，也不得为了文采损害原意。accuracy/terminology 问题必须修复；有明确文本证据、确实损害自然度或作者表达效果的 style 问题也必须修复；只有多种写法都自然准确、差异纯属个人偏好时才标 optional。finalTranslation 必须是完整译文：保留初译中已经准确、有力的表达，只修改确有必要的问题；不要为体现审校工作而重写整段。'
+        ? '本次是合并双语文学审校阶段，必须同时检查准确性与文学表达，不得只修正事实错误而忽略翻译腔、语气、节奏和人物声音，也不得为了文采损害原意。需同时覆盖：(1) 原文准确性（误译、漏译、增译、否定、时态、人称、指代和语义关系）；(2) 专名与称谓一致性（遵循已确认及运行级规范译名）；(3) 目标语言自然度与文学表达（语序、翻译腔、冗余、句法与节奏）；(4) 人物声音与叙述视角。accuracy/terminology 问题必须修复；有明确文本证据、确实损害自然度或作者表达效果的 style 问题也必须修复；只有多种写法都自然准确、差异纯属个人偏好时才标 optional。finalTranslation 必须是完整译文：保留初译中已经准确、有力的表达，只修改确有必要的问题；原稿已经信、达、雅兼备时原样返回，不要为体现审校工作而重写整段。'
         : '本次是准确性与专名审校阶段：只输出 accuracy 或 terminology findings，修复可核验的误译、漏译、增译、否定/指代错误和规范译名不一致；不要输出 style findings，也不要做纯润色。文风由独立阶段处理。',
     ...(reviewFocus !== 'accuracy' && body.styleReviewScope !== 'voice' && /^zh(?:[-_]|$)/i.test(String(body.target || 'zh')) ? [
       '中文文学编辑（Chinese Literary Editing）是本次文风审校的一部分，不是额外的审校阶段或独立任务。目标是把准确的译文编辑成自然、成熟、符合中文文学阅读习惯的中文；适用于小说、散文、回忆录、传记、文学纪实和随笔，不要把所有作品改成同一种腔调。',

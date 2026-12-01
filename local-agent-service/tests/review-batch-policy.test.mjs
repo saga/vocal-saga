@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chunkLiteraryReviewSegments } from '../src/documents/reviewBatchPolicy.ts';
+import { chunkLiteraryReviewSegments, planAdaptiveReviewChunks } from '../src/documents/reviewBatchPolicy.ts';
 
-const segment = (id, source) => ({ id, source, draft: '译文' });
+const segment = (id, source, draft = '译文') => ({ id, source, draft });
 
 test('review batches stop at four segments', () => {
   const items = Array.from({ length: 9 }, (_, index) => segment('p' + index, '短句'));
@@ -36,4 +36,33 @@ test('a single overlong paragraph remains whole and isolated', () => {
 
 test('empty review input produces no artificial batches', () => {
   assert.deepEqual(chunkLiteraryReviewSegments([], 4, 3000), []);
+});
+
+test('adaptive review keeps short dialogue turns together and shrinks when context or history requires it', () => {
+  const shortDialogue = Array.from({ length: 10 }, (_, index) =>
+    segment('d' + index, '"Line ' + index + '," he said.', '“第' + index + '句，”他说。'));
+  const keptWhole = planAdaptiveReviewChunks(shortDialogue, {
+    reviewFocus: 'combined',
+    contextChars: 4000,
+  });
+  assert.equal(keptWhole.groups.length, 1, '10 short dialogue lines should be reviewed in one continuous window');
+  assert.equal(keptWhole.diagnostics.shrunkByHistory, false);
+
+  const longDrafts = Array.from({ length: 8 }, (_, index) =>
+    segment('l' + index, 's'.repeat(600), '译'.repeat(1500)));
+  const splitByCombinedChars = planAdaptiveReviewChunks(longDrafts, {
+    reviewFocus: 'combined',
+    contextChars: 14000,
+  });
+  assert.ok(splitByCombinedChars.groups.length > 1,
+    'heavy source+draft combined chars plus large context must split the review window');
+
+  const shrunkOnHistory = planAdaptiveReviewChunks(shortDialogue, {
+    reviewFocus: 'combined',
+    contextChars: 4000,
+    historicalMissingRate: 0.25,
+    historicalFailureCount: 1,
+  });
+  assert.equal(shrunkOnHistory.diagnostics.shrunkByHistory, true);
+  assert.ok(shrunkOnHistory.diagnostics.effectiveMaxSegments < keptWhole.diagnostics.effectiveMaxSegments);
 });

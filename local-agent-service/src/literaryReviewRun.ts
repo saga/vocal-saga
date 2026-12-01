@@ -44,11 +44,11 @@ type PreparedReview = {
  */
 export async function runLiteraryReview(body: any, requestId: string, sessionScope?: string) {
   const prepared = prepareReviewInputs(body);
-  const { segments, reviewFocus, chineseMonolingualEdit, translationBrief } = prepared;
+  const { segments, reviewFocus, styleReviewScope, chineseMonolingualEdit, translationBrief } = prepared;
   const { systemPrompt, prompt, contextChars } = chineseMonolingualEdit
     ? buildChineseLiteraryEditingPrompt({ body, segments, voiceContext: prepared.voiceContext })
     : buildLiteraryReviewPrompt({
-        body, segments, reviewFocus, translationBrief,
+        body: { ...body, styleReviewScope }, segments, reviewFocus, translationBrief,
         precedingSegments: prepared.precedingSegments,
         voiceContext: prepared.voiceContext,
         contextGraph: prepared.contextGraph,
@@ -149,7 +149,11 @@ function prepareReviewInputs(body: any): PreparedReview {
     : body.reviewFocus === 'combined' ? 'combined' : 'accuracy';
   const chineseMonolingualEdit = body.chineseMonolingualEdit === true &&
     reviewFocus === 'style' && /^zh(?:[-_]|$)/i.test(String(body.target || 'zh'));
-  const styleReviewScope = body.styleReviewScope === 'voice' ? 'voice' : body.styleReviewScope === 'full' ? 'full' : 'expression';
+  const styleReviewScope = reviewFocus === 'combined'
+    ? 'full'
+    : body.styleReviewScope === 'voice'
+      ? 'voice'
+      : body.styleReviewScope === 'full' ? 'full' : 'expression';
   return { segments, precedingSegments, translationBrief, voiceContext, contextGraph, reviewFocus, styleReviewScope, chineseMonolingualEdit };
 }
 

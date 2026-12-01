@@ -80,9 +80,11 @@ export const REVIEW_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_TIMEOUT_
 export const CHINESE_EDITORIAL_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_CHINESE_EDITORIAL_TIMEOUT_MS', 240_000, 10_000);
 export const STYLE_REVIEW_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_STYLE_TIMEOUT_MS', 300_000, 10_000);
 export const ACCURACY_REVIEW_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_ACCURACY_TIMEOUT_MS', 360_000, 10_000);
-/** 仅用于审校子任务；不改变初译批次的段数与字符预算。 */
-export const REVIEW_BATCH_MAX_SEGMENTS = Math.min(8, positiveIntegerEnv('LOCAL_AGENT_REVIEW_BATCH_MAX_SEGMENTS', 4, 1));
-export const REVIEW_BATCH_MAX_SOURCE_CHARS = Math.min(6_000, positiveIntegerEnv('LOCAL_AGENT_REVIEW_BATCH_MAX_SOURCE_CHARS', 3_000, 500));
+/** 仅用于审校子任务；不改变初译批次的段数与字符预算。默认按字符/上下文余量自适应切分。 */
+export const REVIEW_BATCH_MAX_SEGMENTS = Math.min(24, positiveIntegerEnv('LOCAL_AGENT_REVIEW_BATCH_MAX_SEGMENTS', 12, 1));
+export const REVIEW_BATCH_MAX_SOURCE_CHARS = Math.min(16_000, positiveIntegerEnv('LOCAL_AGENT_REVIEW_BATCH_MAX_SOURCE_CHARS', 6_000, 500));
+export const REVIEW_BATCH_MAX_COMBINED_CHARS = Math.min(32_000, positiveIntegerEnv('LOCAL_AGENT_REVIEW_BATCH_MAX_COMBINED_CHARS', 12_000, 1_000));
+export const REVIEW_BATCH_MAX_INPUT_CHARS = Math.min(64_000, positiveIntegerEnv('LOCAL_AGENT_REVIEW_BATCH_MAX_INPUT_CHARS', 28_000, 4_000));
 export type LiteraryReviewTask = 'chineseEditorial' | 'styleReview' | 'accuracyReview';
 export function getReviewTimeoutMs(task: LiteraryReviewTask): number {
   if (task === 'chineseEditorial') return CHINESE_EDITORIAL_TIMEOUT_MS;
