@@ -107,7 +107,7 @@ test('quality repair pins parent Prompt and LiteraryMemory and inherits matching
       { source: 'Old title', target: '旧称' },
     ] } },
     segments: [
-      { id: 'parent-snapshot-1', text: 'The old title appeared above the door.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      { id: 'parent-snapshot-1', text: 'The old title appeared above the door with 7 candles.', kind: 'paragraph', contextPath: 'Chapter 1' },
       { id: 'parent-snapshot-2', text: 'The ledger remained beneath the floor.', kind: 'paragraph', contextPath: 'Chapter 1' },
     ],
   });
@@ -127,15 +127,15 @@ test('quality repair pins parent Prompt and LiteraryMemory and inherits matching
   assert.equal(store.saveTranslationBriefSnapshot(
     project.projectId, parent.runId, 1, parentBrief,
   ), true);
-  store.saveCandidate(project.projectId, parent.runId, 'parent-snapshot-1', '旧称出现在门楣上方。');
-  store.markRunSegments(project.projectId, parent.runId, ['parent-snapshot-2'], 'failed');
+  store.saveCandidate(project.projectId, parent.runId, 'parent-snapshot-1', '旧称出现在门楣上方，有8支蜡烛。');
+  store.saveCandidate(project.projectId, parent.runId, 'parent-snapshot-2', '账本仍然藏在地板下面。');
   store.finishRun(project.projectId, parent.runId);
   store.acceptCandidates(project.projectId, parent.runId);
 
-  const report = runProjectQualityAudit(project.projectId, parent.runId);
-  const missing = report.findings.find((item) =>
-    item.type === 'missing-translation' && item.segmentIds.includes('parent-snapshot-2'));
-  assert.ok(missing, 'the audit should identify the intentionally untranslated second segment');
+  const report = runProjectQualityAudit(project.projectId);
+  const numeric = report.findings.find((item) =>
+    item.type === 'numeric-token-mismatch' && item.segmentIds.includes('parent-snapshot-1'));
+  assert.ok(numeric, 'the audit should identify the intentionally incorrect numeric translation');
 
   store.savePrompt(project.projectId, {
     translationMode: 'literary', sourceLang: 'en', targetLang: 'zh',
@@ -147,7 +147,8 @@ test('quality repair pins parent Prompt and LiteraryMemory and inherits matching
     characterVoices: [], relationshipVoiceRules: [], voiceAnchors: [],
   });
 
-  const repair = createQualityRepairRun(project.projectId, report.auditId, [missing.findingId]);
+  const repair = createQualityRepairRun(project.projectId, report.auditId, [numeric.findingId], [],
+    { parentRunId: parent.runId });
   assert.equal(repair.run.parentRunId, parent.runId);
   assert.equal(repair.run.promptRevisionId, parent.promptRevisionId,
     'repair must use the parent Prompt revision rather than the current project Prompt');
