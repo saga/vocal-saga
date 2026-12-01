@@ -125,11 +125,12 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 修复 findings.status / applicationStatus 与真实应用结果不一致的问题。
   - 验收：单段修复不重复全书分析；失败可恢复；审计记录能解释每个状态转换。
 
-- [ ] **P1.5 优化 Chinese Editorial Profile 更新**
+- [x] **P1.5 优化 Chinese Editorial Profile 更新**（PR #57 已合并，merge commit：`a76db2e`）
   - 保留目标语言侧表达画像。
   - 仅在 accepted 样本达到增量阈值、样本指纹变化或用户明确要求时更新。
   - 小范围质量修复不重复触发全书 Profile 分析；Profile 更新不阻塞翻译采纳。
   - 用户明确修改的 Profile 优先级高于模型自动归纳。
+  - PR #57 增加增量门禁：新选入样本不足 8 条时延后模型重分析；已有样本译文被修改或已采纳语料减少时立即重分析；达到 8 条增量后再刷新。记录 acceptedSegmentCount 与逐样本指纹；旧版 Profile 缺少指纹时沿用原安全更新路径。用户管理的 Profile 不受自动刷新覆盖。新增回归覆盖小增量、样本改写、阈值达到及旧版/用户管理 Profile。
 
 - [ ] **P1.6 核查 strong 中文审校的职责边界**
   - 对 chineseEditorial、styleReview(voice) 和 accuracyReview 的 Prompt、输入、Schema、findings 做职责矩阵。
