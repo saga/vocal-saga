@@ -176,6 +176,9 @@ export function buildTranslationBrief(
       id: item.id,
       text: String(item.text || ''),
       contextPath: String(item.contextPath || '').slice(0, 160),
+      ...(typeof item.acceptedTranslation === 'string' && item.acceptedTranslation.trim()
+        ? { acceptedTranslation: item.acceptedTranslation.slice(0, 1_200) }
+        : {}),
     })),
     contextGraph: graph,
     voiceContext,
