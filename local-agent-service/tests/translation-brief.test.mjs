@@ -1566,7 +1566,7 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
     'ON CONFLICT(source_revision_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',
   );
   for (const [key, value] of Object.entries({
-    narrativeVoice: 'Restrained close third-person narration.',
+    narrativeStyle: 'Restrained close third-person narration.',
     styleRegister: 'Measured literary prose.',
     styleRhythm: 'Long periodic sentences balanced with short beats.',
     styleDialogue: 'Dialogue remains understated.',
@@ -1584,7 +1584,7 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
     version: 2,
     entities: [], relationships: [],
     styleGuide: {
-      narrativeStyle: 'Restrained close third-person narration.',
+      narrativeVoice: 'Restrained close third-person narration.',
       register: 'Measured literary prose.',
       rhythm: 'Long periodic sentences balanced with short beats.',
       dialogue: 'Dialogue remains understated.',
