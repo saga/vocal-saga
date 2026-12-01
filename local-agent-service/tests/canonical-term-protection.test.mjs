@@ -23,6 +23,10 @@ const conflictingMappings = {
   ],
 };
 
+function markerOnly(protections, count) {
+  return Array.from({ length: count }, () => protections[0].marker).join('');
+}
+
 test('confirmed LiteraryMemory target wins over a stale Context Graph target', () => {
   const protections = buildCanonicalTermProtections(items, conflictingMappings);
 
@@ -35,8 +39,13 @@ test('confirmed LiteraryMemory target wins over a stale Context Graph target', (
   assert.equal(canonicalMarkerCountsMatch(masked, masked, protections), true);
   assert.equal(
     canonicalMarkerCountsMatch(masked, items[0].text, protections),
+    true,
+    'Chinese may naturally omit repeated names instead of mechanically repeating them',
+  );
+  assert.equal(
+    canonicalMarkerCountsMatch(masked, markerOnly(protections, 3), protections),
     false,
-    'a response without the markers must not pass canonical-name validation',
+    'the model must not duplicate protected canonical names beyond source occurrences',
   );
   assert.equal(
     restoreCanonicalTermMarkers(masked, protections),
@@ -84,7 +93,7 @@ test('equally authoritative conflicting targets remain unprotected for explicit 
   assert.deepEqual(buildCanonicalTermProtections(items, graph), []);
 });
 
-test('marker mismatch reports expected vs actual counts so drop vs merge is distinguishable', () => {
+test('canonical markers allow natural omission but reject invented duplicate occurrences', () => {
   const protections = buildCanonicalTermProtections(items, conflictingMappings);
   const marker = protections[0].marker;
   const masked = maskCanonicalTermText(items[0].text, protections);
