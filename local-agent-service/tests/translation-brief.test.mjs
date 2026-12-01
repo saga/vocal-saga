@@ -157,7 +157,7 @@ test('TranslationBrief is revision-pinned, bounded and hashes the source selecti
   assert.equal(first.memoryRevisionId, run.literaryMemoryRevisionId);
   assert.deepEqual(first.sourceSegmentIds, ['c1-1']);
   assert.equal(first.chapterPath, 'Chapter 1');
-  assert.equal(first.policyVersion, 'translation-brief-v12-ranked-budgeted-memory');
+  assert.equal(first.policyVersion, 'translation-brief-v13-accepted-preceding-context');
   assert.ok(first.contextChars <= MAX_TRANSLATION_BRIEF_CHARS);
   assert.match(first.contextHash, /^[a-f0-9]{64}$/);
   assert.notEqual(first.contextHash, second.contextHash, 'context identity changes when source IDs and preceding context change');
@@ -167,7 +167,7 @@ test('TranslationBrief is revision-pinned, bounded and hashes the source selecti
   assert.equal(snapshots.length, 1);
   assert.equal(snapshots[0].contextHash, first.contextHash);
   assert.deepEqual(snapshots[0].sourceSegmentIds, ['c1-1']);
-  assert.equal(snapshots[0].brief.policyVersion, 'translation-brief-v12-ranked-budgeted-memory');
+  assert.equal(snapshots[0].brief.policyVersion, 'translation-brief-v13-accepted-preceding-context');
 
   const configuredContext = {
     ...context,
@@ -1430,7 +1430,7 @@ test('TranslationBrief enforces the configured memory budget while preserving ca
   const { enforceBriefContextBudget } = await import('../src/documents/translationBrief.ts');
   const brief = {
     version: 1,
-    policyVersion: 'translation-brief-v12-ranked-budgeted-memory',
+    policyVersion: 'translation-brief-v13-accepted-preceding-context',
     sourceRevisionId: 'revision',
     promptRevisionId: 'prompt',
     memoryRevisionId: 'memory',
