@@ -176,6 +176,9 @@ export function buildTranslationBrief(
       id: item.id,
       text: String(item.text || ''),
       contextPath: String(item.contextPath || '').slice(0, 160),
+      ...(typeof item.acceptedTranslation === 'string' && item.acceptedTranslation.trim()
+        ? { acceptedTranslation: item.acceptedTranslation.slice(0, 1_200) }
+        : {}),
     })),
     contextGraph: graph,
     voiceContext,
@@ -305,6 +308,7 @@ function resolveVisiblePrecedingSegments(
   projectId: string,
   sourceRevisionId: string,
   selectedPrecedingSegments: BriefSegment[],
+  includeAcceptedTranslations = true,
 ): BriefSegment[] {
   // 前文元数据要从本次 Run 锁定的源文里取。有些调用方只给 id 和 text，
   // 但检索对白参与者需要真实的片段类型，不能靠正文猜。
@@ -313,10 +317,14 @@ function resolveVisiblePrecedingSegments(
     const projectContext = getDocumentProjectStore().getProjectContext(projectId);
     const ids = selectedPrecedingSegments.map((item) => item.id);
     const rows = projectContext.db.prepare(
-      'SELECT segment_id, text, kind, context_path FROM source_segments ' +
-      'WHERE source_revision_id = ? AND segment_id IN (' + ids.map(() => '?').join(',') + ')'
+      'SELECT s.segment_id, s.text, s.kind, s.context_path, ' +
+      '(SELECT r.translation_text FROM translation_results r ' +
+        'WHERE r.segment_id = s.segment_id ' +
+          'AND r.source_hash = s.source_hash AND r.accepted = 1 ' +
+        'ORDER BY COALESCE(r.accepted_at, r.created_at) DESC, r.created_at DESC, r.rowid DESC LIMIT 1) AS accepted_translation ' +
+      'FROM source_segments s WHERE s.source_revision_id = ? AND s.segment_id IN (' + ids.map(() => '?').join(',') + ')'
     ).all(sourceRevisionId, ...ids) as Array<{
-      segment_id: string; text: string; kind: string; context_path: string;
+      segment_id: string; text: string; kind: string; context_path: string; accepted_translation?: string | null;
     }>;
     const rowsById = new Map(rows.map((row) => [String(row.segment_id), row]));
     for (const item of selectedPrecedingSegments) {
@@ -328,6 +336,9 @@ function resolveVisiblePrecedingSegments(
         text: String(row.text || ''),
         kind: String(row.kind || ''),
         contextPath: String(row.context_path || ''),
+        ...(includeAcceptedTranslations && typeof row.accepted_translation === 'string' && row.accepted_translation.trim()
+          ? { acceptedTranslation: row.accepted_translation.slice(0, 1_200) }
+          : {}),
       });
     }
   }

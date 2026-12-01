@@ -6,7 +6,7 @@
  * 去导入整条构造链。
  */
 
-export const TRANSLATION_BRIEF_POLICY_VERSION = 'translation-brief-v12-ranked-budgeted-memory';
+export const TRANSLATION_BRIEF_POLICY_VERSION = 'translation-brief-v13-accepted-preceding-context';
 // 历史示例是文风证据，不是章节逐字记录。
 export const MAX_ACCEPTED_EXAMPLES = 8;
 /** 单个已采纳示例的字符上限；超出部分截断，保证示例总量可控。 */
@@ -23,6 +23,8 @@ export interface BriefSegment {
   page?: number | null;
   level?: number | null;
   marker?: string | null;
+  /** Latest accepted translation matching this immutable source segment, for cross-batch continuity only. */
+  acceptedTranslation?: string;
 }
 
 /**
@@ -40,7 +42,7 @@ export interface TranslationBrief {
   sourceSegmentIds: string[];
   chapterPath: string;
   glossary: unknown;
-  precedingSegments: Array<{ id: string; text: string; contextPath: string }>;
+  precedingSegments: Array<{ id: string; text: string; contextPath: string; acceptedTranslation?: string }>;
   contextGraph: Record<string, any> | null;
   voiceContext: Record<string, any>;
   /** 供轨迹与审计日志用的检索、时间边界与预算裁剪计数器。 */

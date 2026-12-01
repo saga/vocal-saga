@@ -157,7 +157,7 @@ test('TranslationBrief is revision-pinned, bounded and hashes the source selecti
   assert.equal(first.memoryRevisionId, run.literaryMemoryRevisionId);
   assert.deepEqual(first.sourceSegmentIds, ['c1-1']);
   assert.equal(first.chapterPath, 'Chapter 1');
-  assert.equal(first.policyVersion, 'translation-brief-v12-ranked-budgeted-memory');
+  assert.equal(first.policyVersion, 'translation-brief-v13-accepted-preceding-context');
   assert.ok(first.contextChars <= MAX_TRANSLATION_BRIEF_CHARS);
   assert.match(first.contextHash, /^[a-f0-9]{64}$/);
   assert.notEqual(first.contextHash, second.contextHash, 'context identity changes when source IDs and preceding context change');
@@ -167,7 +167,7 @@ test('TranslationBrief is revision-pinned, bounded and hashes the source selecti
   assert.equal(snapshots.length, 1);
   assert.equal(snapshots[0].contextHash, first.contextHash);
   assert.deepEqual(snapshots[0].sourceSegmentIds, ['c1-1']);
-  assert.equal(snapshots[0].brief.policyVersion, 'translation-brief-v12-ranked-budgeted-memory');
+  assert.equal(snapshots[0].brief.policyVersion, 'translation-brief-v13-accepted-preceding-context');
 
   const configuredContext = {
     ...context,
@@ -206,7 +206,10 @@ test('historical accepted examples are bounded and never duplicate preceding seg
     title: 'Bounded Accepted Examples',
     format: 'txt',
     sourceFileName: 'bounded-accepted-examples.txt',
-    prompt: { translationMode: 'literary', sourceLang: 'en', targetLang: 'zh' },
+    prompt: {
+      translationMode: 'literary', sourceLang: 'en', targetLang: 'zh',
+      config: { translationStrategy: { precedingContextSegments: 4 } },
+    },
     segments,
   });
   ensureTestContextGraph(store, project);
@@ -217,7 +220,16 @@ test('historical accepted examples are bounded and never duplicate preceding seg
   const context = store.getRunContext(project.projectId, run.runId);
   const source = store.getSegments(project.projectId, { limit: 20 }).find((item) => item.id === segments[12].id);
   const preceding = store.getSegments(project.projectId, { limit: 20 }).find((item) => item.id === segments[11].id);
-  const brief = buildTranslationBrief(context, [source], [preceding]);
+  const configuredContext = {
+    ...context,
+    prompt: {
+      ...context.prompt,
+      config: { ...context.prompt.config, translationStrategy: { precedingContextSegments: 4 } },
+    },
+  };
+  const brief = buildTranslationBrief(configuredContext, [source], [preceding]);
+  assert.equal(preceding.acceptedTranslation, '玛拉档案灯笼秘密。' + '这是已采纳译文风格示例。'.repeat(35),
+    'test fixture should expose the accepted manual translation for the exact source hash');
 
   assert.ok(brief.voiceContext.recentExamples.length <= 8);
   assert.ok(JSON.stringify(brief.voiceContext.recentExamples).length <= 4_000);
@@ -225,6 +237,9 @@ test('historical accepted examples are bounded and never duplicate preceding seg
     'a segment already present in precedingSegments must not be repeated as a style example');
   assert.ok(brief.contextDiagnostics.acceptedExamplesExcludedAsPreceding >= 1);
   assert.equal(brief.contextDiagnostics.acceptedExampleBudgetChars, 4_000);
+  assert.equal(brief.precedingSegments.find((item) => item.id === segments[11].id)?.acceptedTranslation,
+    ('玛拉档案灯笼秘密。' + '这是已采纳译文风格示例。'.repeat(35)).slice(0, 1_200),
+    'the immediately preceding source segment should carry its latest accepted Chinese translation within the context cap');
 });
 
 test('literary batch planner never crosses a chapter boundary', () => {
@@ -1427,7 +1442,7 @@ test('TranslationBrief enforces the configured memory budget while preserving ca
   const { enforceBriefContextBudget } = await import('../src/documents/translationBrief.ts');
   const brief = {
     version: 1,
-    policyVersion: 'translation-brief-v12-ranked-budgeted-memory',
+    policyVersion: 'translation-brief-v13-accepted-preceding-context',
     sourceRevisionId: 'revision',
     promptRevisionId: 'prompt',
     memoryRevisionId: 'memory',
