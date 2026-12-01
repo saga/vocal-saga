@@ -1613,6 +1613,14 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
   assert.deepEqual(brief.contextGraph.chapterSummaries.map((item) => item.chapter), ['Chapter 1']);
   assert.deepEqual(brief.voiceContext.chapterSummaries, [],
     'Context Graph owns the chapter summary projection for this TranslationBrief');
+  const beforeDedupVoiceContext = {
+    ...brief.voiceContext,
+    styleGuide: brief.contextGraph.styleGuide,
+    chapterSummaries: brief.contextGraph.chapterSummaries,
+  };
+  const removedDuplicateChars = JSON.stringify(beforeDedupVoiceContext).length - JSON.stringify(brief.voiceContext).length;
+  assert.ok(removedDuplicateChars > 50,
+    'the same style guide and prior chapter summaries must not be serialized twice');
   assert.ok(brief.voiceContext.characterVoices);
   assert.ok(brief.voiceContext.chineseEditorialProfile);
 });
