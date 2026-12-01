@@ -100,7 +100,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 - [ ] **P1.2 精简 TranslationBrief / VoiceContext 重复字段**
   - 第一阶段已通过 PR #54（`ac7d003`）合并：新增根目录 `LOCAL-AGENT-LITERARY-CONTEXT-DATA-DICTIONARY-2026-12-01.md`；TranslationBrief 中 Context Graph 成为原作 Style Guide 正文和章节摘要的唯一投影位置，VoiceContext 不再重复序列化这两部分。人物声音、中文 Editorial Profile、声音锚点、关系声音规则、译例，以及 LiteraryMemory 的实体/关系仍保留。
   - 字段差异矩阵已补入 `LOCAL-AGENT-LITERARY-CONTEXT-DATA-DICTIONARY-2026-12-01.md`：区分原作事实、目标语人物声音、关系事实、关系表达规则、规范译名状态及用户确认来源。
-  - **尚未完成**：固定文学语料的精简前后质量对照，以及实际 Prompt Token / 字符数对照；不能据此提前删除来源不同的字段。
+  - 字段矩阵与字符数对照已完成：固定测试样本的完整 Prompt 从 3,580 字符降至 3,153 字符，减少 427 字符（约 11.9%）；测试输出 `[context-dedup-size]` 可在 CI 日志中核对。PR #54 的 Local Agent Service tests、typecheck、离线 Schema 检查、API manifest、book-scan benchmark，以及仓库 fiction quality regression fixtures 均通过。
+  - **尚未完成**：精简前后同一固定小说语料的准确性、人物声音、中文自然度和跨批连续性 A/B 对照，以及 Token 级精确统计；不能仅凭字符数下降标记完成。
   - 先建立字段级数据字典，区分原作事实、人物关系、原作风格、目标语表达偏好、局部上下文和用户约束。
   - 对 styleGuide、chapterSummaries、entities、relationships、constraints 等重复注入项确定唯一归属。
   - 不得把互补信息误删；Chinese Editorial Profile 不等同于原作 Style Guide，应保留其目标语侧职责。
