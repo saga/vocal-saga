@@ -206,7 +206,10 @@ test('historical accepted examples are bounded and never duplicate preceding seg
     title: 'Bounded Accepted Examples',
     format: 'txt',
     sourceFileName: 'bounded-accepted-examples.txt',
-    prompt: { translationMode: 'literary', sourceLang: 'en', targetLang: 'zh' },
+    prompt: {
+      translationMode: 'literary', sourceLang: 'en', targetLang: 'zh',
+      translationStrategy: { precedingContextSegments: 4 },
+    },
     segments,
   });
   ensureTestContextGraph(store, project);
