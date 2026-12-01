@@ -5,6 +5,7 @@ import {
   mergeTranslationContextDeltasIntoMemory,
   combineTranslationContextDeltas,
   emptyTranslationContextDelta,
+  measureTranslationContextDelta,
 } from '../src/documents/translationContextDelta.ts';
 
 test('accepts entity candidates only when the evidence belongs to the current input batch', () => {
@@ -276,4 +277,28 @@ test('durable deletion tombstones suppress later entity and relationship deltas 
     'a deleted relationship must remain suppressed even when no graph edge existed to reject');
   assert.equal(merged.memory.rejectedItems.length, 2);
   assert.equal(merged.changed, false);
+});
+
+test('context delta size metrics report total UTF-8 bytes and per-field character costs', () => {
+  const delta = emptyTranslationContextDelta();
+  delta.entityCandidates.push({
+    localId: 'entity-1',
+    canonicalSource: 'Tennent',
+    aliases: ['Mr Tennent'],
+    kind: 'person',
+    targetProposal: '坦嫩特',
+    evidence: [{ segmentId: 's1', sourceQuote: 'Tennent entered the room.' }],
+  });
+  delta.relationshipDeltas.push({
+    subjectSource: 'Tennent',
+    predicate: 'trusts',
+    objectSource: 'Morgan',
+    evidence: [{ segmentId: 's2', sourceQuote: 'Tennent trusted Morgan.' }],
+  });
+  const measured = measureTranslationContextDelta(delta);
+  assert.equal(measured.serializedChars, JSON.stringify(delta).length);
+  assert.equal(measured.serializedBytes, Buffer.byteLength(JSON.stringify(delta), 'utf8'));
+  assert.equal(measured.fieldChars.entityCandidates, JSON.stringify(delta.entityCandidates).length);
+  assert.equal(measured.fieldChars.relationshipDeltas, JSON.stringify(delta.relationshipDeltas).length);
+  assert.equal(measured.fieldChars.entityMentions, 2, 'empty array serialization is still measured');
 });
