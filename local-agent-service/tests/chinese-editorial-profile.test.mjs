@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-const { shouldDeferIncrementalProfileRefresh } = await import('../src/documents/chineseEditorialProfile.ts');
+const { shouldDeferIncrementalProfileRefresh, profileRefreshSkipReason } = await import('../src/documents/chineseEditorialProfile.ts');
 
 function profileStore(profile) {
   const events = [];
@@ -93,4 +93,19 @@ test('legacy or user-managed profiles are not blocked by the incremental model-p
     userManaged, 'project-1', 'run-2', 'source-r1',
     [{ segmentId: 's3', targetText: 'new sample' }], 11,
   ), false);
+});
+
+test('user rejection and user-managed confirmation skip automatic profile analysis on the same source revision', () => {
+  assert.equal(profileRefreshSkipReason({
+    status: 'rejected', sourceRevisionId: 'source-r1',
+  }, 'source-r1'), 'user-rejected-profile-remains-disabled');
+  assert.equal(profileRefreshSkipReason({
+    status: 'confirmed', confirmationSource: 'user-modified', sourceRevisionId: 'source-r1',
+  }, 'source-r1'), 'user-managed-profile-has-priority');
+  assert.equal(profileRefreshSkipReason({
+    status: 'confirmed', confirmationSource: 'user-confirmed', sourceRevisionId: 'source-r1',
+  }, 'source-r1'), 'user-managed-profile-has-priority');
+  assert.equal(profileRefreshSkipReason({
+    status: 'confirmed', confirmationSource: 'user-confirmed', sourceRevisionId: 'source-r1',
+  }, 'source-r2'), null, 'a new source revision may build a fresh target-language profile');
 });
