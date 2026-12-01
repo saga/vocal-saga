@@ -62,6 +62,30 @@ export type ContextDeltaDiagnostics = {
 };
 
 /**
+ * Measure the serialized size of a validated delta without changing or pruning its contents.
+ * Character and UTF-8 byte counts let later corpus analysis identify expensive fields
+ * before any schema reduction is considered.
+ */
+export function measureTranslationContextDelta(delta: ValidatedTranslationContextDelta): {
+  serializedChars: number;
+  serializedBytes: number;
+  fieldChars: Record<string, number>;
+} {
+  const serialized = JSON.stringify(delta);
+  return {
+    serializedChars: serialized.length,
+    serializedBytes: new TextEncoder().encode(serialized).length,
+    fieldChars: {
+      entityCandidates: JSON.stringify(delta.entityCandidates).length,
+      entityMentions: JSON.stringify(delta.entityMentions).length,
+      relationshipDeltas: JSON.stringify(delta.relationshipDeltas).length,
+      openQuestions: JSON.stringify(delta.openQuestions).length,
+      conflicts: JSON.stringify(delta.conflicts).length,
+    },
+  };
+}
+
+/**
  * 返回空的已验证 context_delta，用于初始化与合并基底。
  */
 export function emptyTranslationContextDelta(): ValidatedTranslationContextDelta {

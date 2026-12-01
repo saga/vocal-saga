@@ -29,6 +29,7 @@ import {
   emptyTranslationContextDelta,
   type ValidatedTranslationContextDelta,
   validateTranslationContextDelta,
+  measureTranslationContextDelta,
 } from './translationContextDelta.ts';
 import { buildDocumentBatchSessionScope } from './translationConcurrency.ts';
 import { sourceNameMatches } from './briefSourceContext.ts';
@@ -395,9 +396,11 @@ function parseBatchContextDelta(
   batchIndex: number,
 ): ValidatedTranslationContextDelta {
   if (context.run.translationMode !== 'literary') return emptyTranslationContextDelta();
+  const rawDelta = value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>).context_delta : undefined;
+  const rawDeltaSerialized = JSON.stringify(rawDelta && typeof rawDelta === 'object' ? rawDelta : {});
   const deltaResult = validateTranslationContextDelta(
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>).context_delta : undefined,
+    rawDelta,
     items,
     translations,
     requestId.slice(-24) + ':',
@@ -405,6 +408,7 @@ function parseBatchContextDelta(
     String(context.run.targetLang || 'zh'),
   );
   const deltaDiagnostics = deltaResult.diagnostics!;
+  const acceptedSize = measureTranslationContextDelta(deltaResult.delta);
   const canonicalizedContextEntityCandidates =
     normalizeContextDeltaCanonicalTargets(deltaResult.delta, request.termProtections);
   getDocumentProjectStore().appendEvent(context.project.projectId, context.run.runId, 'translation.context-delta.parsed', {
@@ -420,6 +424,12 @@ function parseBatchContextDelta(
     rejectedOpenQuestions: deltaDiagnostics.rejectedOpenQuestions,
     acceptedConflicts: deltaDiagnostics.acceptedConflicts,
     rejectedConflicts: deltaDiagnostics.rejectedConflicts,
+    candidateSerializedChars: rawDeltaSerialized.length,
+    acceptedSerializedChars: acceptedSize.serializedChars,
+    acceptedSerializedBytes: acceptedSize.serializedBytes,
+    acceptedFieldChars: acceptedSize.fieldChars,
+    serializedRetentionRatio: rawDeltaSerialized.length > 0
+      ? Number((acceptedSize.serializedChars / rawDeltaSerialized.length).toFixed(3)) : 0,
   });
   return deltaResult.delta;
 }
