@@ -36,6 +36,12 @@ export function buildUserPrompt(template: string, items: TranslationItem[], cont
     id: item.id, text: item.text, contextPath: item.contextPath || '',
     ...((item as any).acceptedTranslation ? { acceptedTranslation: (item as any).acceptedTranslation } : {}),
   }));
+  const payloadPrecedingSegments = promptPrecedingSegments.map((item: any) => ({
+    ...item,
+    ...(typeof item.acceptedTranslation === 'string' && item.acceptedTranslation.trim()
+      ? { acceptedTranslation: item.acceptedTranslation.slice(0, 1_200) }
+      : {}),
+  }));
   const effectiveContextGraph = context.run.translationMode === 'literary'
     ? translationBrief?.contextGraph ?? contextGraph : null;
   const termProtections = context.run.translationMode === 'literary'
@@ -73,7 +79,8 @@ export function buildUserPrompt(template: string, items: TranslationItem[], cont
       knowledgeBoundaryOrdinal: (translationBrief.contextGraph as any)?.knowledgeBoundaryOrdinal ?? null,
     } : null,
     // 前文只用于指代/对白轮次解析，不属于本次输出范围；不得重新翻译或输出其 ID。
-    precedingSegments: promptPrecedingSegments,
+    precedingSegments: payloadPrecedingSegments,
+    precedingTranslationPolicy: '前文中的 acceptedTranslation 是对应源文的已采纳译文，仅用于人称、称谓、语气和中文节奏连续性参考；它不是本批翻译目标，不得复制到输出。',
     segments: payloadItems.map((item) => ({
       id: item.id,
       text: item.text,
