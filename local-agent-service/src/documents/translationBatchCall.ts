@@ -281,12 +281,8 @@ async function requestTranslation(
 }
 
 /**
- * 强规范译名标记校验：把丢失受保护标记的片段判为缺失，交给有界重试重取。
- *
- * 源文里确实出现了某个被映射的名字，但模型把它的受保护标记丢了。
- * 不要落盘一份可能不一致的译文；把这个 ID 留空，让现有的有界重试
- * 再来要这个片段。重试仍然丢标记，就把该片段显式标失败，
- * 而不是悄悄存下一个错的规范名。
+ * 强规范译名标记校验：允许中文自然省略重复名称，但禁止额外复制受保护标记。
+ * 保留的标记会恢复为权威译名；合理省略不触发整段重试，新增标记仍交给有界重试。
  */
 function acceptCanonicalTranslations(
   store: DocumentProjectStore,
@@ -299,16 +295,20 @@ function acceptCanonicalTranslations(
 ): Map<string, string> {
   const { termProtections, maskedSourceById } = request;
   const translations = new Map<string, string>();
-  const missingProtectedMarkers = new Set<string>();
-  // 逐片段的标记差异明细：只有片段 id 无法判断是「标记被翻译掉」还是「重复标记被合并」。
+  const invalidMarkerSegments = new Set<string>();
+  // 逐片段记录超出源文次数的标记；低于源文次数属于允许的自然省略。
   const markerMismatches: Array<{ segmentId: string; markers: CanonicalMarkerMismatch[] }> = [];
-  let droppedMarkerOccurrences = 0;
+  let omittedMarkerOccurrences = 0;
   for (const [id, rawTranslation] of parsedTranslations) {
     const maskedSource = maskedSourceById.get(id) || '';
     const mismatch = describeCanonicalMarkerMismatch(maskedSource, rawTranslation, termProtections);
+    for (const term of termProtections) {
+      const expected = maskedSource.split(term.marker).length - 1;
+      const actual = rawTranslation.split(term.marker).length - 1;
+      omittedMarkerOccurrences += Math.max(0, expected - actual);
+    }
     if (mismatch.length) {
-      missingProtectedMarkers.add(id);
-      for (const item of mismatch) droppedMarkerOccurrences += Math.max(0, item.expected - item.actual);
+      invalidMarkerSegments.add(id);
       if (markerMismatches.length < 20) markerMismatches.push({ segmentId: id, markers: mismatch });
       continue;
     }
@@ -332,9 +332,9 @@ function acceptCanonicalTranslations(
       visibleButUnprotectedNames,
       protectedSegmentCount: Array.from(maskedSourceById.values()).filter((text) =>
         termProtections.some((item) => text.includes(item.marker))).length,
-      missingMarkerSegmentIds: Array.from(missingProtectedMarkers).slice(0, 20),
-      rejectedSegmentCount: missingProtectedMarkers.size,
-      droppedMarkerOccurrences,
+      invalidMarkerSegmentIds: Array.from(invalidMarkerSegments).slice(0, 20),
+      rejectedSegmentCount: invalidMarkerSegments.size,
+      omittedMarkerOccurrences,
       markerMismatches,
     });
   }

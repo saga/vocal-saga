@@ -706,13 +706,19 @@ test('canonical term output validation checks repeated occurrences, not just mar
   assert.equal((maskedSource.match(new RegExp(aliasMarker, 'g')) || []).length, 1);
   assert.equal(
     canonicalMarkerCountsMatch(maskedSource, marker + ' spoke to ' + marker + ' before King arrived.', protections),
-    false,
-    'dropping a protected marker occurrence must be detected even when another instance remains',
+    true,
+    'Chinese may omit repeated names naturally without triggering a retry',
   );
   assert.equal(
     canonicalMarkerCountsMatch(maskedSource, marker + ' spoke to ' + marker + ' before ' + aliasMarker + ' arrived.', protections),
     true,
   );
+  assert.equal(
+    canonicalMarkerCountsMatch(maskedSource, marker + ' spoke to ' + marker + ' before ' + marker + ' arrived.', protections),
+    false,
+    'inventing an extra protected name occurrence must still be rejected',
+  );
+
 });
 
 

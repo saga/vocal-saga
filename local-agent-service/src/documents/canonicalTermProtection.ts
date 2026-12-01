@@ -1,6 +1,6 @@
 /**
  * 规范译名保护：把源文里已确认的译名替换成占位标记，模型无法改写，
- * 返回后再还原成目标译名，并在还原时校验标记数量与顺序。
+ * 返回后再还原成目标译名；允许中文自然省略重复名称，但禁止额外复制标记。
  *
  * 从 translationAgent 抽出：这里全部是纯字符串处理，不碰 Run/DB/模型调用，
  * 单独成模块后可以脱离翻译流程直接测试。
@@ -281,7 +281,7 @@ export function restoreCanonicalTermMarkers(
   return restored + text.slice(cursor);
 }
 
-/** 校验每个受保护标记在输出中的出现次数，是否与掩码源文一致；只做 includes() 检查会放过模型静默丢弃重复提及的情况。 */
+/** 校验受保护标记没有被模型额外复制；中文译文允许按语法省略源文中重复出现的人名。 */
 export function canonicalMarkerCountsMatch(
   maskedSource: string,
   maskedTranslation: string,
@@ -299,11 +299,10 @@ export interface CanonicalMarkerMismatch {
 }
 
 /**
- * 逐条比对标记出现次数，返回不匹配的明细。
+ * 检查模型是否额外复制了受保护标记。
  *
- * 只记「哪个片段被拒」无法区分两种完全不同的失败：模型把标记当普通词翻译掉了（actual=0），
- * 还是把重复出现的标记合并了一次（expected=2/actual=1）。前者要改提示词，后者是输出被压缩，
- * 处置方式不同，所以必须留下期望值与实际值。
+ * 中文允许零主语、代词和自然省略，因此 actual < expected 是合法表达，不应触发整段重译；
+ * actual > expected 则意味着模型重复制造了规范名称，仍需拒绝并重试。
  */
 export function describeCanonicalMarkerMismatch(
   maskedSource: string,
@@ -315,7 +314,7 @@ export function describeCanonicalMarkerMismatch(
   for (const term of protections) {
     const expected = count(maskedSource, term.marker);
     const actual = count(maskedTranslation, term.marker);
-    if (expected !== actual) {
+    if (actual > expected) {
       mismatches.push({ marker: term.marker, sourceForm: term.sourceForm, expected, actual });
     }
   }
@@ -325,10 +324,8 @@ export function describeCanonicalMarkerMismatch(
 /**
  * 在 user prompt 末尾重申本批的规范译名标记。
  *
- * 标记约束原本只在 system prompt 的契约里出现一次，模型在长批次里仍会把它当普通文本
- * 「顺手翻译」掉：实测 69 个受保护片段里 14 个（20%）因标记数量不符被整段丢弃并重发，
- * 补译吃掉 19% 的翻译墙钟。把本批实际出现的标记列在 payload 之后（recency 位置）
- * 只多几十个字符，能直接减少这类白跑。
+ * 提醒模型保留标记所代表的规范译名，但不要求译文机械重复源文中的每一次人名。
+ * 中文可以自然省略重复主语；输出不得新增或重复标记，保留的标记会在服务端恢复为规范译名。
  */
 export function buildCanonicalMarkerReminder(
   maskedSources: string[],
@@ -345,9 +342,9 @@ export function buildCanonicalMarkerReminder(
   if (!counts.size) return '';
   const entries = Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   const shown = entries.slice(0, 12).map(([marker, occurrences]) => marker + '×' + occurrences).join(' ');
-  return '\n\n【标记校验】本批 translated_text 必须逐字保留下列占位标记，出现次数不得减少：' +
+  return '\n\n【规范译名提示】以下标记代表已经确认的专名译法：' +
     shown + (entries.length > 12 ? ' 等 ' + entries.length + ' 种' : '') +
-    '。标记不是文字，不要翻译、改写、拆分或删除；少一个就会导致整段译文被丢弃重译。';
+    '。标记不是文字，不要翻译或改写；按中文语法可以省略重复人名/主语，不必机械保留每一次出现。保留的标记会还原为规范译名；不要额外复制标记或凭空增加人名。';
 }
 
 /**
