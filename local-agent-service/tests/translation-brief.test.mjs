@@ -16,6 +16,7 @@ const { selectRecentPriorChapterSummaries } = await import('../src/documents/con
 const { contextGraphCandidateDisposition } = await import('../src/documents/contextGraph.ts');
 const { buildTranslationBrief, summarizeTranslationBrief, MAX_TRANSLATION_BRIEF_CHARS } = await import('../src/documents/translationBrief.ts');
 const { sanitizeProjectLiteraryMemory } = await import('../src/documents/voiceContext.ts');
+const { writeChapterSnapshots } = await import('../src/documents/contextGraphStore.ts');
 const { buildBatches, buildUserPrompt } = await import('../src/documents/translationAgent.ts');
 const { buildCanonicalTermProtections } = await import('../src/documents/canonicalTermProtection.ts');
 
@@ -1561,6 +1562,7 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
   getContextGraph(project.projectId);
   const { db, currentSourceRevisionId } = store.getProjectContext(project.projectId);
   const now = new Date().toISOString();
+  writeChapterSnapshots(db, currentSourceRevisionId, store.getSegments(project.projectId, { limit: 10 }));
   const setMeta = db.prepare(
     'INSERT INTO context_graph_meta(source_revision_id, key, value, updated_at) VALUES (?, ?, ?, ?) ' +
     'ON CONFLICT(source_revision_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',
