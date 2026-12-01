@@ -702,13 +702,13 @@ test('Context Graph projects each node and relationship attribute only after its
     attributeEvidence: [
       { attribute: 'role', value: 'secret commander', evidence: [{ segmentId: 'attr-future', quote: 'Alice revealed she was Queen Ash' }] },
       { attribute: 'traits', value: 'calm', evidence: [{ segmentId: 'attr-early', quote: 'speaks in a measured, calm voice' }] },
-      { attribute: 'voice', value: 'measured', evidence: [{ segmentId: 'attr-early', quote: 'Alice spoke calmly' }] },
+      { attribute: 'voice', value: 'measured', evidence: [{ segmentId: 'attr-early', quote: 'Alice trusts Bob and speaks in a measured, calm voice' }] },
     ],
   }), 'confirmed', now, now);
   insertNode.run('attr-bob', currentSourceRevisionId, 'character', 'Bob', 'bob', JSON.stringify({
     aliases: [], attributeEvidence: [],
   }), 'candidate', now, now);
-  insertEvidence.run(currentSourceRevisionId, 'attr-alice', 'attr-early', 'Alice spoke calmly', 'character', now);
+  insertEvidence.run(currentSourceRevisionId, 'attr-alice', 'attr-early', 'Alice trusts Bob and speaks in a measured, calm voice.', 'character', now);
   insertEvidence.run(currentSourceRevisionId, 'attr-alice', 'attr-future', 'Alice revealed she was Queen Ash and had secretly commanded Bob.', 'character', now);
   insertEvidence.run(currentSourceRevisionId, 'attr-bob', 'attr-early', 'Bob', 'character', now);
 
@@ -719,7 +719,7 @@ test('Context Graph projects each node and relationship attribute only after its
     voiceRule: 'Alice uses a private title for Bob',
     attributeEvidence: [
       { attribute: 'kind', value: 'trusts', evidence: [{ segmentId: 'attr-future', quote: 'had secretly commanded Bob' }] },
-      { attribute: 'description', value: 'Alice trusts Bob', evidence: [{ segmentId: 'attr-early', quote: 'Alice spoke calmly to Bob' }] },
+      { attribute: 'description', value: 'Alice trusts Bob', evidence: [{ segmentId: 'attr-early', quote: 'Alice trusts Bob and speaks in a measured, calm voice' }] },
       { attribute: 'voiceRule', value: 'Alice uses a private title for Bob', evidence: [{ segmentId: 'attr-future', quote: 'Alice revealed she was Queen Ash' }] },
     ],
   }), 'confirmed', now, now);
