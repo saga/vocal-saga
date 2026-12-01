@@ -75,7 +75,7 @@ export function buildProjectContextGraphBundle(
   const { nameMappings, nameMappingDiagnostics, graphNameMappingCount } = buildNameMappings(ctx);
 
   const result = {
-    policyVersion: 'context-graph-v10-default-adoption',
+    policyVersion: 'context-graph-v11-attribute-evidence',
     analysisVersion: CONTEXT_GRAPH_ANALYSIS_VERSION,
     knowledgeBoundaryOrdinal: ctx.knowledgeBoundary,
     nameMappings,
@@ -280,6 +280,42 @@ function selectVisibleNodes(ctx: BundleContext): {
 }
 
 /**
+ * 属性必须有自己的早期证据。整体节点/关系证据只能证明对象存在，不能替 role、traits、voice
+ * 或关系描述背书；同时再次核对 quote 仍存在于所引用的源文片段。
+ */
+function hasVisibleAttributeEvidence(
+  ctx: BundleContext,
+  attributeEvidence: unknown,
+  attribute: string,
+  value: unknown,
+): boolean {
+  if (typeof value !== 'string' || !value.trim() || !Array.isArray(attributeEvidence)) return false;
+  const target = normalize(value);
+  return attributeEvidence.some((item: any) => {
+    if (item?.attribute !== attribute || normalize(item?.value) !== target || !Array.isArray(item?.evidence)) return false;
+    return item.evidence.some((reference: any) => {
+      if (typeof reference?.segmentId !== 'string' || typeof reference?.quote !== 'string' || !reference.quote.trim()) return false;
+      const source = ctx.db.prepare(
+        'SELECT ordinal, text FROM source_segments WHERE source_revision_id = ? AND segment_id = ?'
+      ).get(ctx.revisionId, reference.segmentId) as { ordinal?: number; text?: string } | undefined;
+      return !!source && Number(source.ordinal) <= ctx.knowledgeBoundary &&
+        typeof source.text === 'string' && source.text.includes(reference.quote.trim());
+    });
+  });
+}
+
+function visibleScalarAttribute(ctx: BundleContext, attributes: any, evidenceKey: string, valueKey = evidenceKey): string | undefined {
+  const value = safeText(attributes?.[valueKey], valueKey === 'significance' ? 360 : 500);
+  return hasVisibleAttributeEvidence(ctx, attributes?.attributeEvidence, evidenceKey, value) ? value : undefined;
+}
+
+function visibleArrayAttribute(ctx: BundleContext, attributes: any, key: string): string[] {
+  const values = Array.isArray(attributes?.[key]) ? attributes[key] : [];
+  return values.filter((value: unknown) =>
+    typeof value === 'string' && hasVisibleAttributeEvidence(ctx, attributes?.attributeEvidence, key, value));
+}
+
+/**
  * 节点投影：只保留能自证「本批之前已出现」的字段。
  *
  * 只有规范拼写在本批次之前已经出现过的别名才是安全的。
@@ -294,6 +330,15 @@ function toSelectedAttributes(ctx: BundleContext, item: { row: any; attributes: 
     aliases: (Array.isArray(item.attributes.aliases) ? item.attributes.aliases : [])
       .filter((alias: unknown) => ctx.appearedBefore(alias)),
     entityKind: item.row.kind === 'character' ? 'character' : 'entity',
+    ...(visibleScalarAttribute(ctx, item.attributes, 'role') ? { role: visibleScalarAttribute(ctx, item.attributes, 'role') } : {}),
+    ...(visibleArrayAttribute(ctx, item.attributes, 'traits').length
+      ? { traits: visibleArrayAttribute(ctx, item.attributes, 'traits') } : {}),
+    ...(visibleArrayAttribute(ctx, item.attributes, 'voice').length
+      ? { voice: visibleArrayAttribute(ctx, item.attributes, 'voice') } : {}),
+    ...(visibleScalarAttribute(ctx, item.attributes, 'significance')
+      ? { significance: visibleScalarAttribute(ctx, item.attributes, 'significance') } : {}),
+    ...(visibleScalarAttribute(ctx, item.attributes, 'kind', 'entityKind')
+      ? { kind: visibleScalarAttribute(ctx, item.attributes, 'entityKind') } : {}),
     evidence: (ctx.db.prepare(
       'SELECT e.segment_id AS segmentId, e.quote FROM context_graph_evidence e ' +
       'JOIN source_segments s ON s.source_revision_id = e.source_revision_id AND s.segment_id = e.segment_id ' +
@@ -345,10 +390,18 @@ function selectVisibleRelationships(ctx: BundleContext, selectedNodes: MatchedNo
           targetNames.some((name: unknown) => ctx.quoteMentions(evidence.quote, name));
       });
       if (!grounded) return [];
+      let edgeAttributes: any = {};
+      try { edgeAttributes = JSON.parse(edge.attributes_json || '{}'); } catch { edgeAttributes = {}; }
+      const evidencedKind = hasVisibleAttributeEvidence(ctx, edgeAttributes.attributeEvidence, 'kind', edge.kind)
+        ? edge.kind : 'observed-association';
+      const description = visibleScalarAttribute(ctx, edgeAttributes, 'description');
+      const voiceRule = visibleScalarAttribute(ctx, edgeAttributes, 'voiceRule');
       return [{
         sourceNodeId: edge.source_node_id,
         targetNodeId: edge.target_node_id,
-        kind: 'observed-association',
+        kind: evidencedKind,
+        ...(description ? { description } : {}),
+        ...(voiceRule ? { voiceRule } : {}),
         status: edge.status,
         confidence: 'candidate',
         evidence: [{ segmentId: grounded.segmentId, quote: grounded.quote }],

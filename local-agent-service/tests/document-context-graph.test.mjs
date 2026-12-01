@@ -671,3 +671,77 @@ test('source feature index is scoped to both source revision and source language
   assert.equal(german.sourceLang, 'de');
   assert.equal(readSourceFeatureIndex(db, currentSourceRevisionId, 'fr'), null);
 });
+
+
+test('Context Graph projects each node and relationship attribute only after its own evidence is visible', () => {
+  const store = getDocumentProjectStore();
+  const project = store.createProject({
+    title: 'Attribute Evidence Boundary',
+    format: 'txt',
+    sourceFileName: 'attribute-evidence-boundary.txt',
+    segments: [
+      { id: 'attr-early', text: 'Alice trusts Bob and speaks in a measured, calm voice.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      { id: 'attr-current', text: 'Alice met Bob again.', kind: 'paragraph', contextPath: 'Chapter 2' },
+      { id: 'attr-future', text: 'Alice revealed she was Queen Ash and had secretly commanded Bob.', kind: 'paragraph', contextPath: 'Chapter 3' },
+    ],
+  });
+  const { db, currentSourceRevisionId } = store.getProjectContext(project.projectId);
+  getContextGraph(project.projectId);
+  const now = new Date().toISOString();
+  const insertNode = db.prepare(
+    'INSERT INTO context_graph_nodes(node_id, source_revision_id, kind, name, normalized_name, attributes_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  );
+  const insertEvidence = db.prepare(
+    'INSERT INTO context_graph_evidence(source_revision_id, node_id, edge_id, segment_id, quote, role, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?)',
+  );
+  insertNode.run('attr-alice', currentSourceRevisionId, 'character', 'Alice', 'alice', JSON.stringify({
+    aliases: [],
+    role: 'secret commander',
+    traits: ['calm'],
+    voice: ['measured'],
+    attributeEvidence: [
+      { attribute: 'role', value: 'secret commander', evidence: [{ segmentId: 'attr-future', quote: 'Alice revealed she was Queen Ash' }] },
+      { attribute: 'traits', value: 'calm', evidence: [{ segmentId: 'attr-early', quote: 'speaks in a measured, calm voice' }] },
+      { attribute: 'voice', value: 'measured', evidence: [{ segmentId: 'attr-early', quote: 'Alice trusts Bob and speaks in a measured, calm voice' }] },
+    ],
+  }), 'confirmed', now, now);
+  insertNode.run('attr-bob', currentSourceRevisionId, 'character', 'Bob', 'bob', JSON.stringify({
+    aliases: [], attributeEvidence: [],
+  }), 'candidate', now, now);
+  insertEvidence.run(currentSourceRevisionId, 'attr-alice', 'attr-early', 'Alice trusts Bob and speaks in a measured, calm voice.', 'character', now);
+  insertEvidence.run(currentSourceRevisionId, 'attr-alice', 'attr-future', 'Alice revealed she was Queen Ash and had secretly commanded Bob.', 'character', now);
+  insertEvidence.run(currentSourceRevisionId, 'attr-bob', 'attr-early', 'Bob', 'character', now);
+
+  db.prepare(
+    'INSERT INTO context_graph_edges(edge_id, source_revision_id, source_node_id, target_node_id, kind, attributes_json, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  ).run('attr-edge', currentSourceRevisionId, 'attr-alice', 'attr-bob', 'trusts', JSON.stringify({
+    description: 'Alice trusts Bob',
+    voiceRule: 'Alice uses a private title for Bob',
+    attributeEvidence: [
+      { attribute: 'kind', value: 'trusts', evidence: [{ segmentId: 'attr-future', quote: 'had secretly commanded Bob' }] },
+      { attribute: 'description', value: 'Alice trusts Bob', evidence: [{ segmentId: 'attr-early', quote: 'Alice trusts Bob and speaks in a measured, calm voice' }] },
+      { attribute: 'voiceRule', value: 'Alice uses a private title for Bob', evidence: [{ segmentId: 'attr-future', quote: 'Alice revealed she was Queen Ash' }] },
+    ],
+  }), 'confirmed', now, now);
+  db.prepare(
+    'INSERT INTO context_graph_evidence(source_revision_id, node_id, edge_id, segment_id, quote, role, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)',
+  ).run(currentSourceRevisionId, 'attr-edge', 'attr-early', 'Alice trusts Bob and speaks in a measured, calm voice.', 'relationship', now);
+  db.prepare(
+    'INSERT INTO context_graph_evidence(source_revision_id, node_id, edge_id, segment_id, quote, role, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)',
+  ).run(currentSourceRevisionId, 'attr-edge', 'attr-future', 'Alice revealed she was Queen Ash and had secretly commanded Bob.', 'relationship', now);
+
+  const bundle = buildProjectContextGraphBundle(project.projectId, [
+    { id: 'attr-current', text: 'Alice met Bob again.', contextPath: 'Chapter 2' },
+  ]);
+  assert.ok(bundle);
+  const alice = bundle.characters.find((item) => item.name === 'Alice');
+  assert.deepEqual(alice.traits, ['calm']);
+  assert.deepEqual(alice.voice, ['measured']);
+  assert.equal(alice.role, undefined, 'a future-only role must not leak through an early node citation');
+  const relationship = bundle.relationships[0];
+  assert.equal(relationship.kind, 'observed-association', 'future-only relationship kind must remain generic');
+  assert.equal(relationship.description, 'Alice trusts Bob', 'an independently evidenced early description may be restored');
+  assert.equal(relationship.voiceRule, undefined, 'future-only voice rules must not leak');
+  assert.ok(!JSON.stringify(bundle).includes('secret commander'));
+  assert.ok(!JSON.stringify(bundle).includes('private title'));
+});
