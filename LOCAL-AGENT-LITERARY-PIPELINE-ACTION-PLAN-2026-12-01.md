@@ -142,18 +142,22 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 ### P2 — 长期清理与成本优化
 
 - [ ] **P2.1 context_delta 精简评估**
+  - 现状核查：`translation.context-delta.parsed` 已记录实体候选、实体提及、关系、open questions、conflicts 的逐类 accepted/rejected 数量；`translation.context-delta.saved` 记录最终各类保留数量。当前缺少序列化字符/字节数、字段级体积占比和长期记忆合并后的留存率，因此还没有证据支持删字段或改成仅保留 new_terms。
   - 保留新术语、别名、实体、人物关系和状态变化等长篇小说必要增量。
   - 依据实际存储利用率、错误率和 Token 占用决定是否缩减字段，不预先退化为仅 new_terms。
 
 - [ ] **P2.2 Prompt Cache 观测与排序优化**
+  - 现状核查：Workbuddy usage 已解析并汇总 `cache_read_input_tokens` 与 `cache_creation_input_tokens`，且区分输入总量、缓存命中和缓存写入；`literaryPrompts.ts` 已按稳定前缀优先组织字段。仍缺静态 Prompt 前缀指纹、动态段长度和缓存命中与指纹的关联分析，不能仅凭缓存 Token 计数判断排序是否有效。
   - 记录静态前缀指纹、动态段长度和 Provider cache read/write usage。
   - 先证明缓存未命中的原因，再调整静态/动态内容排序；不把缓存命中率单独当作质量指标。
 
 - [ ] **P2.3 bookScan 索引和存储优化**
+  - 现状核查：bookScan 已使用 worker_threads，并有 deterministic synthetic benchmark；当前 CI benchmark 不能代表真实长篇小说的索引构建耗时、SQLite 查询成本、索引体积和跨 Run 复用率。需补真实/脱敏长篇样本度量后再决定是否改索引结构。
   - 测量索引构建时间、SQLite 查询、存储体积和复用率后再优化。
   - 不为了减少预处理调用而删除对人物/关系/风格有实际贡献的分析。
 
 - [ ] **P2.4 清理遗留 literaryAnalysis / literaryVoiceStabilize**
+  - 现状核查：`longTaskRoutes.ts` 仍注册 `POST /api/translate/document/literary/analyze` 并直接调用 `runLiteraryAnalysis`；`literaryAnalysis.ts` 仍导入并调用 `stabilizeVoiceAnalysis`；`localApiRoutes.ts` 仍输出 literaryAnalysis Prompt preview。因此两模块仍处于活跃 API 路径，不能直接删除。下一步必须先盘点客户端调用、历史数据和迁移方案，再决定弃用顺序。
   - 全面检索 API、UI、任务队列、持久化记录和兼容调用方。
   - 确认迁移路径和历史数据兼容后再删除；未确认前不做破坏性清理。
 
