@@ -34,6 +34,7 @@ export function buildBatchOutputConstraint(items: readonly TranslationItem[]): s
 export function buildUserPrompt(template: string, items: TranslationItem[], context: any, precedingSegments: TranslationItem[] = [], contextGraph: Record<string, unknown> | null = null, translationBrief?: TranslationBrief): string {
   const promptPrecedingSegments = translationBrief?.precedingSegments ?? precedingSegments.slice(-6).map((item) => ({
     id: item.id, text: item.text, contextPath: item.contextPath || '',
+    ...((item as any).acceptedTranslation ? { acceptedTranslation: (item as any).acceptedTranslation } : {}),
   }));
   const effectiveContextGraph = context.run.translationMode === 'literary'
     ? translationBrief?.contextGraph ?? contextGraph : null;
