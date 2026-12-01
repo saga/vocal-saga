@@ -208,6 +208,27 @@ function createEvidenceValidator(
     });
 }
 
+/** 属性证据必须对应候选对象实际输出的字段值，并通过与对象证据相同的源文引用校验。 */
+function validatedAttributeEvidence(
+  raw: unknown,
+  expectedValues: Record<string, string[]>,
+  evidenceFromModel: (raw: unknown, category?: string, audit?: CandidateAudit) => Evidence[],
+  category: string,
+): Array<{ attribute: string; value: string; evidence: Evidence[] }> {
+  if (!Array.isArray(raw)) return [];
+  const result: Array<{ attribute: string; value: string; evidence: Evidence[] }> = [];
+  for (const item of raw.slice(0, 40)) {
+    const attribute = safeText(item?.attribute, 40);
+    const value = safeText(item?.value, 360);
+    const expected = expectedValues[attribute] || [];
+    if (!attribute || !value || !expected.some((candidate) => normalize(candidate) === normalize(value))) continue;
+    const evidence = evidenceFromModel(item?.evidence, category);
+    if (!evidence.length) continue;
+    result.push({ attribute, value, evidence });
+  }
+  return result;
+}
+
 /**
  * 把文风字段逐项写进 meta 表。
  *
@@ -271,7 +292,13 @@ function persistCharacterCandidates(ctx: GraphPersistContext): void {
       aliases, suggestedTranslation: audit.suggestedTranslation || '', targetLang,
       ...(characterTarget.valid ? {} : { suggestedTranslationQuality: characterTarget.reason || 'invalid-target' }),
       role: safeText(raw.role, 360), traits: uniqueStrings(raw.traits, 10, 160),
-      voice: uniqueStrings(raw.voice, 10, 180), evidenceCount: evidence.length,
+      voice: uniqueStrings(raw.voice, 10, 180),
+      attributeEvidence: validatedAttributeEvidence(raw.attributeEvidence, {
+        role: [safeText(raw.role, 360)],
+        traits: uniqueStrings(raw.traits, 10, 160),
+        voice: uniqueStrings(raw.voice, 10, 180),
+      }, evidenceFromModel, 'character-attribute'),
+      evidenceCount: evidence.length,
     };
     const id = saveNode(db, revisionId, 'character', name, attributes, evidence);
     audit.disposition = 'persisted';
@@ -291,6 +318,7 @@ type EntityPersistState = {
   /** 源名规范化 → 已采纳的规范译名；同源两个译名即视为歧义。 */
   canonicalTargetBySource: Map<string, string>;
   conflictingCanonicalSources: Set<string>;
+  evidenceFromModel: GraphPersistContext['evidenceFromModel'];
 };
 
 /** 实体候选落库前的中间形态：名字、类型与判定所需信号。 */
@@ -303,6 +331,7 @@ type EntityCandidateInput = {
   evidence: Evidence[];
   audit: CandidateAudit;
   bookSpecificMeaning?: boolean;
+  attributeEvidence?: unknown;
 };
 
 /**
@@ -316,6 +345,7 @@ function persistEntityCandidates(ctx: GraphPersistContext): void {
     db: ctx.db, revisionId: ctx.revisionId, segments: ctx.segments, targetLang: ctx.targetLang,
     persistedNodes: ctx.persistedNodes, entityPolicy: ctx.entityPolicy,
     canonicalTargetBySource: new Map(), conflictingCanonicalSources: new Set(),
+    evidenceFromModel: ctx.evidenceFromModel,
   };
   for (const raw of (Array.isArray(ctx.data.entities) ? ctx.data.entities : []).slice(0, 400)) {
     persistEntityCandidateRecord(raw, ctx, state);
@@ -388,7 +418,7 @@ function persistEntityCandidateRecord(raw: any, ctx: GraphPersistContext, state:
     // 源文证据留给诊断用，但绝不把复合目标译名当映射存下去。
     saveEntityCandidate(state, {
       entityName: name, targetName: '', rawKind: raw.kind, significance,
-      aliasesInput: aliases, evidence, audit,
+      aliasesInput: aliases, evidence, audit, attributeEvidence: raw.attributeEvidence,
     });
     return;
   }
@@ -396,6 +426,7 @@ function persistEntityCandidateRecord(raw: any, ctx: GraphPersistContext, state:
     entityName: name, targetName: target, rawKind: raw.kind, significance,
     aliasesInput: aliases, evidence, audit,
     bookSpecificMeaning: raw.bookSpecificMeaning === true || raw.book_specific_meaning === true,
+    attributeEvidence: raw.attributeEvidence,
   });
 }
 
@@ -470,6 +501,9 @@ function saveEntityCandidate(state: EntityPersistState, candidate: EntityCandida
     suggestedTranslation: targetCheck.valid ? targetCheck.normalizedTarget : '',
     ...(targetCheck.valid ? {} : { suggestedTranslationQuality: targetCheck.reason || 'invalid-target' }),
     targetLang,
+    attributeEvidence: validatedAttributeEvidence(candidate.attributeEvidence, {
+      kind: [normalizedKind], significance: [safeText(significance, 360)],
+    }, state.evidenceFromModel, 'entity-attribute'),
     evidenceCount: evidence.length,
   };
   const id = saveNode(db, revisionId, 'entity', entityName, attributes, evidence);
