@@ -1558,6 +1558,7 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
     ],
   });
   ensureTestContextGraph(store, project);
+  getContextGraph(project.projectId);
   const { db, currentSourceRevisionId } = store.getProjectContext(project.projectId);
   const now = new Date().toISOString();
   const setMeta = db.prepare(
