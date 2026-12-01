@@ -151,9 +151,10 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 依据实际存储利用率、错误率和 Token 占用决定是否缩减字段，不预先退化为仅 new_terms。
 
 - [ ] **P2.2 Prompt Cache 观测与排序优化**
-  - 现状核查：Workbuddy usage 已解析并汇总 `cache_read_input_tokens` 与 `cache_creation_input_tokens`，且区分输入总量、缓存命中和缓存写入；`literaryPrompts.ts` 已按稳定前缀优先组织字段。仍缺静态 Prompt 前缀指纹、动态段长度和缓存命中与指纹的关联分析，不能仅凭缓存 Token 计数判断排序是否有效。
-  - 记录静态前缀指纹、动态段长度和 Provider cache read/write usage。
-  - 先证明缓存未命中的原因，再调整静态/动态内容排序；不把缓存命中率单独当作质量指标。
+  - 现状核查：Workbuddy usage 已解析并汇总 `cache_read_input_tokens` 与 `cache_creation_input_tokens`，且区分输入总量、缓存命中和缓存写入；`literaryPrompts.ts` 已按稳定前缀优先组织字段。
+  - 第一阶段通过 PR（待 CI）增加隐私安全的 Prompt 输入观测：记录 system prompt SHA-256 指纹、system prompt 字符数、user prompt 字符数与 UTF-8 字节数；不记录 Prompt 正文。Runner 的开始/完成日志共享 request ID，可与同次调用的 Provider cache read/write usage 对照。
+  - **仍未完成**：当前指纹仅代表 system prompt，不等于 Provider 实际缓存前缀/缓存键；尚未按任务类型拆分 user prompt 的稳定段与动态段，也尚未把这些指标写入结构化 Run 事件形成可查询关联。
+  - 下一阶段按 Prompt builder 的明确边界分别记录稳定前缀指纹、动态段长度，再结合 Provider cache read/write usage 分析；在证据充分前不调整字段排序或删减上下文。
 
 - [ ] **P2.3 bookScan 索引和存储优化**
   - 现状核查：bookScan 已使用 worker_threads，并有 deterministic synthetic benchmark；当前 CI benchmark 不能代表真实长篇小说的索引构建耗时、SQLite 查询成本、索引体积和跨 Run 复用率。需补真实/脱敏长篇样本度量后再决定是否改索引结构。
