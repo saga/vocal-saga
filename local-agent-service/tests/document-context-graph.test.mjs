@@ -680,7 +680,7 @@ test('Context Graph projects each node and relationship attribute only after its
     format: 'txt',
     sourceFileName: 'attribute-evidence-boundary.txt',
     segments: [
-      { id: 'attr-early', text: 'Alice spoke calmly to Bob.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      { id: 'attr-early', text: 'Alice trusts Bob and speaks in a measured, calm voice.', kind: 'paragraph', contextPath: 'Chapter 1' },
       { id: 'attr-current', text: 'Alice met Bob again.', kind: 'paragraph', contextPath: 'Chapter 2' },
       { id: 'attr-future', text: 'Alice revealed she was Queen Ash and had secretly commanded Bob.', kind: 'paragraph', contextPath: 'Chapter 3' },
     ],
@@ -701,7 +701,7 @@ test('Context Graph projects each node and relationship attribute only after its
     voice: ['measured'],
     attributeEvidence: [
       { attribute: 'role', value: 'secret commander', evidence: [{ segmentId: 'attr-future', quote: 'Alice revealed she was Queen Ash' }] },
-      { attribute: 'traits', value: 'calm', evidence: [{ segmentId: 'attr-early', quote: 'Alice spoke calmly' }] },
+      { attribute: 'traits', value: 'calm', evidence: [{ segmentId: 'attr-early', quote: 'speaks in a measured, calm voice' }] },
       { attribute: 'voice', value: 'measured', evidence: [{ segmentId: 'attr-early', quote: 'Alice spoke calmly' }] },
     ],
   }), 'confirmed', now, now);
@@ -725,7 +725,7 @@ test('Context Graph projects each node and relationship attribute only after its
   }), 'confirmed', now, now);
   db.prepare(
     'INSERT INTO context_graph_evidence(source_revision_id, node_id, edge_id, segment_id, quote, role, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)',
-  ).run(currentSourceRevisionId, 'attr-edge', 'attr-early', 'Alice spoke calmly to Bob.', 'relationship', now);
+  ).run(currentSourceRevisionId, 'attr-edge', 'attr-early', 'Alice trusts Bob and speaks in a measured, calm voice.', 'relationship', now);
   db.prepare(
     'INSERT INTO context_graph_evidence(source_revision_id, node_id, edge_id, segment_id, quote, role, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)',
   ).run(currentSourceRevisionId, 'attr-edge', 'attr-future', 'Alice revealed she was Queen Ash and had secretly commanded Bob.', 'relationship', now);
