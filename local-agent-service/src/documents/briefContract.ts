@@ -23,6 +23,8 @@ export interface BriefSegment {
   page?: number | null;
   level?: number | null;
   marker?: string | null;
+  /** Latest accepted translation matching this immutable source segment, for cross-batch continuity only. */
+  acceptedTranslation?: string;
 }
 
 /**
@@ -40,7 +42,7 @@ export interface TranslationBrief {
   sourceSegmentIds: string[];
   chapterPath: string;
   glossary: unknown;
-  precedingSegments: Array<{ id: string; text: string; contextPath: string }>;
+  precedingSegments: Array<{ id: string; text: string; contextPath: string; acceptedTranslation?: string }>;
   contextGraph: Record<string, any> | null;
   voiceContext: Record<string, any>;
   /** 供轨迹与审计日志用的检索、时间边界与预算裁剪计数器。 */
