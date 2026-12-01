@@ -12,10 +12,13 @@
 
 - 在阅读会话中维护 `literaryMemory`、`literaryStatus`、`analyzedChapterKeys` 和翻译快照。
 - 开始正式翻译前，对全书选取代表片段进行预分析；随后按章节增量分析。
-- `analyzeLiteraryChapterViaLocalAgent()` 调用 `POST /api/translate/document/literary/analyze`，发送章节/样本片段、当前 LiteraryBookMemory、语言、Provider/Model 和 taskProfiles。
-- 客户端对响应执行 `autoConfirmLiteraryMemory()`，再用 `mergeLiteraryMemory()` 合并跨章节结果。
-- `getSnapshot()` 将 LiteraryBookMemory、文学状态和已分析章节键写入阅读会话快照；`restoreSnapshot()` 在刷新后恢复。
-- 该流程随后把记忆用于阅读器翻译与独立审校。
+- 旧的 `useDocumentTranslation.run()` 内仍保留 `prepareLiteraryChapter()` → `analyzeLiteraryChapterViaLocalAgent()` → `POST /api/translate/document/literary/analyze` 的代码路径；测试直接调用 composable 并以 `useLocalAgent: true` 覆盖它。
+- **但当前 App.vue 的正常 UI 路径不会调用这条旧分支**：
+  - `documentUseLocalAgent=true` 时，开始翻译、重试和后台预翻译都走 `runWorkspaceTranslation()` / Project Agent。
+  - `documentUseLocalAgent=false` 时，`buildTranslationOptions()` 会传 `useLocalAgent=false`；而 `useDocumentTranslation.run()` 对 `literaryMode=true` 会明确拒绝，提示文学书籍模式必须启用本机 Local Agent。
+  - 因此当前 App.vue 没有一条可到达旧章节分析 endpoint 的正常文学翻译路径。代码引用与单测不等于当前 UI 的生产调用。
+- 旧 composable 对响应仍实现 `autoConfirmLiteraryMemory()` 和 `mergeLiteraryMemory()`，但它们只服务这条 legacy/test path。
+- `sessionStore.ts` 顶部明确限定 IndexedDB 为 non-Local-Agent compatibility path；Local Agent 文档项目的原文、译文、LiteraryMemory、Context Graph 和 reader-session pointer 都由服务端拥有。当前 Project Workspace 不会读取/迁移该 IndexedDB 文学记忆。
 
 服务端 `longTaskRoutes.ts` 注册该 endpoint，调用 `runLiteraryAnalysis()`；后者调用 `stabilizeVoiceAnalysis()`，输出实体、关系、文风、章节摘要、人物声音画像、关系声音规则、声音锚点和 open questions。
 
@@ -52,7 +55,7 @@
 2. 旧流程的 `autoConfirmLiteraryMemory()` 会将证据可定位的模型候选标为 `evidence-verified`，但这不等于用户确认。Project Agent 的 candidate/confirmed、confirmationSource、属性级证据和用户操作必须保持原语义，不能把 evidence-verified 伪装成 user-confirmed。
 3. Context Graph 的节点/边证据与属性级证据有独立校验；旧记忆中的 voiceCore/evidence 聚合规则不能未经核验直接升级为属性级事实。
 4. 旧阅读器可在没有 Project Agent project/source revision 的场景下运行；新流程依赖 projectId、sourceRevisionId、source segment identity 和预处理状态。迁移时必须先解决文档导入与稳定 ID 的归属。
-5. 旧快照可能包含阅读进度、已分析章节集合和用户编辑后的 LiteraryBookMemory；只迁移图谱内容而忽略 IndexedDB 快照，会造成历史会话恢复行为回退。
+5. 历史 non-Local-Agent IndexedDB 快照可能包含旧 LiteraryBookMemory，但当前 Local Agent Workspace 明确不读取它；恢复流程在 Local Agent 模式只从服务端项目恢复。若要保留历史 non-Local-Agent 快照，应维持原样兼容，不能把它误当成当前 Project Agent 数据迁移来源。
 
 ## 3. 不能直接删除的模块
 
@@ -65,56 +68,48 @@
 
 ## 4. 建议迁移路径
 
-### M0 — 建立兼容边界（可先做）
+### M0 — 收敛 legacy 调用路径（下一步）
 
-- 为阅读器 LiteraryBookMemory 增加明确的 schema version / migration version。
-- 将旧快照读取、清洗、恢复和写回行为固化为回归测试。
-- 定义阅读器 session 与 Project Agent project/source revision 的稳定关联；不能仅依赖 document title 或临时 session ID。
-- 继续保留旧 endpoint，不做双写，不改变现有用户行为。
+- 删除当前 App.vue 已不可达的 `useDocumentTranslation` 文学分析分支，或将其明确隔离为 legacy adapter；先用静态调用检查证明没有 UI 入口。
+- 将旧 composable 中的分析调用测试改为验证 legacy path 不会从当前 App 被触发；不要继续维护一个与 Project Workspace 平行的文学分析工作流。
+- 继续保留服务端 endpoint 一个短兼容窗口，先加弃用标识/调用观测；若需要兼容旧扩展版本，返回明确的 deprecated 响应，而不是继续执行旧模型分析。
+- IndexedDB 继续只服务 non-Local-Agent compatibility path，不迁移到 Project Agent，也不增加无关 schema version 改造。
 
-### M1 — 建立只读投影与差异报告
+### M1 — 决定服务端兼容边界
 
-- 对同一份 EPUB/PDF 原文建立 Project Agent source revision，保留原 segment IDs 或提供可审计映射。
-- 旧 LiteraryBookMemory 与新 Context Graph / LiteraryMemory revision 并行生成只读投影。
-- 输出逐字段差异：缺失项、状态变化、证据丢失、ID 映射冲突、用户确认被降级、未来章节信息泄漏。
-- 对 voiceAnchors、relationshipVoiceRules、chineseEditorialProfile、rejectedItems 和 openQuestions 单独验收，不能用节点数量相等作为迁移成功。
+- 核查所有仓库与已发布扩展版本对旧 endpoint 的兼容承诺；当前 main 的 App.vue 没有调用它，但旧版本可能仍会调用。
+- 若需兼容，保留短期 410/deprecated stub 和迁移说明；若无兼容承诺且调用观测为零，直接删除 endpoint 与 manifest 条目。
+- 删除旧 endpoint 前，明确 voiceAnchors、relationshipVoiceRules 等数据并不需要从 IndexedDB 自动导入 Project Agent；它们在当前新流程中的权威写入位置应继续是 LiteraryMemory revision 或新增专门结构。
 
-### M2 — 兼容适配器与影子运行
+### M2 — 移除旧分析实现
 
-- 由 Project Agent 执行全书预处理和增量上下文构建。
-- 在兼容层将 Project Agent 的结果投影为阅读器可消费的 LiteraryBookMemory 视图；无等价字段继续存于独立扩展字段/表。
-- 旧阅读器的翻译、审校、恢复和人工编辑 UX 暂时不变。
-- 对同一批次比较旧/新上下文的实体映射、人物声音、关系语域、章节摘要和实际翻译质量。
-- 不允许把两套结果无条件合并；必须明确哪个来源对每个字段具有写入权。
+- 删除 `runLiteraryAnalysis`、`stabilizeVoiceAnalysis`、旧分析专用 schema/prompt 和仅服务它们的测试。
+- 保留 Project Agent 的 Context Graph / LiteraryMemory 实现，不复制旧合并算法到新流程。
+- 旧 endpoint 如需兼容，仅保留无模型调用的 deprecated stub；Prompt preview 移除 literaryAnalysis 项，但保留仍在用的 Reviewer / Chinese Editorial preview。
 
-### M3 — 切换写入权
+### M3 — 完成兼容退场
 
-- 只有差异报告与固定小说回归语料证明语义等价或差异已被用户接受后，才把分析写入权切到 Project Agent。
-- 用户确认/修改/拒绝、拒绝墓碑、人物声音锚点和关系语言规则必须有明确的新持久化位置。
-- 历史阅读器快照采用惰性迁移：首次读取时迁移到新版本，保留原始快照备份；迁移失败时回退旧版本，不能清空记忆。
-- 旧 endpoint 进入可观测的 deprecated 阶段，保留兼容窗口和调用计数。
+- 若保留了 deprecated stub，先观察旧客户端调用量并确认没有仍受支持的调用方。
+- 历史 non-Local-Agent IndexedDB 快照保持原状；不自动转换为 Project Agent 项目，也不清除用户历史数据。
+- 确认 Prompt preview / 调试 UI 不再引用 literaryAnalysis 项。
 
-### M4 — 移除旧模块
+### M4 — 删除兼容层
 
-只有以下条件全部满足后才移除：
-- fanyi-extension 不再调用旧 endpoint，静态检索和运行时调用观测均为零。
-- 历史 IndexedDB 阅读会话完成迁移或仍可通过兼容读取恢复。
-- 新旧数据差异审计通过；所有用户确认、拒绝和手工编辑都得到保留。
-- 全书预分析、逐章增量、停止/恢复、重试、跨章节人物声音和术语一致性回归通过。
-- 新 Project Agent 路径完成真实 Provider smoke test 和固定语料盲测。
-- Prompt preview / 调试能力已有新入口。
-- 最后才删除 endpoint、`runLiteraryAnalysis`、`stabilizeVoiceAnalysis` 及相关 schema / prompt。
+只有以下条件全部满足后才删除 deprecated stub：
+- 当前 main 的 App.vue / fanyi-extension 已无旧 endpoint 调用。
+- 已发布版本兼容承诺已核查，或调用观测在约定窗口内为零。
+- Prompt preview / 调试 UI 不再读取 literaryAnalysis 项。
+- 删除后服务端 typecheck、API manifest、单测和完整 CI 通过。
 
 ## 5. 本轮结论与下一步
 
 **当前不批准直接删除旧模块，也不建议现在把旧阅读器切到 Project Agent。**
 
-已确认的首要缺口不是模型能力，而是数据与生命周期契约：
+已确认的首要缺口是旧代码的兼容边界，而不是当前 Workspace 缺少记忆迁移：
 
-1. 阅读器 session 如何稳定映射到 Project Agent project/source revision。
-2. voiceAnchors 和 relationshipVoiceRules 在新模型中的持久化归属。
-3. 旧 `LiteraryBookMemory` 中用户确认、人工编辑、拒绝墓碑的迁移规则。
-4. 历史 IndexedDB 快照的向后兼容与回滚。
-5. 新旧记忆投影的逐字段差异和文学翻译质量对照。
+1. 当前 App.vue 已绕过旧 endpoint，但 composable 与单测仍保留 legacy 调用路径。
+2. 旧服务端 endpoint 是否需要兼容已发布的旧扩展版本，需要明确版本支持政策或调用观测。
+3. voiceAnchors / relationshipVoiceRules 的字段映射仍不可直接扁平化；若将来需要导入旧数据，必须保留原语义。
+4. 历史 IndexedDB 属于 non-Local-Agent compatibility path，不是当前 Project Agent 数据源。
 
-下一步先实施 M0：补齐旧快照兼容测试和 schema version，再做只读迁移适配器。不要在 M0/M1 阶段改动翻译质量行为或删除旧 API。
+下一步先实施 M0：隔离/移除当前不可达的 composable 分支并更新测试；暂时不删除服务端 endpoint，待兼容边界确认后再退场。不要为此改动当前 Project Agent 翻译质量行为。
