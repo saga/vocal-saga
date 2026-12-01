@@ -157,7 +157,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 下一阶段按 Prompt builder 的明确边界分别记录稳定前缀指纹、动态段长度，再结合 Provider cache read/write usage 分析；在证据充分前不调整字段排序或删减上下文。
 
 - [ ] **P2.3 bookScan 索引和存储优化**
-  - 现状核查：bookScan 已使用 worker_threads，并有 deterministic synthetic benchmark；当前 CI benchmark 不能代表真实长篇小说的索引构建耗时、SQLite 查询成本、索引体积和跨 Run 复用率。需补真实/脱敏长篇样本度量后再决定是否改索引结构。
+  - 现状核查：bookScan 已使用 worker_threads，并有 deterministic synthetic benchmark。仓库另有真实小说来源的回归 fixture `tests/fixtures/alice-adventures-real-novel.json`，但仅 22 段、1,119 个源文字符、覆盖 5 章，适合功能/边界回归，不足以代表长篇索引负载；其中译文示例是人工控制样例，不是模型 Run 数据。
+  - 当前 CI benchmark 不能代表真实长篇小说的索引构建耗时、SQLite 查询成本、索引体积和跨 Run 复用率。需使用用户真实/脱敏长篇文档或更大规模完整公版小说样本测量后再决定是否改索引结构。
   - 测量索引构建时间、SQLite 查询、存储体积和复用率后再优化。
   - 不为了减少预处理调用而删除对人物/关系/风格有实际贡献的分析。
 
