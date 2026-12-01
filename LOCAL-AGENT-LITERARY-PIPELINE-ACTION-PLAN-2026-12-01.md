@@ -169,8 +169,10 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 已核实真实客户端调用：`saga/fanyi-extension/src/entrypoints/document/useDocumentTranslation.ts` 的 `analyzeLiteraryChapterViaLocalAgent` 仍 POST 此 endpoint；`src/__tests__/documentTranslation.test.ts` 有全书预分析、逐章分析和记忆合并回归；`docs/ebook-literary-translation.md` 仍将其列为 EPUB/PDF 文学工作流 API。不是只有服务端自引用或死代码。
   - 因此当前不能删除 route、`runLiteraryAnalysis` 或 `stabilizeVoiceAnalysis`。它们仍承担书籍级实体、关系、章节摘要和人物声音记忆的增量分析；项目式 Context Graph 工作流能否完整替代旧 `LiteraryBookMemory` 契约尚未验证。
   - 已完成迁移差异分析文档：`LOCAL-AGENT-LITERARY-MEMORY-MIGRATION-ANALYSIS-2026-12-02.md`。逐项比较 entities / relationships / styleGuide / chapterSummaries / characterVoices / relationshipVoiceRules / voiceAnchors / recentExamples / rejectedItems / openQuestions / Chinese Editorial Profile；确认 voiceAnchors 与结构化 relationshipVoiceRules 暂无一等图谱等价项，且阅读器 IndexedDB 快照与 Project Agent source revision 生命周期不同。
-  - 迁移方案分 M0–M4：先旧快照 schema/version 与恢复回归，再只读投影差异报告、影子运行、切换写入权，最后才弃用 endpoint 和模块。文档明确禁止在 M0/M1 阶段改变翻译行为或删除旧 API。
-  - **仍未完成**：M0 快照 schema version / migration version 与恢复兼容测试尚未实现；尚未创建只读适配器、差异报告或影子运行。
+  - 进一步核查发现：当前 `fanyi-extension/src/entrypoints/document/App.vue` 在 `documentUseLocalAgent=true` 时始终走 Project Workspace；关闭 Local Agent 时，`useDocumentTranslation.run()` 又会拒绝 `literaryMode=true`。因此旧 endpoint 在当前 App UI 没有可达的文学翻译调用路径，只有 composable 内遗留代码与直接调用它的旧单测仍引用该 API。
+  - `sessionStore.ts` 明确限定 IndexedDB 为 non-Local-Agent compatibility path；Local Agent Workspace 的原文、译文、LiteraryMemory、Context Graph 和 reader-session pointer 由服务端拥有。之前拟定的“迁移 Local Agent LiteraryBookMemory IndexedDB 快照”不是当前架构所需工作，已从方案中移除。
+  - 修订后的迁移方案分 M0–M4：先隔离/移除 composable 中不可达的旧文学分析分支和更新测试；再核查已发布旧扩展版本兼容承诺，决定旧 endpoint 是保留 deprecated stub 还是删除；最后移除旧分析模块和 preview。voiceAnchors / relationshipVoiceRules 的字段语义差异仍须记录，不能扁平化。
+  - **仍未完成**：legacy composable 分支及旧单测尚未清理；尚未决定旧 endpoint 的旧版本兼容窗口；服务端 `literaryAnalysis` / `literaryVoiceStabilize` 模块尚未删除。
   - 未完成客户端迁移、旧会话数据兼容和端到端回归前，不做破坏性清理。
 
 ## 4. 建议实施顺序与依赖
