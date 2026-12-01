@@ -4,6 +4,7 @@
  * 从 translationAgent 抽出：把模板、片段、上下文记忆与 TranslationBrief 拼成一次请求的
  * 输入，再把模型返回解析回 id→译文。解析口径改动只会影响这两个函数。
  */
+import { createHash } from 'node:crypto';
 import { buildCanonicalTermProtections, maskCanonicalTermText } from './canonicalTermProtection.ts';
 import { sourceLanguagePromptLabel } from './languageMatch.ts';
 import { type TranslationBrief } from './translationBrief.ts';
@@ -27,11 +28,32 @@ export function buildBatchOutputConstraint(items: readonly TranslationItem[]): s
   ].join('\n');
 }
 
+/** Prompt 中稳定书籍上下文与批次动态内容的体积摘要；不包含任何正文。 */
+export interface TranslationPromptCacheSections {
+  stableContextFingerprint: string;
+  stableContextChars: number;
+  stableContextBytes: number;
+  translationBriefMetadataChars: number;
+  precedingSegmentsChars: number;
+  precedingSegmentsBytes: number;
+  batchSegmentsChars: number;
+  batchSegmentsBytes: number;
+  templateChars: number;
+}
+
 /**
  * 构建批次的用户 Prompt：注入上下文、保护强规范译名、序列化 segments/glossary/brief。
  * @returns 完整用户 Prompt 字符串
  */
-export function buildUserPrompt(template: string, items: TranslationItem[], context: any, precedingSegments: TranslationItem[] = [], contextGraph: Record<string, unknown> | null = null, translationBrief?: TranslationBrief): string {
+export function buildUserPrompt(
+  template: string,
+  items: TranslationItem[],
+  context: any,
+  precedingSegments: TranslationItem[] = [],
+  contextGraph: Record<string, unknown> | null = null,
+  translationBrief?: TranslationBrief,
+  onCacheSections?: (sections: TranslationPromptCacheSections) => void,
+): string {
   const promptPrecedingSegments = translationBrief?.precedingSegments ?? precedingSegments.slice(-6).map((item) => ({
     id: item.id, text: item.text, contextPath: item.contextPath || '',
     ...((item as any).acceptedTranslation ? { acceptedTranslation: (item as any).acceptedTranslation } : {}),
@@ -53,7 +75,7 @@ export function buildUserPrompt(template: string, items: TranslationItem[], cont
   }));
   // Cache-friendly ordering: invariant run metadata and reusable literary context lead;
   // preceding/batch-specific source text stays at the end of the serialized payload.
-  const payload = JSON.stringify({
+  const payloadObject = {
     sourceLang: context.run.sourceLang,
     targetLang: context.run.targetLang,
     translationMode: context.run.translationMode,
@@ -92,7 +114,37 @@ export function buildUserPrompt(template: string, items: TranslationItem[], cont
       ...(item.level != null ? { level: item.level } : {}),
       ...(item.marker ? { marker: item.marker } : {}),
     })),
-  });
+  };
+  const payload = JSON.stringify(payloadObject);
+  if (onCacheSections) {
+    // 前八个字段按 builder 中的实际序列化顺序构成可复用上下文段；
+    // TranslationBrief 元数据、前文和当前批次段落属于后续动态段。
+    const stableContext = {
+      sourceLang: payloadObject.sourceLang,
+      targetLang: payloadObject.targetLang,
+      translationMode: payloadObject.translationMode,
+      document: payloadObject.document,
+      format: payloadObject.format,
+      glossary: payloadObject.glossary,
+      voiceContext: payloadObject.voiceContext,
+      contextGraph: payloadObject.contextGraph,
+    };
+    const stableContextJson = JSON.stringify(stableContext);
+    const briefMetadataJson = JSON.stringify(payloadObject.translationBrief);
+    const precedingJson = JSON.stringify(payloadObject.precedingSegments);
+    const batchSegmentsJson = JSON.stringify(payloadObject.segments);
+    onCacheSections({
+      stableContextFingerprint: createHash('sha256').update(stableContextJson, 'utf8').digest('hex').slice(0, 16),
+      stableContextChars: stableContextJson.length,
+      stableContextBytes: Buffer.byteLength(stableContextJson, 'utf8'),
+      translationBriefMetadataChars: briefMetadataJson.length,
+      precedingSegmentsChars: precedingJson.length,
+      precedingSegmentsBytes: Buffer.byteLength(precedingJson, 'utf8'),
+      batchSegmentsChars: batchSegmentsJson.length,
+      batchSegmentsBytes: Buffer.byteLength(batchSegmentsJson, 'utf8'),
+      templateChars: template.length,
+    });
+  }
   if (template.includes('{{CONTENT}}')) return template.replaceAll('{{CONTENT}}', payload);
   if (template.includes('{{CONTENT_JSON}}')) return template.replaceAll('{{CONTENT_JSON}}', payload);
   if (template.trim()) return template + '\n\n请处理以下 JSON 数据：\n' + payload;

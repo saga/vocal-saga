@@ -33,7 +33,7 @@ import {
 } from './translationContextDelta.ts';
 import { buildDocumentBatchSessionScope } from './translationConcurrency.ts';
 import { sourceNameMatches } from './briefSourceContext.ts';
-import { buildBatchOutputConstraint, buildUserPrompt, type TranslationParseDiagnostics, parseTranslations } from './translationPrompt.ts';
+import { buildBatchOutputConstraint, buildUserPrompt, type TranslationParseDiagnostics, type TranslationPromptCacheSections, parseTranslations } from './translationPrompt.ts';
 import { addRunUsage, recordRunModelCall } from './translationRunUsage.ts';
 import { LITERARY_TRANSLATION_CONTRACT, MANDATORY_TRANSLATION_CONTRACT, TRANSLATION_SCHEMA, type TranslationItem } from './translationSchema.ts';
 
@@ -54,6 +54,10 @@ interface BatchRequest {
   sessionScope: string;
   translationProfile: ReturnType<typeof getCodeBuddyTaskProfile>;
   effectiveModel: string;
+  cacheSections: TranslationPromptCacheSections & {
+    canonicalMarkerReminderChars: number;
+    batchOutputConstraintChars: number;
+  };
 }
 
 /**
@@ -106,10 +110,15 @@ function prepareBatchRequest(
     item.id, maskCanonicalTermText(item.text, termProtections),
   ]));
   // 稳定契约走 system 角色；批次 ID/数量约束是动态内容，追加在 User Prompt 末尾。
-  const userPrompt = buildUserPrompt(
+  let cacheSections: TranslationPromptCacheSections | undefined;
+  const baseUserPrompt = buildUserPrompt(
     context.prompt.userPromptTemplate || '', items, context, precedingSegments, contextGraph, translationBrief,
-  ) + buildCanonicalMarkerReminder(Array.from(maskedSourceById.values()), termProtections)
-    + buildBatchOutputConstraint(items);
+    (sections) => { cacheSections = sections; },
+  );
+  const canonicalMarkerReminder = buildCanonicalMarkerReminder(Array.from(maskedSourceById.values()), termProtections);
+  const batchOutputConstraint = buildBatchOutputConstraint(items);
+  const userPrompt = baseUserPrompt + canonicalMarkerReminder + batchOutputConstraint;
+  if (!cacheSections) throw new Error('Translation prompt cache sections were not measured');
   const systemPrompt = [
     // 项目 Prompt 是上一次生效的快照，语言行可能已经过期；运行时的语言对才是权威。
     applyRunLanguageDirection(context.prompt.systemPrompt || '', context.run),
@@ -131,6 +140,11 @@ function prepareBatchRequest(
   return {
     agent, contextGraph, memory, termProtections, maskedSourceById,
     userPrompt, systemPrompt, sessionScope, translationProfile, effectiveModel,
+    cacheSections: {
+      ...cacheSections,
+      canonicalMarkerReminderChars: canonicalMarkerReminder.length,
+      batchOutputConstraintChars: batchOutputConstraint.length,
+    },
   };
 }
 
@@ -147,7 +161,7 @@ function appendPromptAudit(
   precedingSegments: TranslationItem[],
   translationBrief?: TranslationBrief,
 ): void {
-  const { agent, contextGraph, memory, termProtections, userPrompt, systemPrompt, sessionScope, translationProfile, effectiveModel } = request;
+  const { agent, contextGraph, memory, termProtections, userPrompt, systemPrompt, sessionScope, translationProfile, effectiveModel, cacheSections } = request;
   const voiceContext = translationBrief?.voiceContext;
   const count = (value: unknown) => Array.isArray(value) ? value.length : 0;
   store.appendEvent(context.project.projectId, context.run.runId, 'batch.prompt.ready', {
@@ -175,7 +189,20 @@ function appendPromptAudit(
     promptPrefixFingerprint: {
       systemPromptSha256: shortSha256(systemPrompt),
       schemaSha256: shortSha256(JSON.stringify(TRANSLATION_SCHEMA)),
+      stableContextSha256: cacheSections.stableContextFingerprint,
       systemPromptChars: systemPrompt.length,
+      stableContextChars: cacheSections.stableContextChars,
+      stableContextBytes: cacheSections.stableContextBytes,
+    },
+    promptCacheSections: {
+      translationBriefMetadataChars: cacheSections.translationBriefMetadataChars,
+      precedingSegmentsChars: cacheSections.precedingSegmentsChars,
+      precedingSegmentsBytes: cacheSections.precedingSegmentsBytes,
+      batchSegmentsChars: cacheSections.batchSegmentsChars,
+      batchSegmentsBytes: cacheSections.batchSegmentsBytes,
+      canonicalMarkerReminderChars: cacheSections.canonicalMarkerReminderChars,
+      batchOutputConstraintChars: cacheSections.batchOutputConstraintChars,
+      templateChars: cacheSections.templateChars,
     },
     glossaryTerms: count((translationBrief?.glossary as any)?.document_terms ?? context.prompt.config?.glossary?.document_terms),
     memoryEntities: count(memory.entities),

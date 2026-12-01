@@ -935,3 +935,31 @@ test('literary translation preserves uncertain invented slang instead of guessin
   assert.match(LITERARY_TRANSLATION_CONTRACT, /证据不足时保留原词或采用稳定音译/);
   assert.match(LITERARY_TRANSLATION_CONTRACT, /不要为了消除外语残留而把未知黑话强行解释/);
 });
+
+test('translation prompt cache telemetry separates stable context from batch-varying payload without retaining text', () => {
+  const context = {
+    project: { title: '中文小说', format: 'epub' },
+    run: { sourceLang: 'en', targetLang: 'zh', translationMode: 'standard' },
+    prompt: { config: { glossary: { document_terms: [{ source: 'house', target: '宅邸' }] } } },
+    memory: {},
+  };
+  const first = {};
+  const second = {};
+  buildUserPrompt('', [{ id: 'a', text: 'A short source sentence.' }], context, [], null, undefined,
+    (sections) => Object.assign(first, sections));
+  buildUserPrompt('', [{ id: 'b', text: 'A much longer source sentence with more details.' }], context,
+    [{ id: 'prior', text: 'An earlier paragraph.' }], null, undefined,
+    (sections) => Object.assign(second, sections));
+
+  assert.equal(first.stableContextFingerprint, second.stableContextFingerprint,
+    'stable run context fingerprint should not change when only batch source/preceding text changes');
+  assert.equal(first.stableContextChars, second.stableContextChars);
+  assert.notEqual(first.batchSegmentsChars, second.batchSegmentsChars,
+    'batch-specific segment payload size must be measured separately');
+  assert.notEqual(first.precedingSegmentsChars, second.precedingSegmentsChars,
+    'preceding context size must be measured separately');
+  assert.ok(first.stableContextBytes > first.stableContextChars,
+    'UTF-8 bytes should account for non-ASCII context');
+  assert.equal(JSON.stringify(first).includes('source sentence'), false,
+    'telemetry must never retain prompt or source text');
+});

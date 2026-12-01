@@ -23,8 +23,11 @@ test('batch output constraint puts exact ids and count at the end of the user pr
   assert.doesNotMatch(source, /buildTranslationSchema\(/);
   assert.match(source, /schema: TRANSLATION_SCHEMA/);
   assert.match(source, /systemPrompt, TRANSLATION_SCHEMA, requestId, sessionScope/);
-  const assembly = source.slice(source.indexOf('const userPrompt ='), source.indexOf('const systemPrompt ='));
-  assert.ok(assembly.indexOf('buildBatchOutputConstraint(items)') > assembly.indexOf('buildCanonicalMarkerReminder('));
+  const markerReminder = source.indexOf('const canonicalMarkerReminder = buildCanonicalMarkerReminder(');
+  const outputConstraint = source.indexOf('const batchOutputConstraint = buildBatchOutputConstraint(items)');
+  const assembledPrompt = source.indexOf('const userPrompt = baseUserPrompt + canonicalMarkerReminder + batchOutputConstraint;');
+  assert.ok(markerReminder >= 0 && outputConstraint > markerReminder && assembledPrompt > outputConstraint,
+    'canonical marker reminder must precede the per-batch output constraint at the end of the prompt');
 });
 
 test('duplicate output IDs are discarded so only the ambiguous segment is retried', () => {
