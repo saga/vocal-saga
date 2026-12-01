@@ -4,6 +4,7 @@ import { parseJsonValue } from '../json.ts';
 import { validateStructuredOutput } from './schemaValidation.ts';
 import { logError, logInfo } from '../log.ts';
 import { formatTurnUsageLog, type TurnUsage } from './usage.ts';
+import { summarizePromptCacheInput } from './promptCacheTelemetry.ts';
 import {
   applyCodeBuddyTaskPrompt,
   type CodeBuddyPromptCacheRetention,
@@ -48,10 +49,12 @@ function logModelStart(
   agent: AgentSpec, prompt: string, systemPrompt: string, requestId: string,
   sessionScope: string | undefined, mode: string,
 ): void {
+  const cacheInput = summarizePromptCacheInput(prompt, systemPrompt);
   logInfo('model', describeTask(requestId, sessionScope) + ' · 开始 · request=' + requestId.slice(0, 12) +
     ' · ' + agent.provider + '/' + (agent.model || '运行时默认模型') +
-    ' · 模式=' + mode + ' · 输入=' + prompt.length.toLocaleString() +
-    ' 字符 · 系统指令=' + systemPrompt.length.toLocaleString() + ' 字符' +
+    ' · 模式=' + mode + ' · 输入=' + cacheInput.userPromptChars.toLocaleString() +
+    ' 字符/' + cacheInput.userPromptBytes.toLocaleString() + ' bytes · 系统指令=' + cacheInput.systemPromptChars.toLocaleString() +
+    ' 字符 · systemPromptFingerprint=' + cacheInput.systemPromptFingerprint +
     (isWorkflowManaged(sessionScope) ? ' · 工作流' : ''));
 }
 
