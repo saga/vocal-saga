@@ -62,5 +62,5 @@ test('plan.ready reports planned base calls while run.finished reports actual ca
   assert.match(planBlock, /plannedBaseModelCalls/);
   assert.match(planBlock, /plannedReviewStagesPerBatch/);
   assert.match(finishBlock, /callStats/);
-  assert.match(finishBlock, /takeRunCallStats\(runId\)/);
+  assert.match(source, /const callStats = takeRunCallStats\(runId\)/);
 });
