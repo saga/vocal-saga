@@ -120,12 +120,16 @@ test('quality repair pins parent Prompt and LiteraryMemory and inherits matching
 
   const parent = store.createRun(project.projectId, { scope: { type: 'all' } });
   const parentContext = store.getRunContext(project.projectId, parent.runId);
-  const parentBrief = buildTranslationBrief(parentContext,
-    store.getRunSegmentsForExecution(project.projectId, parent.runId).map((item) => ({
-      id: item.id, text: item.text, kind: item.kind, contextPath: item.context_path,
-    })));
+  const parentItems = store.getRunSegmentsForExecution(project.projectId, parent.runId).map((item) => ({
+    id: item.id, text: item.text, kind: item.kind, contextPath: item.context_path,
+  }));
+  const parentBrief = buildTranslationBrief(parentContext, parentItems.filter((item) => item.id === 'parent-snapshot-1'));
+  const unrelatedParentBrief = buildTranslationBrief(parentContext, parentItems.filter((item) => item.id === 'parent-snapshot-2'));
   assert.equal(store.saveTranslationBriefSnapshot(
     project.projectId, parent.runId, 1, parentBrief,
+  ), true);
+  assert.equal(store.saveTranslationBriefSnapshot(
+    project.projectId, parent.runId, 2, unrelatedParentBrief,
   ), true);
   store.saveCandidate(project.projectId, parent.runId, 'parent-snapshot-1', '旧称出现在门楣上方，有8支蜡烛。');
   store.saveCandidate(project.projectId, parent.runId, 'parent-snapshot-2', '账本仍然藏在地板下面。');
@@ -155,10 +159,11 @@ test('quality repair pins parent Prompt and LiteraryMemory and inherits matching
   assert.equal(repair.run.literaryMemoryRevisionId, originalMemory.memoryRevisionId,
     'repair must use the parent LiteraryMemory revision rather than the current project memory');
   const repairContext = store.getRunContext(project.projectId, repair.run.runId);
-  assert.equal(repairContext.parentBriefSnapshots.length, 1);
+  assert.equal(repairContext.parentBriefSnapshots.length, 1,
+    'a narrow repair must not load unrelated parent Brief snapshots from other batches');
+  assert.equal(repairContext.parentBriefSnapshots[0].batchIndex, 1);
   assert.equal(repairContext.parentBriefSnapshots[0].contextHash, parentBrief.contextHash);
-  assert.deepEqual(repairContext.parentBriefSnapshots[0].sourceSegmentIds,
-    ['parent-snapshot-1', 'parent-snapshot-2']);
+  assert.deepEqual(repairContext.parentBriefSnapshots[0].sourceSegmentIds, ['parent-snapshot-1']);
 });
 
 test('book consistency audit catches a changed repeated dialogue after the first 16 occurrences', () => {
