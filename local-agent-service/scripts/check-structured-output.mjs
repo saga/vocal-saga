@@ -141,18 +141,19 @@ async function callOnce({ schema, prompt, label, sessionId }) {
 }
 
 async function main() {
-  try {
-    const ping = await fetch(BASE + '/health', { signal: AbortSignal.timeout(3000) });
-    if (!ping.ok) throw new Error('health ' + ping.status);
-  } catch (error) {
-    console.error('无法连接本机服务 ' + BASE + '（' + (error?.message || error) + '）');
-    console.error('请先在 local-agent-service 目录执行 npm start，再重跑本脚本。');
-    process.exit(1);
+  if (!validateOnly) {
+    try {
+      const ping = await fetch(BASE + '/health', { signal: AbortSignal.timeout(3000) });
+      if (!ping.ok) throw new Error('health ' + ping.status);
+    } catch (error) {
+      console.error('无法连接本机服务 ' + BASE + '（' + (error?.message || error) + '）');
+      console.error('请先在 local-agent-service 目录执行 npm start，再重跑本脚本。');
+      process.exit(1);
+    }
+    console.log('服务   : ' + BASE);
+    console.log('模型   : ' + model);
+    console.log('');
   }
-
-  console.log('服务   : ' + BASE);
-  console.log('模型   : ' + model);
-  console.log('');
 
   const emptyGraph = {
     bookSummary: '',
