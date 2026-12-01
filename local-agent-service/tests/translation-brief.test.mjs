@@ -1629,6 +1629,8 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
   });
   assert.ok(duplicatedPrompt.length > currentPrompt.length,
     'the full serialized translation prompt should shrink when duplicate style/summary sections are removed');
+  console.log('[context-dedup-size] before=' + duplicatedPrompt.length +
+    ' chars after=' + currentPrompt.length + ' chars removed=' + (duplicatedPrompt.length - currentPrompt.length) + ' chars');
   assert.ok(brief.voiceContext.characterVoices);
   assert.ok(brief.voiceContext.chineseEditorialProfile);
 });
