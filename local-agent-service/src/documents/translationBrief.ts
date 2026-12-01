@@ -313,10 +313,14 @@ function resolveVisiblePrecedingSegments(
     const projectContext = getDocumentProjectStore().getProjectContext(projectId);
     const ids = selectedPrecedingSegments.map((item) => item.id);
     const rows = projectContext.db.prepare(
-      'SELECT segment_id, text, kind, context_path FROM source_segments ' +
-      'WHERE source_revision_id = ? AND segment_id IN (' + ids.map(() => '?').join(',') + ')'
+      'SELECT s.segment_id, s.text, s.kind, s.context_path, ' +
+      '(SELECT r.translation_text FROM translation_results r ' +
+        'WHERE r.source_revision_id = s.source_revision_id AND r.segment_id = s.segment_id ' +
+          'AND r.source_hash = s.source_hash AND r.accepted = 1 ' +
+        'ORDER BY COALESCE(r.accepted_at, r.created_at) DESC, r.created_at DESC, r.rowid DESC LIMIT 1) AS accepted_translation ' +
+      'FROM source_segments s WHERE s.source_revision_id = ? AND s.segment_id IN (' + ids.map(() => '?').join(',') + ')'
     ).all(sourceRevisionId, ...ids) as Array<{
-      segment_id: string; text: string; kind: string; context_path: string;
+      segment_id: string; text: string; kind: string; context_path: string; accepted_translation?: string | null;
     }>;
     const rowsById = new Map(rows.map((row) => [String(row.segment_id), row]));
     for (const item of selectedPrecedingSegments) {
@@ -328,6 +332,9 @@ function resolveVisiblePrecedingSegments(
         text: String(row.text || ''),
         kind: String(row.kind || ''),
         contextPath: String(row.context_path || ''),
+        ...(typeof row.accepted_translation === 'string' && row.accepted_translation.trim()
+          ? { acceptedTranslation: row.accepted_translation }
+          : {}),
       });
     }
   }
