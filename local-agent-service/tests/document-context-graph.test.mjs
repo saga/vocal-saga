@@ -70,6 +70,7 @@ test('retrieval injects matched graph records and excludes future chapter summar
     'INSERT INTO context_graph_evidence(source_revision_id, node_id, edge_id, segment_id, quote, role, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?)',
   );
   insertEvidence.run(currentSourceRevisionId, 'node-alice', 'chapter-1-seg-1', 'Alice spoke politely', 'character', now);
+  insertEvidence.run(currentSourceRevisionId, 'node-alice', 'chapter-3-seg-1', 'Alice revealed the secret passage to Ishido.', 'character', now);
   insertEvidence.run(currentSourceRevisionId, 'node-bob', 'chapter-1-seg-1', 'Bob', 'character', now);
   insertEvidence.run(currentSourceRevisionId, 'node-future', 'chapter-3-seg-1', 'secret passage', 'entity', now);
   // A single early citation cannot make a later-only canonical name safe, even when an alias
@@ -81,6 +82,9 @@ test('retrieval injects matched graph records and excludes future chapter summar
   db.prepare(
     'INSERT INTO context_graph_evidence(source_revision_id, node_id, edge_id, segment_id, quote, role, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)',
   ).run(currentSourceRevisionId, 'edge-alice-bob', 'chapter-1-seg-1', 'Alice spoke politely to Bob.', 'relationship', now);
+  db.prepare(
+    'INSERT INTO context_graph_evidence(source_revision_id, node_id, edge_id, segment_id, quote, role, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)',
+  ).run(currentSourceRevisionId, 'edge-alice-bob', 'chapter-3-seg-1', 'Alice revealed the secret passage to Ishido.', 'relationship', now);
   const insertChapter = db.prepare(
     'INSERT INTO context_graph_chapters(source_revision_id, chapter_key, chapter_order, chapter_title, summary, summary_kind, segment_ids_json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   );
