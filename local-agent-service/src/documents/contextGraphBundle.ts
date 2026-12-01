@@ -304,9 +304,9 @@ function hasVisibleAttributeEvidence(
   });
 }
 
-function visibleScalarAttribute(ctx: BundleContext, attributes: any, key: string): string | undefined {
-  const value = safeText(attributes?.[key], key === 'significance' ? 360 : 500);
-  return hasVisibleAttributeEvidence(ctx, attributes?.attributeEvidence, key, value) ? value : undefined;
+function visibleScalarAttribute(ctx: BundleContext, attributes: any, evidenceKey: string, valueKey = evidenceKey): string | undefined {
+  const value = safeText(attributes?.[valueKey], valueKey === 'significance' ? 360 : 500);
+  return hasVisibleAttributeEvidence(ctx, attributes?.attributeEvidence, evidenceKey, value) ? value : undefined;
 }
 
 function visibleArrayAttribute(ctx: BundleContext, attributes: any, key: string): string[] {
@@ -337,7 +337,7 @@ function toSelectedAttributes(ctx: BundleContext, item: { row: any; attributes: 
       ? { voice: visibleArrayAttribute(ctx, item.attributes, 'voice') } : {}),
     ...(visibleScalarAttribute(ctx, item.attributes, 'significance')
       ? { significance: visibleScalarAttribute(ctx, item.attributes, 'significance') } : {}),
-    ...(visibleScalarAttribute(ctx, item.attributes, 'entityKind')
+    ...(visibleScalarAttribute(ctx, item.attributes, 'kind', 'entityKind')
       ? { kind: visibleScalarAttribute(ctx, item.attributes, 'entityKind') } : {}),
     evidence: (ctx.db.prepare(
       'SELECT e.segment_id AS segmentId, e.quote FROM context_graph_evidence e ' +
