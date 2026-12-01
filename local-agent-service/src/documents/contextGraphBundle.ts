@@ -105,7 +105,7 @@ export function buildProjectContextGraphBundle(
 /**
  * 算出本批的知识边界并准备好所有判定函数。
  *
- * 批次开始时就失败关闭：一条图谱事实，只有它每条存储证据都早于本批次首段时才可用。
+ * 批次开始时就失败关闭：节点/边必须至少有一条证据早于本批首段；投影出的每条事实仍须有自己的早期证据。
  * 当前源文永远优先。
  */
 function createBundleContext(
@@ -248,7 +248,7 @@ function selectVisibleNodes(ctx: BundleContext): {
     'SELECT e.node_id FROM context_graph_evidence e ' +
     'JOIN source_segments s ON s.source_revision_id = e.source_revision_id AND s.segment_id = e.segment_id ' +
     'WHERE e.source_revision_id = ? AND e.node_id IS NOT NULL ' +
-    'GROUP BY e.node_id HAVING COUNT(*) > 0 AND MAX(s.ordinal) <= ?'
+    'GROUP BY e.node_id HAVING COUNT(*) > 0 AND MIN(s.ordinal) <= ?'
   ).all(revisionId, knowledgeBoundary) as Array<{ node_id: string }>;
   const visibleNodeIds = new Set(visibleNodeRows.map((row) => row.node_id));
   const nodes = (db.prepare(
@@ -318,7 +318,7 @@ function selectVisibleRelationships(ctx: BundleContext, selectedNodes: MatchedNo
     'SELECT e.edge_id FROM context_graph_evidence e ' +
     'JOIN source_segments s ON s.source_revision_id = e.source_revision_id AND s.segment_id = e.segment_id ' +
     'WHERE e.source_revision_id = ? AND e.edge_id IS NOT NULL ' +
-    'GROUP BY e.edge_id HAVING COUNT(*) > 0 AND MAX(s.ordinal) <= ?'
+    'GROUP BY e.edge_id HAVING COUNT(*) > 0 AND MIN(s.ordinal) <= ?'
   ).all(revisionId, knowledgeBoundary) as Array<{ edge_id: string }>;
   const visibleEdgeIds = new Set(visibleEdgeRows.map((row) => row.edge_id));
   const selectedIds = new Set(selectedNodes.map((item) => item.row.node_id));
