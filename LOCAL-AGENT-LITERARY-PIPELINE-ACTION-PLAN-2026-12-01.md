@@ -81,6 +81,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 验收：无静默漏审；输出截断和超时可检测；窗口调整不能以质量下降换取速度。
 
 - [ ] **P0.6 核对 PR #47 Structured Output 的运行时兼容性**
+  - 已完成静态验证接入：PR #53（`08e48b3`）增加 `check:structured -- --validate-only`，CI 会对文档初译、审校、文学分析、Context Graph 全量及分阶段 Schema 执行 AJV 编译；Local Agent Service tests、typecheck、离线 Schema 检查和仓库 CI 均通过。
+  - **仍未完成**：尚未用实际配置的 Workbuddy 模型执行 live smoke test，因此不能宣称 SDK / text-JSON fallback / 池化会话的 Provider 兼容性已验证。
   - 跑完整 `check:structured`、Local Agent Service tests、TypeScript typecheck 和仓库 CI。
   - 使用已配置的 Workbuddy 模型执行 opt-in live smoke test；覆盖 SDK、text-JSON fallback、OpenCode 实际路径。
   - 检查 AJV schema 对合法空值/可选 context_delta/动态 IDs/较长译文/多实体关系的兼容性。
@@ -147,8 +149,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 
 1. P0.1 与 P0.5 已在当前 main 核对为已有实现，并有对应 schema / policy 回归覆盖。
 2. P0.2 专名保护重构单独实施，避免与其他重构混在一起。
-3. P0.3 事实级时间边界和防剧透回归测试单独实施，这是 Context Graph 的核心数据语义变更。
-4. P0.4 调用观测与 P0.6 Structured Output 运行时兼容性核验并行补齐。
+3. P0.3 事实/属性/关系级时间边界已通过 PR #49、#52 合并；升级后的 Context Graph 需要重新分析旧项目。
+4. P0.4 调用观测已完成；P0.6 已完成离线 Schema 编译 CI，剩余实际 Workbuddy Provider smoke test。
 5. 再实施 P1.1–P1.6；先数据快照与版本一致性，再调度优化。
 6. 最后实施 P2；只有运行数据证明有收益才做进一步简化。
 
