@@ -1566,7 +1566,7 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
     'ON CONFLICT(source_revision_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',
   );
   for (const [key, value] of Object.entries({
-    narrativeStyle: 'Restrained close third-person narration.',
+    narrativeVoice: 'Restrained close third-person narration.',
     styleRegister: 'Measured literary prose.',
     styleRhythm: 'Long periodic sentences balanced with short beats.',
     styleDialogue: 'Dialogue remains understated.',
@@ -1605,7 +1605,7 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
     id: 'ownership-prior', text: 'Alice entered the archive.', contextPath: 'Chapter 1',
   }]);
 
-  assert.equal(brief.contextGraph.styleGuide.narrativeStyle, 'Restrained close third-person narration.');
+  assert.equal(brief.contextGraph.styleGuide.narrativeVoice, 'Restrained close third-person narration.');
   assert.deepEqual(brief.voiceContext.styleGuide, {},
     'the same original style guide must not be serialized a second time in VoiceContext');
   assert.deepEqual(brief.contextGraph.chapterSummaries.map((item) => item.chapter), ['Chapter 1']);
