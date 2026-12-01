@@ -30,7 +30,7 @@ export const DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT = [
   '虚构作品中的专名必须保留作品内部身份。即使它明显影射某个真实历史氏族、人物或地点，也不能用现实原型替换原文名称；目标语言应为源名称选择稳定译名，原型关系只用于理解背景。',
 ].join('\n');
 
-/** 模型结构化输出的 JSON Schema。改这里必须同步 v10 的 ANALYSIS 版本号，否则旧结果会被当成新格式读。 */
+/** 模型结构化输出的 JSON Schema。改这里必须同步 v11 的 ANALYSIS 版本号，否则旧结果会被当成新格式读。 */
 const schemaText = (maxLength: number, minLength = 0) => ({
   type: 'string',
   ...(minLength > 0 ? { minLength } : {}),
