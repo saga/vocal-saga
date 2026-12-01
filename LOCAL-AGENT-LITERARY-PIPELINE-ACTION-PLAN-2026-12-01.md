@@ -1,0 +1,192 @@
+# LOCAL-AGENT-LITERARY-PIPELINE-ACTION-PLAN-2026-12-01
+
+- 日期：2026-12-01
+- 范围：`vocal-saga/local-agent-service` 小说文学翻译链路
+- 依据：
+  - `LOCAL-AGENT-LITERARY-PIPELINE-ANALYSIS-2026-12-01.md`
+  - `LOCAL-AGENT-LITERARY-PIPELINE-REVIEW-2026-12-01.md`
+  - `LOCAL-AGENT-LITERARY-PIPELINE-REVISED-ANALYSIS-2026-12-01.md`
+  - `LOCAL-AGENT-LITERARY-PIPELINE-REVISED-ANALYSIS-REVIEW-2026-12-01.md`
+  - 最新已合并 PR #47：Tighten task-specific Structured Output schemas
+  - 前序相关 PR：#45（审校拆分）、#46（审校批次与采纳策略）
+
+## 1. 总体决策
+
+本轮目标不是重写翻译系统，也不是简单减少模型调用，而是修复已经确认的质量损耗和实现不一致，保留小说翻译真正需要的能力。
+
+必须遵守：
+1. **初译 Thinking 保持 enabled / low**。不得按修订分析中曾提出的方案改成 disabled；任何变更必须先有同一模型、同一批文本的对照证据和明确决策。
+2. 保留 Context Graph、原作风格资料、中文 Editorial Profile、动态 context_delta、专名一致性、断点续传、审校覆盖跟踪和可追溯修复 Run。
+3. 默认 medium 合并为一次完整双语文学审校，不得牺牲准确性、中文自然度、人物声音和文学节奏。
+4. 先验证真实代码和运行数据，再改架构；不把单次运行数据或报告中的推断直接当作已证实的系统事实。
+5. 每项修改都要有针对性回归测试；不能以“代码已提交”代替验收。
+
+## 2. PR #47 状态与遗留事项
+
+PR #47 已合并到 main（merge commit：`ccca4a5`）。它主要完成：
+- 对 Workbuddy SDK、Workbuddy text-JSON fallback、OpenCode 等结构化 Agent 响应增加 AJV 校验；
+- 将审校输出 schema 拆分为 accuracy、style、combined、Chinese-only 等任务类型；
+- 补全 Context Graph / literary analysis 的嵌套结构；
+- 对文学实体和关系声明增加当前输入片段的来源证据核验；
+- 加强 translation 与 Context Graph schema，并扩展 `check:structured`。
+
+PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成 medium 调用合并、专名保护重构、Context Graph 事实级时间边界、accepted 中文前文注入等事项。
+
+还需补充核对：
+- CI 与本地 `check:structured` 是否通过；Workbuddy live compatibility smoke test 是否实际执行。PR 描述将 live smoke test 标为 opt-in，不能把 schema 静态测试等同于真实模型兼容性验证。
+- 新 schema 的必填字段、数组约束、长度上限是否与真实模型输出和合法空结果兼容；AJV 校验失败后的错误分类、重试/降级路径是否明确。
+- `additionalProperties: false`、`minItems`、枚举和最大长度等约束，是否被各 Provider 的 Structured Output 实现一致支持；不能只验证 AJV 自身接受 schema。
+- schema 校验通过不代表语义完整：必须继续校验 reviewedIds、missingIds、动态 segment IDs、证据引用和每段覆盖情况。
+- PR #47 的 Cloudflare Preview 评论出现构建失败记录。需区分部署构建失败与 GitHub Actions / 单元测试结果，定位是否为本次变更引起；不能忽略，也不能未经日志核对就认定核心测试失败。
+
+## 3. Action Plan
+
+### P0 — 核心质量与正确性问题
+
+- [ ] **P0.1 medium 审校合并为一次完整双语文学审校**
+  - 核对当前 main 的实际调用路径、任务 Prompt 和 Schema。
+  - 将表达/风格与双语准确性重复覆盖的工作合并，统一检查误译、漏译、增译、指代、语序、翻译腔、人物声音、叙述视角和文学节奏。
+  - 保留逐段 reviewedIds / missingIds、findings、修订译文及失败状态；不得把结构化响应存在误判为所有段落已审。
+  - 验收：默认 medium 每个 review chunk 的计划/实际调用数符合设计；失败和缺失段不会被自动采纳；回归样本证明准确性与文学性覆盖没有下降。
+
+- [ ] **P0.2 专名保护改为语义约束，不再机械要求 marker 次数相等**
+  - 保留用户确认/项目确认规范译名的强约束。
+  - 允许中文自然省略、零主语、代词、简称等正常表达；原文出现次数不等于译文必须出现次数。
+  - 审校阶段必须能看到规范译名映射或等价明文信息，不能只面对不可理解的占位符。
+  - 重点核查 marker 丢失、重复、错配、重排、跨段替换、中文空格和标点恢复。
+  - 验收：同一人物重复出现时可自然省略；错误译名和规范译名漂移仍能被拦截；不会因合理省略触发整段无意义重译。
+
+- [ ] **P0.3 Context Graph 实施事实/属性/关系级时间边界**
+  - 不得用整个节点的 MAX(evidence ordinal) 决定节点是否可见，也不能简单改成 MIN。
+  - 每条事实、属性、别名、人物声音规则和关系分别保留证据及首次可见位置。
+  - 节点早期出现但后期才揭示的身份/关系，必须只在后续章节可见。
+  - 检查 chapter summary、自由文本描述、voice rules 等旁路是否泄漏未来信息。
+  - 恢复对翻译有用的 role、traits、significance、voice 和真实关系谓词，但必须受各自证据边界约束。
+  - 验收：覆盖身份反转、晚揭示亲属关系、晚出现别名、多证据部分早于边界、关系撤销、摘要未来信息泄漏等测试。
+
+- [ ] **P0.4 调用计划与真实执行观测一致**
+  - 分别记录 planned calls、actual calls、retry、fallback、cancelled calls；不要用硬编码的 reviewModelCallsPerBatch 代替真实事件。
+  - 按 Run / batch / task / provider / model 记录耗时、输入输出 Token、reasoning Token、cached Token（Provider 提供时）、超时及错误。
+  - 验收：plan.ready 仅表达计划；Run 完成后可从事件还原真实调用数，重试不会被隐藏或重复计数。
+
+- [ ] **P0.5 审校窗口自适应，不直接把固定段数调大**
+  - 以原文+译文字符/Token、上下文长度、预期结构化输出、对话连续性、Provider 限制和历史耗时决定 chunk。
+  - 长段落保持完整；必要时单段独立处理；任何拆分都保留 segment ID 与完整覆盖追踪。
+  - 用真实小说样本对比多个窗口，记录完整率、截断率、超时率、重试率、质量差异和总耗时。
+  - 验收：无静默漏审；输出截断和超时可检测；窗口调整不能以质量下降换取速度。
+
+- [ ] **P0.6 核对 PR #47 Structured Output 的运行时兼容性**
+  - 跑完整 `check:structured`、Local Agent Service tests、TypeScript typecheck 和仓库 CI。
+  - 使用已配置的 Workbuddy 模型执行 opt-in live smoke test；覆盖 SDK、text-JSON fallback、OpenCode 实际路径。
+  - 检查 AJV schema 对合法空值/可选 context_delta/动态 IDs/较长译文/多实体关系的兼容性。
+  - 对 schema-invalid、semantic-incomplete、provider-rejected 分别定义处理，不要一律重试整批。
+  - 验收：静态 schema、真实模型响应、AJV 校验、业务完整性校验均通过；记录尚未覆盖的 Provider。
+
+### P1 — 上下文连续性、调度与修复效率
+
+- [ ] **P1.1 为相邻前文补充已采纳中文译文**
+  - 只注入 accepted 且 source revision/hash 与当前源文一致的译文。
+  - 排除 provisional、待审、已拒绝、已被人工修改替换的旧版本。
+  - 只作为上下文，不增加当前待翻译 segment，不生成新的输出 ID。
+  - 设置长度上限并测试跨批人物称谓、叙述人称和语气连续性。
+
+- [ ] **P1.2 精简 TranslationBrief / VoiceContext 重复字段**
+  - 先建立字段级数据字典，区分原作事实、人物关系、原作风格、目标语表达偏好、局部上下文和用户约束。
+  - 对 styleGuide、chapterSummaries、entities、relationships、constraints 等重复注入项确定唯一归属。
+  - 不得把互补信息误删；Chinese Editorial Profile 不等同于原作 Style Guide，应保留其目标语侧职责。
+  - 验收：对同一批次记录精简前后 Prompt 内容与 Token，同时用固定回归语料比较翻译质量。
+
+- [ ] **P1.3 优化 Name Dependency Barrier**
+  - 用户确认/项目确认译名直接复用。
+  - 首次出现未确认名称可形成 provisional decision，但必须明确标记，不得冒充 confirmed。
+  - 后续审校确认后再升级；发生冲突时可追踪依赖批次并执行定点修复。
+  - 减少无候选批次的 barrier 等待，但不取消必要的一致性约束。
+
+- [ ] **P1.4 Quality Repair Run 复用父 Run 快照**
+  - 保留独立修复 Run、父子关联、来源版本、source hash、修复前后译文、findings 和应用状态。
+  - 复用父 Run 已验证的 Context Graph / glossary / brief 快照，只重跑受影响片段及必要邻近上下文。
+  - 防止旧结果覆盖用户在父 Run 之后的人工修改。
+  - 修复 findings.status / applicationStatus 与真实应用结果不一致的问题。
+  - 验收：单段修复不重复全书分析；失败可恢复；审计记录能解释每个状态转换。
+
+- [ ] **P1.5 优化 Chinese Editorial Profile 更新**
+  - 保留目标语言侧表达画像。
+  - 仅在 accepted 样本达到增量阈值、样本指纹变化或用户明确要求时更新。
+  - 小范围质量修复不重复触发全书 Profile 分析；Profile 更新不阻塞翻译采纳。
+  - 用户明确修改的 Profile 优先级高于模型自动归纳。
+
+- [ ] **P1.6 核查 strong 中文审校的职责边界**
+  - 对 chineseEditorial、styleReview(voice) 和 accuracyReview 的 Prompt、输入、Schema、findings 做职责矩阵。
+  - 只有确认职责重叠且回归测试证明无质量损失后，才合并调用。
+  - 双语准确性终审不能被中文单语编辑替代；不得为追求调用数而删掉独有检查。
+
+### P2 — 长期清理与成本优化
+
+- [ ] **P2.1 context_delta 精简评估**
+  - 保留新术语、别名、实体、人物关系和状态变化等长篇小说必要增量。
+  - 依据实际存储利用率、错误率和 Token 占用决定是否缩减字段，不预先退化为仅 new_terms。
+
+- [ ] **P2.2 Prompt Cache 观测与排序优化**
+  - 记录静态前缀指纹、动态段长度和 Provider cache read/write usage。
+  - 先证明缓存未命中的原因，再调整静态/动态内容排序；不把缓存命中率单独当作质量指标。
+
+- [ ] **P2.3 bookScan 索引和存储优化**
+  - 测量索引构建时间、SQLite 查询、存储体积和复用率后再优化。
+  - 不为了减少预处理调用而删除对人物/关系/风格有实际贡献的分析。
+
+- [ ] **P2.4 清理遗留 literaryAnalysis / literaryVoiceStabilize**
+  - 全面检索 API、UI、任务队列、持久化记录和兼容调用方。
+  - 确认迁移路径和历史数据兼容后再删除；未确认前不做破坏性清理。
+
+## 4. 建议实施顺序与依赖
+
+1. 先完成 P0.6 的 PR #47 运行时验证，建立当前 main 的可信基线。
+2. P0.1、P0.4、P0.5 一组实施：审校任务契约、窗口策略和观测需要一起验证。
+3. P0.2 单独实施：专名保护涉及初译、审校、恢复和验收，避免与其他重构混在一起。
+4. P0.3 单独实施：事实级时间边界和防剧透回归测试是 Context Graph 的核心数据语义变更。
+5. 再实施 P1.1–P1.6；先数据快照与版本一致性，再调度优化。
+6. 最后实施 P2；只有运行数据证明有收益才做进一步简化。
+
+## 5. 全局回归语料与验收指标
+
+建立固定、可重复的小说回归样本，至少包含：
+- 多人物连续对白、说话人切换、代词与零主语；
+- 同一人名高频重复、昵称/简称、用户指定规范译名；
+- 身份反转、晚揭示亲属关系、别名后置出现；
+- 长段叙述、嵌套从句、文学修辞、潜台词；
+- 跨批次称谓、人物声音、叙述视角和节奏连续性；
+- 已采纳中文前文、人工改写版本与 source revision 变化；
+- 审校超时、部分失败、缺失 ID、输出截断、重试和修复 Run 恢复。
+
+每轮改造都比较：
+- 准确性：误译、漏译、增译、指代错误；
+- 文学性：中文自然度、人物声音、叙述节奏、翻译腔；
+- 一致性：专名、称谓、关系和跨批衔接；
+- 完整性：review coverage、missing IDs、schema failures；
+- 效率：真实调用数、重试数、各阶段耗时、Token 与缓存；
+- 可恢复性：中断恢复、部分失败、人工修改保护和审计状态。
+
+质量指标不得只用“调用次数下降”或“Token 下降”代表成功。核心门槛是准确性、文学性和一致性不退化，且完整性与可恢复性保持。
+
+## 6. 暂不采纳的做法
+
+- 不关闭初译 Thinking；当前基线为 enabled / low。
+- 不删除 Context Graph 或把人物关系简化成无语义关联。
+- 不删除 Chinese Editorial Profile。
+- 不取消双语准确性审校。
+- 不取消规范译名保护或首次名称决策约束。
+- 不把所有审校固定扩大为某个段落数。
+- 不将所有失败都通过整批重试解决。
+- 不清理遗留分析 API，除非调用方和数据迁移已核实。
+
+## 7. 完成定义
+
+只有同时满足以下条件，相关 Action 才能标记完成：
+1. 代码实现已合并到 main。
+2. 针对性单元/集成回归测试通过。
+3. Local Agent Service typecheck 与必要的仓库 CI 通过。
+4. 对需要模型参与的路径，完成真实 Provider smoke test 或明确记录未执行及原因。
+5. 运行日志能验证调用数、审校覆盖、失败恢复和关键质量行为。
+6. 更新相关架构文档，保证文档描述与实际代码一致。
+
+本计划是待执行清单，不表示 P0/P1/P2 已经实施。
