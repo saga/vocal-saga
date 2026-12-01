@@ -70,6 +70,8 @@ export interface CreateProjectInput {
  */
 export interface CreateRunInput {
   promptRevisionId?: string;
+  /** Pin an exact historical memory revision (including explicit null) for repair/replay runs. */
+  literaryMemoryRevisionId?: string | null;
   prompt?: ProjectPrompt;
   parentRunId?: string;
   scope?: { type?: 'all' | 'stale' | 'failed' | 'ids' | 'chapter'; ids?: string[]; chapter?: string };

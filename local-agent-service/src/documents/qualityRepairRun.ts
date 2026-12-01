@@ -51,6 +51,16 @@ export function createQualityRepairRun(
   const wantedFindings = new Set(selectedFindingIds);
   const selectedFindings = (report.findings || []).filter((finding: any) => wantedFindings.has(finding.findingId));
   const parentRunId = options.parentRunId || report.runId || undefined;
+  const parentRun = parentRunId
+    ? db.prepare(
+        'SELECT source_revision_id, prompt_revision_id, literary_memory_revision_id, translation_mode, status ' +
+        'FROM translation_runs WHERE run_id = ?',
+      ).get(parentRunId) as any
+    : null;
+  if (parentRunId && !parentRun) fail('找不到质量修复对应的父运行：' + parentRunId, 404);
+  if (parentRun && parentRun.source_revision_id !== currentSourceRevisionId) {
+    fail('父运行绑定的原文版本已变化，不能创建质量修复运行。', 409);
+  }
 
   // 自动修复刻意比手工修复更窄：只应用确定性的「缺译文」发现，
   // 且只针对原本属于那个已完成父 Run 的片段。
@@ -109,7 +119,12 @@ export function createQualityRepairRun(
       ids: selected,
       ...(options.automatic ? { automation: { kind: 'quality-audit-repair', pass: 1 } } : {}),
     },
-    ...(parentRunId ? { parentRunId } : {}),
+    ...(parentRunId ? {
+      parentRunId,
+      // 返工必须重现父 Run 的执行配置，不得偷偷读取当前最新 Prompt / Voice Bible。
+      promptRevisionId: String(parentRun.prompt_revision_id),
+      literaryMemoryRevisionId: parentRun.literary_memory_revision_id || null,
+    } : {}),
   });
   store.appendEvent(projectId, run.runId, 'quality-repair.planned', {
     auditId, parentRunId: parentRunId || null, segmentIds: selected,

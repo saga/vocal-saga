@@ -310,7 +310,52 @@ export async function prepareRunExecution(
       policy: 'narrow-context-preserve-memory-and-one-accuracy-review',
     });
   }
-  const batches = buildBatches(items, context.run.translationMode === 'literary', strategy);
+  const parentBriefSnapshots = Array.isArray(context.parentBriefSnapshots)
+    ? context.parentBriefSnapshots.filter((snapshot: any) =>
+        snapshot?.sourceRevisionId === context.run.sourceRevisionId &&
+        snapshot?.promptRevisionId === context.run.promptRevisionId &&
+        (snapshot?.memoryRevisionId || null) === (context.run.literaryMemoryRevisionId || null) &&
+        snapshot?.brief && Array.isArray(snapshot.sourceSegmentIds))
+    : [];
+  let batches: TranslationItem[][];
+  if (context.run.parentRunId && parentBriefSnapshots.length) {
+    // Repair batches must not cross parent Brief boundaries. This makes the snapshot
+    // lookup deterministic even when the selected repair scope is much narrower
+    // than the original run or current adaptive batch settings have changed.
+    const groups: Array<{ parentBatchIndex: number | null; items: TranslationItem[] }> = [];
+    for (const item of items) {
+      const snapshot = parentBriefSnapshots.find((candidate: any) =>
+        candidate.sourceSegmentIds.includes(item.id));
+      const parentBatchIndex = snapshot ? Number(snapshot.batchIndex) : null;
+      const last = groups[groups.length - 1];
+      if (!last || last.parentBatchIndex !== parentBatchIndex) {
+        groups.push({ parentBatchIndex, items: [item] });
+      } else {
+        last.items.push(item);
+      }
+    }
+    batches = groups.flatMap((group) =>
+      buildBatches(group.items, context.run.translationMode === 'literary', strategy));
+    store.appendEvent(projectId, runId, 'quality-repair.parent-context.partitioned', {
+      parentRunId: context.run.parentRunId,
+      parentBriefCount: parentBriefSnapshots.length,
+      inheritedSegmentCount: groups.filter((group) => group.parentBatchIndex !== null)
+        .reduce((total, group) => total + group.items.length, 0),
+      fallbackSegmentCount: groups.filter((group) => group.parentBatchIndex === null)
+        .reduce((total, group) => total + group.items.length, 0),
+      parentBatchIndexes: Array.from(new Set(groups.map((group) => group.parentBatchIndex).filter((value) => value !== null))),
+      note: 'Repair batches are partitioned by immutable parent TranslationBrief; uncovered segments use pinned parent Prompt/Memory and rebuild context.',
+    });
+  } else {
+    batches = buildBatches(items, context.run.translationMode === 'literary', strategy);
+    if (context.run.parentRunId) {
+      store.appendEvent(projectId, runId, 'quality-repair.parent-context.unavailable', {
+        parentRunId: context.run.parentRunId,
+        reason: 'no-compatible-parent-brief-snapshot',
+        fallback: 'rebuild-from-parent-pinned-prompt-memory-and-current-source-revision',
+      });
+    }
+  }
 
   // 审校强度只在文学模式下有意义；技术模式本来就不审校。
   const reviewStrength = context.run.translationMode === 'literary' && context.run.reviewEnabled

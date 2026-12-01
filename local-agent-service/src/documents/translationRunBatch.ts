@@ -76,8 +76,20 @@ export async function processBatch(
   const precedingSegments = batchContext.run.translationMode === 'literary' && batch[0] && scope.strategy.precedingContextSegments > 0
     ? store.getPrecedingSegments(projectId, runId, batch[0].id, scope.strategy.precedingContextSegments) as TranslationItem[]
     : [];
+  const inheritedParentBrief = batchContext.run.parentRunId &&
+    Array.isArray(batchContext.parentBriefSnapshots)
+    ? batchContext.parentBriefSnapshots.find((snapshot: any) =>
+        snapshot?.sourceRevisionId === batchContext.run.sourceRevisionId &&
+        snapshot?.promptRevisionId === batchContext.run.promptRevisionId &&
+        (snapshot?.memoryRevisionId || null) === (batchContext.run.literaryMemoryRevisionId || null) &&
+        snapshot?.brief &&
+        Array.isArray(snapshot.sourceSegmentIds) &&
+        batchIds.every((id) => snapshot.sourceSegmentIds.includes(id)))
+    : null;
   const translationBrief = batchContext.run.translationMode === 'literary'
-    ? buildTranslationBrief(batchContext, batch, precedingSegments)
+    ? inheritedParentBrief
+      ? inheritedParentBrief.brief as TranslationBrief
+      : buildTranslationBrief(batchContext, batch, precedingSegments)
     : null;
   if (translationBrief) {
     const snapshotSaved = store.saveTranslationBriefSnapshot(
@@ -89,8 +101,14 @@ export async function processBatch(
       });
       return;
     }
-    store.appendEvent(projectId, runId, 'translation-brief.ready', {
+    store.appendEvent(projectId, runId, inheritedParentBrief ? 'translation-brief.inherited' : 'translation-brief.ready', {
       batchIndex, ...summarizeTranslationBrief(translationBrief),
+      ...(inheritedParentBrief ? {
+        parentRunId: batchContext.run.parentRunId,
+        parentBatchIndex: inheritedParentBrief.batchIndex,
+        parentContextHash: inheritedParentBrief.contextHash,
+        parentSourceSegmentIds: inheritedParentBrief.sourceSegmentIds,
+      } : {}),
     });
   }
   if (!store.markRunSegments(projectId, runId, batchIds, 'running')) {

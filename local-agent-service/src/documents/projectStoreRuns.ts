@@ -29,14 +29,30 @@ export function createRun(store: DocumentProjectStore, projectId: string, input:
       ? db.prepare('SELECT * FROM prompt_revisions WHERE prompt_revision_id = ?').get(input.promptRevisionId)
       : db.prepare('SELECT * FROM prompt_revisions ORDER BY created_at DESC, rowid DESC LIMIT 1').get();
   if (!promptRow) throw Object.assign(new Error('找不到指定 Prompt 版本'), { status: 404 });
+  const parentRunSnapshot = input.parentRunId
+    ? db.prepare('SELECT source_revision_id, prompt_revision_id, literary_memory_revision_id, run_fingerprint FROM translation_runs WHERE run_id = ?').get(input.parentRunId) as any
+    : null;
   if (input.parentRunId) {
-    const parent = db.prepare('SELECT source_revision_id FROM translation_runs WHERE run_id = ?').get(input.parentRunId) as { source_revision_id?: string } | undefined;
-    if (!parent) throw Object.assign(new Error('找不到返工的父运行：' + input.parentRunId), { status: 404 });
-    if (parent.source_revision_id !== sourceRevisionId) {
+    if (!parentRunSnapshot) throw Object.assign(new Error('找不到返工的父运行：' + input.parentRunId), { status: 404 });
+    if (parentRunSnapshot.source_revision_id !== sourceRevisionId) {
       throw Object.assign(new Error('返工的父运行与当前来源版本不同，不能建立关联。'), { status: 409 });
     }
   }
-  const currentMemory = store.getCurrentLiteraryMemory(projectId);
+  const currentMemory = input.literaryMemoryRevisionId !== undefined
+    ? (() => {
+        if (!input.literaryMemoryRevisionId) {
+          return { memoryRevisionId: null, fingerprint: null, memory: sanitizeProjectLiteraryMemory({}) };
+        }
+        const row = db.prepare('SELECT memory_revision_id, fingerprint, memory_json FROM literary_memory_revisions WHERE memory_revision_id = ?')
+          .get(input.literaryMemoryRevisionId) as any;
+        if (!row) throw Object.assign(new Error('找不到指定文学记忆版本：' + input.literaryMemoryRevisionId), { status: 404 });
+        return {
+          memoryRevisionId: row.memory_revision_id,
+          fingerprint: row.fingerprint,
+          memory: parseJson(row.memory_json, sanitizeProjectLiteraryMemory({})),
+        };
+      })()
+    : store.getCurrentLiteraryMemory(projectId);
   const literaryMemoryRevisionId = currentMemory.memoryRevisionId as string | null;
   const config = parseJson<any>(promptRow.config_json, {});
   const scope = input.scope || { type: 'stale' };
@@ -68,7 +84,8 @@ export function createRun(store: DocumentProjectStore, projectId: string, input:
   const failedIds = new Set(failedRows.map((row) => row.segment_id));
   const idSet = new Set((scope.ids || []).map(String));
   const chapter = (scope.chapter || '').trim();
-  const runFingerprint = store.makeRunFingerprint(projectId, sourceRevisionId, promptRow, config, currentMemory.fingerprint || null);
+  const runFingerprint = parentRunSnapshot?.run_fingerprint ||
+    store.makeRunFingerprint(projectId, sourceRevisionId, promptRow, config, currentMemory.fingerprint || null);
   // 根据 scope 类型筛选本次 Run 需要翻译的片段：all 全部、ids 指定、chapter 章节、failed 失败重试、stale 过期重译。
   const selected = currentSegments.filter((segment) => {
     if (scopeType === 'all') return true;
@@ -94,8 +111,14 @@ export function createRun(store: DocumentProjectStore, projectId: string, input:
     // 悄悄钉住过期的项目状态。
     const lockedSource = db.prepare("SELECT value FROM project_meta WHERE key = 'current_source_revision_id'").get() as { value?: string } | undefined;
     const lockedMemory = db.prepare("SELECT value FROM project_meta WHERE key = 'current_literary_memory_revision_id'").get() as { value?: string } | undefined;
-    if (lockedSource?.value !== sourceRevisionId || (lockedMemory?.value || null) !== literaryMemoryRevisionId) {
+    if (lockedSource?.value !== sourceRevisionId ||
+        (input.literaryMemoryRevisionId === undefined && (lockedMemory?.value || null) !== literaryMemoryRevisionId)) {
       throw Object.assign(new Error('创建运行期间原文或文学记忆已更新；请基于最新项目状态重新提交运行。'), { status: 409 });
+    }
+    if (input.literaryMemoryRevisionId && !db.prepare(
+      'SELECT 1 FROM literary_memory_revisions WHERE memory_revision_id = ?',
+    ).get(input.literaryMemoryRevisionId)) {
+      throw Object.assign(new Error('指定的父运行文学记忆版本已不存在，不能创建修复运行。'), { status: 409 });
     }
     if (!input.prompt && !input.promptRevisionId) {
       const lockedPrompt = db.prepare('SELECT prompt_revision_id FROM prompt_revisions ORDER BY created_at DESC, rowid DESC LIMIT 1').get() as { prompt_revision_id?: string } | undefined;
@@ -343,18 +366,35 @@ export function getRunContext(store: DocumentProjectStore, projectId: string, ru
     : legacyMemory
       ? sanitizeProjectLiteraryMemory(legacyMemory)
       : sanitizeProjectLiteraryMemory({});
+  const parentBriefSnapshots = run.parent_run_id
+    ? (db.prepare(
+        'SELECT batch_index, source_revision_id, prompt_revision_id, memory_revision_id, brief_hash, brief_chars, source_segment_ids_json, brief_json ' +
+        'FROM translation_briefs WHERE run_id = ? ORDER BY batch_index',
+      ).all(run.parent_run_id) as any[]).map((row) => ({
+        batchIndex: Number(row.batch_index),
+        sourceRevisionId: row.source_revision_id,
+        promptRevisionId: row.prompt_revision_id,
+        memoryRevisionId: row.memory_revision_id || null,
+        contextHash: row.brief_hash,
+        contextChars: Number(row.brief_chars || 0),
+        sourceSegmentIds: parseJson(row.source_segment_ids_json, []),
+        brief: parseJson(row.brief_json, {}),
+      }))
+    : [];
   return {
     project,
     memoryRevisionId: memoryRow?.memory_revision_id || null,
     memory,
     run: {
       runId: run.run_id, sourceRevisionId: run.source_revision_id, promptRevisionId: run.prompt_revision_id,
+      parentRunId: run.parent_run_id || null,
       literaryMemoryRevisionId: run.literary_memory_revision_id || null,
       status: run.status, scope: parseJson(run.scope_json, {}), runFingerprint: run.run_fingerprint,
       provider: run.provider, model: run.model, sourceLang: run.source_lang, targetLang: run.target_lang,
       translationMode: run.translation_mode, reviewEnabled: Boolean(run.review_enabled),
     },
     prompt: prompt ? store.publicPrompt(prompt) : null,
+    parentBriefSnapshots,
   };
 }
 
