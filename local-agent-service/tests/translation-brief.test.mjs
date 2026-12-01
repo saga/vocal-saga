@@ -1571,9 +1571,9 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
     styleRhythm: 'Long periodic sentences balanced with short beats.',
     styleDialogue: 'Dialogue remains understated.',
     styleDiction: 'Concrete verbs and restrained modifiers.',
-    styleRules: JSON.stringify(['Preserve the restrained narrative distance.']),
-    styleAvoid: JSON.stringify([]),
-  })) setMeta.run(currentSourceRevisionId, key, value, now);
+    styleRules: ['Preserve the restrained narrative distance.'],
+    styleAvoid: [],
+  })) setMeta.run(currentSourceRevisionId, key, JSON.stringify(value), now);
   db.prepare(
     'UPDATE context_graph_chapters SET summary = ?, summary_kind = ?, segment_ids_json = ?, updated_at = ? ' +
     'WHERE source_revision_id = ? AND chapter_key = ?',
