@@ -166,8 +166,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 
 - [ ] **P2.4 清理遗留 literaryAnalysis / literaryVoiceStabilize**
   - 现状核查：`longTaskRoutes.ts` 仍注册 `POST /api/translate/document/literary/analyze` 并调用 `runLiteraryAnalysis`；`literaryAnalysis.ts` 仍调用 `stabilizeVoiceAnalysis`；`localApiRoutes.ts` 仍输出 literaryAnalysis Prompt preview。
-  - 已核实真实客户端调用：`saga/fanyi-extension/src/entrypoints/document/useDocumentTranslation.ts` 的 `analyzeLiteraryChapterViaLocalAgent` 仍 POST 此 endpoint；`src/__tests__/documentTranslation.test.ts` 有全书预分析、逐章分析和记忆合并回归；`docs/ebook-literary-translation.md` 仍将其列为 EPUB/PDF 文学工作流 API。不是只有服务端自引用或死代码。
-  - 因此当前不能删除 route、`runLiteraryAnalysis` 或 `stabilizeVoiceAnalysis`。它们仍承担书籍级实体、关系、章节摘要和人物声音记忆的增量分析；项目式 Context Graph 工作流能否完整替代旧 `LiteraryBookMemory` 契约尚未验证。
+  - 在 `fanyi-extension` 中找到旧 composable 函数和直接调用它的单测，但进一步核对 `App.vue` 后确认：当前 UI 的 Local Agent 模式走 Project Workspace；非 Local Agent 模式下 `useDocumentTranslation.run()` 会拒绝文学模式。因此旧 endpoint 当前没有 main 分支 UI 的可达文学翻译调用路径，测试直接调用 composable 不代表生产调用。
+  - 服务端仍注册旧 endpoint，旧扩展版本是否仍会调用尚未通过发布版本/运行日志核实；因此先隔离当前仓库中的不可达调用分支，再决定 endpoint 是保留 deprecated stub 还是删除。不能把“当前 UI 不调用”扩大成“所有已发布客户端都不调用”。
   - 已完成迁移差异分析文档：`LOCAL-AGENT-LITERARY-MEMORY-MIGRATION-ANALYSIS-2026-12-02.md`。逐项比较 entities / relationships / styleGuide / chapterSummaries / characterVoices / relationshipVoiceRules / voiceAnchors / recentExamples / rejectedItems / openQuestions / Chinese Editorial Profile；确认 voiceAnchors 与结构化 relationshipVoiceRules 暂无一等图谱等价项，且阅读器 IndexedDB 快照与 Project Agent source revision 生命周期不同。
   - 进一步核查发现：当前 `fanyi-extension/src/entrypoints/document/App.vue` 在 `documentUseLocalAgent=true` 时始终走 Project Workspace；关闭 Local Agent 时，`useDocumentTranslation.run()` 又会拒绝 `literaryMode=true`。因此旧 endpoint 在当前 App UI 没有可达的文学翻译调用路径，只有 composable 内遗留代码与直接调用它的旧单测仍引用该 API。
   - `sessionStore.ts` 明确限定 IndexedDB 为 non-Local-Agent compatibility path；Local Agent Workspace 的原文、译文、LiteraryMemory、Context Graph 和 reader-session pointer 由服务端拥有。之前拟定的“迁移 Local Agent LiteraryBookMemory IndexedDB 快照”不是当前架构所需工作，已从方案中移除。
