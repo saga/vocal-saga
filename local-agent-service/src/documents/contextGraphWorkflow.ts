@@ -7,7 +7,7 @@
  * 所以样本文本不必重发）。
  * 已完成工作的权威来源是 SQLite 检查点，不是模型会话。
  */
-export const CONTEXT_GRAPH_WORKFLOW_VERSION = 'context-graph-workflow-v2-canonical-entity-quality';
+export const CONTEXT_GRAPH_WORKFLOW_VERSION = 'context-graph-workflow-v3-attribute-evidence';
 
 /** 分阶段分析的阶段定义（id、展示名、说明）。数组顺序即波次内的默认执行顺序。 */
 export const CONTEXT_GRAPH_WORKFLOW_STAGES = [
@@ -81,8 +81,8 @@ const STAGE_INSTRUCTIONS: Record<ContextGraphWorkflowStageId, string> = {
   ].join('\n'),
   characters: [
     '只完成人物识别。交叉核对 scan hints 的高频名称、跨章节出现情况、早中晚段样本和对白线索；不要仅凭统计线索造成人物。',
-    '人物需要稳定 name、aliases、目标语言 suggestedTranslation、role、traits、voice 和可核验 evidence。无法确定的属性应保守描述；没有合格证据的候选不要输出。',
-    'voice 应描述可观察的措辞、句法、礼貌、语气和表达习惯，不要用人物身份刻板印象替代文本证据。只返回 characters 字段。',
+    '人物需要稳定 name、aliases、目标语言 suggestedTranslation、role、traits、voice 和可核验 evidence。另用 attributeEvidence 为 role、每一项 trait、每一项 voice 分别提供 {attribute,value,evidence}；evidence 必须逐条引用本次样本中直接支持该属性的原文。不得用人物整体 evidence 代替属性证据；没有独立证据的属性不提供 attributeEvidence。',
+    'voice 应描述可观察的措辞、句法、礼貌、语气和表达习惯，不要用人物身份刻板印象替代文本证据。每项 role/trait/voice 的 attributeEvidence.value 必须与对应字段值完全一致；数组字段逐项提供。只返回 characters 字段。',
   ].join('\n'),
   entities: [
     '只完成非人物、且确有跨章一致性价值的命名实体识别，例如虚构氏族/王朝/派系、专有组织、人物相关组织、作品、特殊物件和有专属含义的术语。不要把普通名词、通用头衔、常见国名/语言名/民族称谓、度量单位或词汇例句塞进全书实体表；这些由普通翻译处理。',
@@ -90,11 +90,11 @@ const STAGE_INSTRUCTIONS: Record<ContextGraphWorkflowStageId, string> = {
     '对高频或跨章节反复出现的非人物名称，比较早/中/晚样本中的称呼、上下文和类别词，判断是同一实体的表面变体、别名，还是不同实体；有歧义时保留独立节点并写入 openQuestions，不要仅凭词面相似合并。',
     '一条 entity 只能有一个 canonical name 和一个 target。不得把同一语义场中的多个词、国家或语言名称合成一个实体。不要输出斜杠清单、逗号清单或括号注释形式的目标译名。若名称的作品专属意义不清楚，宁可不输出实体，也不要把常见词永久化。',
     '必须覆盖重要虚构专名，包括虚构家族/宗族/氏族/王朝/派系。虚构专名不得被归化成其现实历史原型或相似名称；现实原型不是源文别名，不能写入 aliases。suggestedTranslation 是本书本次运行的预选规范译名，不是已获用户确认的全局事实。',
-    '实体需要稳定 name、aliases、规范 kind、significance、suggestedTranslation 和可核验 evidence。significance 应用简短、来自原文的身份/作用描述区分同名对象，并说明它与剧情、人物或组织的关系；不要写成百科式猜测。目标译名必须是目标语言中完整、自然的单一名称；中文人名不得出现不合理的拉丁字母/汉字混排（如 achi子），不得保留源词片段、清单分隔符或解释性括注。默认不把单次普通词汇登记为概念；只有在原文证据支持其跨章节具有作品专属含义时，才可附 bookSpecificMeaning=true，并在 significance 中具体说明；常见国名、语言名、普通宗教通名不得仅靠该标记绕过反复出现和意义证据要求。证据不足时 target 留空，不得猜测。只返回 entities 字段。',
+    '实体需要稳定 name、aliases、规范 kind、significance、suggestedTranslation 和可核验 evidence。significance 应用简短、来自原文的身份/作用描述区分同名对象，并说明它与剧情、人物或组织的关系；不要写成百科式猜测。目标译名必须是目标语言中完整、自然的单一名称；中文人名不得出现不合理的拉丁字母/汉字混排（如 achi子），不得保留源词片段、清单分隔符或解释性括注。默认不把单次普通词汇登记为概念；只有在原文证据支持其跨章节具有作品专属含义时，才可附 bookSpecificMeaning=true，并在 significance 中具体说明；常见国名、语言名、普通宗教通名不得仅靠该标记绕过反复出现和意义证据要求。证据不足时 target 留空，不得猜测。用 attributeEvidence 为 kind、significance 分别提供 {attribute,value,evidence}；每条证据必须直接支持该属性，value 必须与字段值完全一致。不得复用实体整体 evidence 代替属性证据。只返回 entities 字段。',
   ].join('\n'),
   relationships: [
     '只识别由样本文本直接支持的人物/实体关系。优先复用之前阶段已经识别的规范 name；from/to 必须能在人物或实体清单中精确对应。',
-    '每条关系都必须给出可核验 evidence。区分亲属、上下级、所属、拥有、地点关联等类型；不要基于常识推断关系，不要输出自环或只有猜测的关系。只返回 relationships 字段。',
+    '每条关系都必须给出可核验 evidence。区分亲属、上下级、所属、拥有、地点关联等类型；不要基于常识推断关系，不要输出自环或只有猜测的关系。用 attributeEvidence 为 kind、description、voiceRule 分别提供 {attribute,value,evidence}；value 必须与对应字段完全一致，证据必须直接支持该关系属性。只返回 relationships 字段。',
   ].join('\n'),
   chapters: [
     '只完成章节摘要和 openQuestions。chapter 必须与本次原文样本对应的章节标题完全匹配；摘要只概括可见证据，不得推测结局或使用未出现的后文信息。',
