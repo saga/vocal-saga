@@ -115,6 +115,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - PR #55 新增集成回归：首批出现 Tennent 时，首批与无关批次仍可并发，后续再次出现 Tennent 的批次进入下一波；普通/unknown kind 不触发全局屏障。已有代码同时验证首用候选必须在审校后的候选译文中仍存在，用户确认快照优先于 provisional；Run 结束后只回校非用户确认记忆，不改写已采纳正文。
 
 - [ ] **P1.4 Quality Repair Run 复用父 Run 快照**
+  - 现状核查：`createQualityRepairRun` 只传 `parentRunId`；`createRun` 会重新锁定当前 Prompt / LiteraryMemory revision，并未复用父 Run 的 TranslationBrief 快照。已有保护覆盖 source revision、accepted translation snapshot、父 Run 范围和人工采纳不覆盖新手工修改；但“父 Run 快照复用”仍未实现。
+  - 下一步需设计按片段/原文 hash 定位父 Run 的 Brief 快照，避免直接复制 batch_index（返工批次边界可能不同）；同时锁定父 Run 的 Prompt / Memory revision，并定义父 Run 后用户编辑与旧快照的冲突处理。
   - 保留独立修复 Run、父子关联、来源版本、source hash、修复前后译文、findings 和应用状态。
   - 复用父 Run 已验证的 Context Graph / glossary / brief 快照，只重跑受影响片段及必要邻近上下文。
   - 防止旧结果覆盖用户在父 Run 之后的人工修改。
