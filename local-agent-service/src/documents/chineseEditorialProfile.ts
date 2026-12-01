@@ -319,6 +319,23 @@ export function shouldDeferIncrementalProfileRefresh(
 }
 
 /**
+ * 用户明确拒绝或亲自维护的档案不应再触发自动模型分析。
+ * 新原文 revision 可以重新建立档案；同一 revision 内用户状态始终优先。
+ */
+export function profileRefreshSkipReason(
+  profile: Record<string, any> | null | undefined,
+  revisionId: string,
+): string | null {
+  if (!profile || profile.sourceRevisionId !== revisionId) return null;
+  if (profile.status === 'rejected') return 'user-rejected-profile-remains-disabled';
+  if (profile.status === 'confirmed' &&
+      ['user-modified', 'user-confirmed'].includes(String(profile.confirmationSource || ''))) {
+    return 'user-managed-profile-has-priority';
+  }
+  return null;
+}
+
+/**
  * 已采纳样本没变就不必再调模型：同指纹的生效档案、同指纹的待采纳更新、或同指纹同版本号的候选档案，
  * 都视为「本次分析不会产生新信息」。
  */
@@ -330,6 +347,15 @@ function isProfileRefreshRedundant(
   sampleFingerprint: string,
 ): boolean {
   const existing = store.getCurrentLiteraryMemory(projectId).memory.chineseEditorialProfile;
+  const userStateSkipReason = profileRefreshSkipReason(existing, revisionId);
+  if (userStateSkipReason) {
+    store.appendEvent(projectId, runId, 'chinese-editorial-profile.skipped', {
+      reason: userStateSkipReason,
+      profileFingerprint: existing?.sampleFingerprint || null,
+      confirmationSource: existing?.confirmationSource || null,
+    });
+    return true;
+  }
   if (existing?.status === 'confirmed' && existing.sourceRevisionId === revisionId &&
       (existing.sampleFingerprint === sampleFingerprint ||
        existing.pendingUpdate?.sampleFingerprint === sampleFingerprint)) {
