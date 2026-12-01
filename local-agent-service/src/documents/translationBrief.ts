@@ -158,9 +158,10 @@ export function buildTranslationBrief(
   );
   graph = runNameDecisionDiagnostics.graph;
   applyStyleGuide(graph, temporalMemory);
-  // Context Graph 的章节顺序由源文片段顺序推出，因此它就是权威边界。
-  // 章节对不上时不要退而使用只存在于记忆里的摘要。
-  voiceContext.chapterSummaries = graph && chapterPath ? graph.chapterSummaries : [];
+  // Context Graph 是本次 TranslationBrief 的章节摘要与原作 Style Guide 唯一投影位置。
+  // VoiceContext 保留人物声音、中文 Editorial Profile、锚点与译例；不要把同一份摘要/文风正文再序列化一次。
+  if (graph && chapterPath) voiceContext.chapterSummaries = [];
+  if (graph && (graph as any).styleGuideReady) voiceContext.styleGuide = {};
 
   const brief: TranslationBrief = {
     version: 1,
