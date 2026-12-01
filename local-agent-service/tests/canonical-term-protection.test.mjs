@@ -114,13 +114,14 @@ test('canonical markers allow natural omission but reject invented duplicate occ
   assert.equal(merged[0].actual, 1);
 });
 
-test('marker reminder repeats the batch markers with their required occurrence counts', () => {
+test('marker reminder identifies protected names without requiring mechanical repetition', () => {
   const protections = buildCanonicalTermProtections(items, conflictingMappings);
   const masked = [maskCanonicalTermText(items[0].text, protections)];
 
   const reminder = buildCanonicalMarkerReminder(masked, protections);
-  assert.match(reminder, /标记校验/);
-  assert.ok(reminder.includes(protections[0].marker + '×2'), '必须给出本批实际的标记与次数');
+  assert.match(reminder, /规范译名提示/);
+  assert.ok(reminder.includes(protections[0].marker + '×2'), '提示中给出源文出现次数供模型理解名称映射范围');
+  assert.match(reminder, /可以省略重复人名/);
 
   // 没有保护项、或本批压根没出现标记时不加噪音
   assert.equal(buildCanonicalMarkerReminder(masked, []), '');
