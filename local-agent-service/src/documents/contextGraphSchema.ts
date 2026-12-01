@@ -17,7 +17,7 @@ export type Segment = { id: string; ordinal: number; text: string; kind: string;
 export type Evidence = { segmentId: string; quote: string };
 
 /** 只有当持久化的图谱结构或分析语义需要整本重新分析时，才动这个版本号。 */
-export const CONTEXT_GRAPH_ANALYSIS_VERSION = 'context-graph-v10-default-adoption';
+export const CONTEXT_GRAPH_ANALYSIS_VERSION = 'context-graph-v11-attribute-evidence';
 
 /**
  * 全书分析的系统提示词。四条约束分别对应：只建模不翻译、区分事实与推断、
@@ -48,6 +48,14 @@ const contextEvidence = schemaObject({
 }, ['segmentId', 'quote']);
 const contextEvidenceArray = {
   type: 'array', minItems: 1, maxItems: 8, items: contextEvidence,
+};
+const attributeEvidence = {
+  type: 'array', maxItems: 40,
+  items: schemaObject({
+    attribute: schemaText(40, 1),
+    value: schemaText(360, 1),
+    evidence: contextEvidenceArray,
+  }, ['attribute', 'value', 'evidence']),
 };
 
 /** 模型结构化输出的 JSON Schema。改这里必须同步 v10 的 ANALYSIS 版本号。 */
@@ -100,6 +108,7 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
       traits: schemaStringArray(10, 160),
       voice: schemaStringArray(10, 180),
       evidence: contextEvidenceArray,
+      attributeEvidence,
     }, ['name', 'aliases', 'suggestedTranslation', 'role', 'traits', 'voice', 'evidence']),
   },
   entities: {
@@ -114,6 +123,7 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
       significance: schemaText(360),
       suggestedTranslation: schemaText(120),
       evidence: contextEvidenceArray,
+      attributeEvidence,
     }, ['name', 'aliases', 'kind', 'significance', 'suggestedTranslation', 'evidence']),
   },
   relationships: {
@@ -125,6 +135,7 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
       description: schemaText(500),
       voiceRule: schemaText(500),
       evidence: contextEvidenceArray,
+      attributeEvidence,
     }, ['from', 'to', 'kind', 'description', 'voiceRule', 'evidence']),
   },
   chapterSummaries: {
