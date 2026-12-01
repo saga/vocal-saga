@@ -225,6 +225,9 @@ test('historical accepted examples are bounded and never duplicate preceding seg
     'a segment already present in precedingSegments must not be repeated as a style example');
   assert.ok(brief.contextDiagnostics.acceptedExamplesExcludedAsPreceding >= 1);
   assert.equal(brief.contextDiagnostics.acceptedExampleBudgetChars, 4_000);
+  assert.equal(brief.precedingSegments.find((item) => item.id === segments[11].id)?.acceptedTranslation,
+    '玛拉档案灯笼秘密。' + '这是已采纳译文风格示例。'.repeat(35),
+    'the immediately preceding source segment should carry its latest accepted Chinese translation');
 });
 
 test('literary batch planner never crosses a chapter boundary', () => {
