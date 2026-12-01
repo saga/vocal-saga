@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { retainAcceptedEvidenceDeltas } from '../src/documents/translationRun.ts';
+import { sanitizeProjectLiteraryMemory } from '../src/documents/literaryMemorySanitize.ts';
 
 test('long-term literary memory only receives deltas backed by accepted translations', () => {
   const acceptedRows = [{
@@ -87,4 +88,28 @@ test('long-term literary memory only receives deltas backed by accepted translat
   assert.deepEqual(result.entityMentions.map((item) => item.targetSurface), ['坦嫩特']);
   assert.equal(result.relationshipDeltas.length, 1);
   assert.equal(result.openQuestions.length, 1);
+});
+
+test('Chinese Editorial Profile incremental sample metadata survives LiteraryMemory normalization', () => {
+  const profile = {
+    status: 'confirmed',
+    confirmationSource: 'model-default',
+    sourceRevisionId: 'source-r1',
+    sampleFingerprint: 'profile-fingerprint',
+    sampleCount: 12,
+    acceptedSegmentCount: 48,
+    sampleSegmentFingerprints: [
+      { segmentId: 's-1', fingerprint: 'sample-hash-1' },
+      { segmentId: 's-2', fingerprint: 'sample-hash-2' },
+    ],
+    profile: { narrativeVoice: '克制' },
+    evidenceRefs: [],
+  };
+  const normalized = sanitizeProjectLiteraryMemory({
+    chineseEditorialProfile: profile,
+    entities: [], relationships: [], styleGuide: {}, chapterSummaries: [],
+    recentExamples: [], characterVoices: [], relationshipVoiceRules: [], voiceAnchors: [],
+  });
+  assert.equal(normalized.chineseEditorialProfile.acceptedSegmentCount, 48);
+  assert.deepEqual(normalized.chineseEditorialProfile.sampleSegmentFingerprints, profile.sampleSegmentFingerprints);
 });
