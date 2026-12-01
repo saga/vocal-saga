@@ -292,20 +292,24 @@ export function shouldDeferIncrementalProfileRefresh(
   ] as [string, string]));
   const changedExisting = Array.from(previous).some(([id, value]) =>
     current.has(id) && current.get(id) !== value);
-  const removedExisting = Array.from(previous.keys()).some((id) => !current.has(id));
-  if (changedExisting || removedExisting) return false;
+  if (changedExisting) return false;
 
   const addedSamples = Array.from(current.keys()).filter((id) => !previous.has(id)).length;
+  const removedSamples = Array.from(previous.keys()).filter((id) => !current.has(id)).length;
   const acceptedBaseline = Math.max(0, Number(existing.acceptedSegmentCount || 0));
-  const acceptedDelta = Math.max(0, acceptedCount - acceptedBaseline);
+  const rawAcceptedDelta = acceptedCount - acceptedBaseline;
+  // A shrinking accepted corpus is a material change and should be re-evaluated immediately.
+  if (rawAcceptedDelta < 0) return false;
+  const acceptedDelta = rawAcceptedDelta;
   const threshold = 8;
-  if (addedSamples > 0 && acceptedDelta < threshold) {
+  if ((addedSamples > 0 || removedSamples > 0) && acceptedDelta < threshold) {
     store.appendEvent(projectId, runId, 'chinese-editorial-profile.update.deferred', {
       reason: 'incremental-accepted-sample-threshold-not-reached',
       acceptedSegmentCount: acceptedCount,
       previousAcceptedSegmentCount: acceptedBaseline,
       acceptedDelta,
       addedSelectedSamples: addedSamples,
+      removedSelectedSamples: removedSamples,
       threshold,
       profileFingerprint: existing.sampleFingerprint || null,
     });
