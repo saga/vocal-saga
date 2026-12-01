@@ -1621,6 +1621,14 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
   const removedDuplicateChars = JSON.stringify(beforeDedupVoiceContext).length - JSON.stringify(brief.voiceContext).length;
   assert.ok(removedDuplicateChars > 50,
     'the same style guide and prior chapter summaries must not be serialized twice');
+  const currentItems = [{ id: 'ownership-current', text: 'Alice opened the ledger.', kind: 'paragraph', contextPath: 'Chapter 2' }];
+  const priorItems = [{ id: 'ownership-prior', text: 'Alice entered the archive.', contextPath: 'Chapter 1' }];
+  const currentPrompt = buildUserPrompt('', currentItems, context, priorItems, brief.contextGraph, brief);
+  const duplicatedPrompt = buildUserPrompt('', currentItems, context, priorItems, brief.contextGraph, {
+    ...brief, voiceContext: beforeDedupVoiceContext,
+  });
+  assert.ok(duplicatedPrompt.length > currentPrompt.length,
+    'the full serialized translation prompt should shrink when duplicate style/summary sections are removed');
   assert.ok(brief.voiceContext.characterVoices);
   assert.ok(brief.voiceContext.chineseEditorialProfile);
 });
