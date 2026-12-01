@@ -168,7 +168,9 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 现状核查：`longTaskRoutes.ts` 仍注册 `POST /api/translate/document/literary/analyze` 并调用 `runLiteraryAnalysis`；`literaryAnalysis.ts` 仍调用 `stabilizeVoiceAnalysis`；`localApiRoutes.ts` 仍输出 literaryAnalysis Prompt preview。
   - 已核实真实客户端调用：`saga/fanyi-extension/src/entrypoints/document/useDocumentTranslation.ts` 的 `analyzeLiteraryChapterViaLocalAgent` 仍 POST 此 endpoint；`src/__tests__/documentTranslation.test.ts` 有全书预分析、逐章分析和记忆合并回归；`docs/ebook-literary-translation.md` 仍将其列为 EPUB/PDF 文学工作流 API。不是只有服务端自引用或死代码。
   - 因此当前不能删除 route、`runLiteraryAnalysis` 或 `stabilizeVoiceAnalysis`。它们仍承担书籍级实体、关系、章节摘要和人物声音记忆的增量分析；项目式 Context Graph 工作流能否完整替代旧 `LiteraryBookMemory` 契约尚未验证。
-  - 下一步先比较两套记忆模型的字段、确认/采纳语义、章节增量策略和扩展端恢复状态；设计兼容迁移后，再同步改造 `fanyi-extension` 调用与测试，最后移除旧 endpoint / Prompt preview / 模块。历史本地阅读会话中的 LiteraryBookMemory 迁移也必须纳入。
+  - 已完成迁移差异分析文档：`LOCAL-AGENT-LITERARY-MEMORY-MIGRATION-ANALYSIS-2026-12-02.md`。逐项比较 entities / relationships / styleGuide / chapterSummaries / characterVoices / relationshipVoiceRules / voiceAnchors / recentExamples / rejectedItems / openQuestions / Chinese Editorial Profile；确认 voiceAnchors 与结构化 relationshipVoiceRules 暂无一等图谱等价项，且阅读器 IndexedDB 快照与 Project Agent source revision 生命周期不同。
+  - 迁移方案分 M0–M4：先旧快照 schema/version 与恢复回归，再只读投影差异报告、影子运行、切换写入权，最后才弃用 endpoint 和模块。文档明确禁止在 M0/M1 阶段改变翻译行为或删除旧 API。
+  - **仍未完成**：M0 快照 schema version / migration version 与恢复兼容测试尚未实现；尚未创建只读适配器、差异报告或影子运行。
   - 未完成客户端迁移、旧会话数据兼容和端到端回归前，不做破坏性清理。
 
 ## 4. 建议实施顺序与依赖
