@@ -26,7 +26,8 @@
     "prepare:book-scan-corpus": "node scripts/prepare-bookscan-corpus.mjs",
     "benchmark:book-scan:real": "node --import tsx scripts/benchmark-book-scan.mjs --dataset benchmarks/book-scan/pride-and-prejudice/segments.jsonl --iterations 5 --workers 4",
     "analyze:context-delta": "node --import tsx scripts/analyze-context-delta-usage.mjs",
-    "benchmark:translation-brief-ab": "node --import tsx scripts/run-translation-brief-ab.mjs"
+    "benchmark:translation-brief-ab": "node --import tsx scripts/run-translation-brief-ab.mjs",
+    "audit:legacy-literary-endpoint": "node --import tsx scripts/audit-legacy-literary-endpoint.mjs"
   },
   "dependencies": {
     "@tencent-ai/agent-sdk": "^0.3.307",
