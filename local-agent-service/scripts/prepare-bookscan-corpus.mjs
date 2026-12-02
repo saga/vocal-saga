@@ -98,7 +98,7 @@ export function parseGutenbergBook(rawText, options = {}) {
     }
   }
   if (segments.length < minimumSegments) {
-    throw new Error('Parsed only ' + segments.length + ' body segments; expected at least ' + minimumSegments + ' for this corpus.');
+    throw new Error('Parsed only ' + segments.length + ' body segments; expected a complete long-form novel with at least ' + minimumSegments + ' segments.');
   }
   return {
     segments,
