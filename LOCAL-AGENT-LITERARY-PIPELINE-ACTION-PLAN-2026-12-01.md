@@ -83,7 +83,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 - [ ] **P0.6 核对 PR #47 Structured Output 的运行时兼容性**
   - 已完成静态验证接入：PR #53（`08e48b3`）增加 `check:structured -- --validate-only`，CI 会对文档初译、审校、文学分析、Context Graph 全量及分阶段 Schema 执行 AJV 编译；Local Agent Service tests、typecheck、离线 Schema 检查和仓库 CI 均通过。
   - PR #47 的 Cloudflare `Workers Builds: ss` check 确认失败（build ID `6679c39e-3946-4e81-853c-4e9893b8c2ca`），但 PR #47 文件变更仅涉及 `local-agent-service`，没有修改 Worker 源码或 Worker 配置；同一提交的 GitHub tests / validate 均成功。现有 Check 输出只有 build ID，没有构建日志，因此可判断它不是本次 Structured Output 代码直接改动 Worker 的结果，但尚不能从 Cloudflare 构建日志确认部署环境根因。
-  - **仍未完成**：尚未用实际配置的 Workbuddy 模型执行 live smoke test，因此不能宣称 SDK / text-JSON fallback / 池化会话的 Provider 兼容性已验证。
+  - 已准备真实 Provider smoke test 命令：Workbuddy 先运行 npm run check:codebuddy 核对 SDK/CLI/会话池，再运行 npm run check:structured -- workbuddy:<model>（不带 --validate-only，覆盖初译、审校、Context Graph、池化会话）；OpenCode 运行 npm run check:structured -- opencode:<model>。--validate-only 仅是静态 Schema 编译，不算 Provider smoke test。
+  - **仍未完成**：当前执行环境没有本机 Local Agent 服务、Provider 凭据和可用模型会话，尚未执行上述真实 smoke test，因此不能宣称 SDK / text-JSON fallback / 池化会话的 Provider 兼容性已验证。
   - 跑完整 `check:structured`、Local Agent Service tests、TypeScript typecheck 和仓库 CI。
   - 使用已配置的 Workbuddy 模型执行 opt-in live smoke test；覆盖 SDK、text-JSON fallback、OpenCode 实际路径。
   - 检查 AJV schema 对合法空值/可选 context_delta/动态 IDs/较长译文/多实体关系的兼容性。
@@ -102,7 +103,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 第一阶段已通过 PR #54（`ac7d003`）合并：新增根目录 `LOCAL-AGENT-LITERARY-CONTEXT-DATA-DICTIONARY-2026-12-01.md`；TranslationBrief 中 Context Graph 成为原作 Style Guide 正文和章节摘要的唯一投影位置，VoiceContext 不再重复序列化这两部分。人物声音、中文 Editorial Profile、声音锚点、关系声音规则、译例，以及 LiteraryMemory 的实体/关系仍保留。
   - 字段差异矩阵已补入 `LOCAL-AGENT-LITERARY-CONTEXT-DATA-DICTIONARY-2026-12-01.md`：区分原作事实、目标语人物声音、关系事实、关系表达规则、规范译名状态及用户确认来源。
   - 字段矩阵与字符数对照已完成：固定测试样本的完整 Prompt 从 3,580 字符降至 3,153 字符，减少 427 字符（约 11.9%）；测试输出 `[context-dedup-size]` 可在 CI 日志中核对。PR #54 的 Local Agent Service tests、typecheck、离线 Schema 检查、API manifest、book-scan benchmark，以及仓库 fiction quality regression fixtures 均通过。
-  - **尚未完成**：精简前后同一固定小说语料的准确性、人物声音、中文自然度和跨批连续性 A/B 对照，以及 Token 级精确统计；不能仅凭字符数下降标记完成。
+  - 已准备 npm run benchmark:translation-brief-ab -- --project-id <id> --before-run <runId> --after-run <runId>：从两次真实 Run 读取候选译文、Brief 快照和 Token 事件，生成盲评包、两份评分 CSV、独立保密映射和字符/Token 指标。脚本强制同一 source revision、segment ID/批次边界、provider/model、Prompt revision、LiteraryMemory revision 和审校设置，只允许 TranslationBrief fingerprint 发生变化。
+  - **尚未完成**：需要在同一固定长篇小说语料上执行精简前/后的真实 Run，并完成人工双盲评分；当前没有可用的本机项目数据库和模型会话，不能仅凭字符数下降标记完成。
   - 先建立字段级数据字典，区分原作事实、人物关系、原作风格、目标语表达偏好、局部上下文和用户约束。
   - 对 styleGuide、chapterSummaries、entities、relationships、constraints 等重复注入项确定唯一归属。
   - 不得把互补信息误删；Chinese Editorial Profile 不等同于原作 Style Guide，应保留其目标语侧职责。
@@ -146,7 +148,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 - [ ] **P2.1 context_delta 精简评估**
   - 现状核查：`translation.context-delta.parsed` 已记录实体候选、实体提及、关系、open questions、conflicts 的逐类 accepted/rejected 数量；`translation.context-delta.saved` 记录最终各类保留数量。
   - PR #61（`641d4cf`）增加候选/校验后 context_delta 的序列化字符数、UTF-8 字节数、字段级字符数和保留比例，并把最终体积写入 Run 事件；只增加观测，不删字段、不改变合并策略。
-  - **尚未完成**：收集真实长篇小说多个 Run 的体积、字段分布、接受/拒绝率、长期记忆合并后的留存率和后续批次实际使用率，再决定是否缩减字段。
+  - 已准备 npm run analyze:context-delta -- --project-id <id> --output <report.json>：只读本机 SQLite，分别统计模型候选、验证器接受/拒绝/低价值过滤、Run ledger 实际内容、后续 wave 与 Prompt 注入、Memory revision 留存及后续 Run 复用，并汇总输入/输出/缓存 Token。新增候选原始数及拒绝子类事件字段；unchanged 事件也记录沿用的 Memory revision，避免把未新增版本误判为未留存。
+  - **尚未完成**：需用真实长篇多个 Run 运行脚本，检查字段分布、接受率、Memory revision 留存和后续批次实际注入率后，才能决定是否缩减字段；当前无法访问本机项目数据库。
   - 保留新术语、别名、实体、人物关系和状态变化等长篇小说必要增量。
   - 依据实际存储利用率、错误率和 Token 占用决定是否缩减字段，不预先退化为仅 new_terms。
 
@@ -160,7 +163,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
 
 - [ ] **P2.3 bookScan 索引和存储优化**
   - 现状核查：bookScan 已使用 worker_threads，并有 deterministic synthetic benchmark。仓库另有真实小说来源的回归 fixture `tests/fixtures/alice-adventures-real-novel.json`，但仅 22 段、1,119 个源文字符、覆盖 5 章，适合功能/边界回归，不足以代表长篇索引负载；其中译文示例是人工控制样例，不是模型 Run 数据。
-  - 当前 CI benchmark 不能代表真实长篇小说的索引构建耗时、SQLite 查询成本、索引体积和跨 Run 复用率。需使用用户真实/脱敏长篇文档或更大规模完整公版小说样本测量后再决定是否改索引结构。
+  - 已准备 npm run prepare:book-scan-corpus 下载 Gutenberg ebook 1342《Pride and Prejudice》，严格校验完整文本起止标记、从 Chapter I 开始抽取、保留章节路径与稳定 segment ID，输出 JSONL 和来源/数据 SHA-256 元数据；不把整本小说提交进仓库。随后运行 npm run benchmark:book-scan:real，测量串行/worker 耗时中位数、RSS、索引结果等价性及特征规模。
+  - **尚未完成**：本次执行环境无法成功下载 Gutenberg 原文，因此没有生成真实语料或性能数据；该 benchmark 当前只测 bookScan 扫描时间与 worker 开销，不等同于 Context Graph 模型分析、SQLite 导入/查询、存储体积或跨 Run 复用率。
   - 测量索引构建时间、SQLite 查询、存储体积和复用率后再优化。
   - 不为了减少预处理调用而删除对人物/关系/风格有实际贡献的分析。
 
@@ -172,7 +176,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - 进一步核查发现：当前 `fanyi-extension/src/entrypoints/document/App.vue` 在 `documentUseLocalAgent=true` 时始终走 Project Workspace；关闭 Local Agent 时，`useDocumentTranslation.run()` 又会拒绝 `literaryMode=true`。因此旧 endpoint 在当前 App UI 没有可达的文学翻译调用路径，只有 composable 内遗留代码与直接调用它的旧单测仍引用该 API。
   - `sessionStore.ts` 明确限定 IndexedDB 为 non-Local-Agent compatibility path；Local Agent Workspace 的原文、译文、LiteraryMemory、Context Graph 和 reader-session pointer 由服务端拥有。之前拟定的“迁移 Local Agent LiteraryBookMemory IndexedDB 快照”不是当前架构所需工作，已从方案中移除。
   - 修订后的迁移方案分 M0–M4：先隔离/移除 composable 中不可达的旧文学分析分支和更新测试；再核查已发布旧扩展版本兼容承诺，决定旧 endpoint 是保留 deprecated stub 还是删除；最后移除旧分析模块和 preview。voiceAnchors / relationshipVoiceRules 的字段语义差异仍须记录，不能扁平化。
-  - **仍未完成**：legacy composable 分支及旧单测尚未清理；尚未决定旧 endpoint 的旧版本兼容窗口；服务端 `literaryAnalysis` / `literaryVoiceStabilize` 模块尚未删除。
+  - 已完成扩展端不可达分支清理：fanyi-extension PR #25（merge commit d103dc2）删除全书/逐章旧分析函数、Run 前预分析和 worker 重复调用，移除专属旧测试，保留独立 Reviewer、LiteraryMemory 和旧快照空字段兼容；Push/PR CI 均通过（TypeScript、测试、Chrome/Firefox builds）。
+  - **仍未完成**：服务端旧 endpoint 的已发布客户端兼容窗口、调用量和弃用方案尚未核实；longTaskRoutes.ts 旧 API、literaryAnalysis / literaryVoiceStabilize 模块和 Prompt preview 尚未退场。完成服务端调用 telemetry/版本支持核查后，再决定 deprecated stub 或正式删除，不能提前破坏旧客户端。
   - 未完成客户端迁移、旧会话数据兼容和端到端回归前，不做破坏性清理。
 
 ## 4. 建议实施顺序与依赖

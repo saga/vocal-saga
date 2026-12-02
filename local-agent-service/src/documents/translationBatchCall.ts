@@ -441,8 +441,12 @@ function parseBatchContextDelta(
   getDocumentProjectStore().appendEvent(context.project.projectId, context.run.runId, 'translation.context-delta.parsed', {
     batchIndex, requestId,
     canonicalizedContextEntityCandidates,
+    candidateCount: deltaDiagnostics.candidateCount,
     acceptedEntityCandidates: deltaDiagnostics.acceptedEntityCandidates,
     rejectedEntityCandidates: deltaDiagnostics.rejectedEntityCandidates,
+    droppedLowValueEntityCandidates: deltaDiagnostics.droppedLowValueEntityCandidates,
+    rejectedCompoundEntityCandidates: deltaDiagnostics.rejectedCompoundEntityCandidates,
+    rejectedTargetQualityCandidates: deltaDiagnostics.rejectedTargetQualityCandidates,
     acceptedEntityMentions: deltaDiagnostics.acceptedEntityMentions,
     rejectedEntityMentions: deltaDiagnostics.rejectedEntityMentions,
     acceptedRelationships: deltaDiagnostics.acceptedRelationships,
