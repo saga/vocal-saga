@@ -18,7 +18,8 @@ test('context delta analysis distinguishes validator acceptance, persistence, la
     } },
     { type: 'translation.context-delta.saved', payload: { contextDeltaChars: 500, contextDeltaBytes: 620 } },
     { type: 'translation.context-wave.ready', payload: { visiblePriorDeltaCount: 1, visibleCandidateCount: 2, memoryEntityCount: 4 } },
-    { type: 'batch.prompt.ready', payload: { injectedEntities: 2, injectedRelationships: 1, memoryEntities: 4, contextGraphEntities: 5 } },
+    { type: 'batch.prompt.ready', payload: { stage: 'translate', injectedEntities: 2, injectedRelationships: 1, memoryEntities: 4, contextGraphEntities: 5 } },
+    { type: 'model.usage', payload: { stage: 'translate', totalInputTokens: 1200, outputTokens: 300, cacheReadTokens: 400, cacheCreationTokens: 100 } },
     { type: 'translation.context-memory.persisted', payload: {
       memoryRevisionId: 'memory-after', deltaBatchCount: 1, addedEntities: 1,
       mergedEntities: 1, entityTargetConflicts: 0, addedRelationships: 1, addedOpenQuestions: 0,
@@ -45,6 +46,8 @@ test('context delta analysis distinguishes validator acceptance, persistence, la
   assert.equal(summary.runLedger.deltaUtf8Bytes, 620);
   assert.equal(summary.laterBatchVisibility.visibleEntityCandidateReferences, 2);
   assert.equal(summary.laterBatchVisibility.promptInjection.injectedEntities, 2);
+  assert.equal(summary.laterBatchVisibility.translationUsage.inputTokens, 1200);
+  assert.equal(summary.laterBatchVisibility.translationUsage.cacheReadTokens, 400);
   assert.equal(summary.longTermMemory.retainedFromRunDelta.entitiesPresentInPersistedRevision, 2);
   assert.equal(summary.longTermMemory.retainedFromRunDelta.entityRetentionRate, 1);
   assert.equal(summary.longTermMemory.lastMergeSummary.memoryRevisionId, 'memory-after');
@@ -56,4 +59,16 @@ test('analysis emits null rates when no corresponding candidate or relationship 
   );
   assert.equal(result.validator.categories.relationships.acceptanceRate, null);
   assert.equal(result.longTermMemory.retainedFromRunDelta, null);
+});
+
+test('unchanged memory event still resolves its exact existing Memory revision', () => {
+  const result = summarizeRunEvidence(
+    { runId: 'run-unchanged', counts: {} },
+    [{ type: 'translation.context-memory.unchanged', payload: { memoryRevisionId: 'memory-existing', deltaBatchCount: 1 } }],
+    [],
+    { entities: [{ source: 'Alice', target: '爱丽丝', aliases: [] }], relationships: [], openQuestions: [] },
+  );
+  assert.equal(result.longTermMemory.lastMergeSummary.memoryRevisionId, 'memory-existing');
+  assert.equal(result.longTermMemory.lastMergeSummary.unchanged, true);
+  assert.equal(result.longTermMemory.retainedFromRunDelta.entityCandidates, 0);
 });

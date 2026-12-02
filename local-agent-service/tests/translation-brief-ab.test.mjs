@@ -22,7 +22,7 @@ test('TranslationBrief A/B packet pairs identical source segments and keeps mapp
 });
 
 test('TranslationBrief comparison rejects non-matched runs and incomplete candidates', () => {
-  const beforeRun = { translationMode: 'literary', sourceRevisionId: 'src', sourceLang: 'en', targetLang: 'zh', provider: 'workbuddy', model: 'm' };
+  const beforeRun = { translationMode: 'literary', sourceRevisionId: 'src', sourceLang: 'en', targetLang: 'zh', provider: 'workbuddy', model: 'm', promptRevisionId: 'p1', literaryMemoryRevisionId: 'm1', reviewEnabled: true };
   const afterRun = { ...beforeRun };
   assert.throws(() => validateComparableRuns(beforeRun, { ...afterRun, model: 'other' }, [], []), /Provider and model/u);
   assert.throws(() => validateComparableRuns(beforeRun, afterRun,
