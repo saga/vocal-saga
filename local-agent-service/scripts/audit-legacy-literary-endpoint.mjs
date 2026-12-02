@@ -22,7 +22,7 @@ function parseArgs(argv) {
 }
 function increment(target, key) { target[key] = (target[key] || 0) + 1; }
 
-export function summarizeLegacyEndpointHistory(rows, totalRetainedRows, retentionLimit, since = null) {
+export function summarizeLegacyEndpointHistory(rows, totalRetainedRows, retentionLimit, since = null, retentionWindow = {}) {
   const calls = Array.isArray(rows) ? rows : [];
   const byStatus = {};
   const byProviderModel = {};
@@ -41,7 +41,7 @@ export function summarizeLegacyEndpointHistory(rows, totalRetainedRows, retentio
     filter: { since },
     retainedHistory: {
       rowCount: retained, retentionLimit: limit, atRetentionLimit: atLimit,
-      firstRetainedAt: dates[0] || null, lastRetainedAt: dates[dates.length - 1] || null,
+      firstRetainedAt: retentionWindow.firstRetainedAt || null, lastRetainedAt: retentionWindow.lastRetainedAt || null,
     },
     matchingCalls: {
       count: calls.length,
@@ -77,12 +77,17 @@ export function auditLegacyEndpoint(database, options = {}) {
   if (since && !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/u.test(since)) {
     throw new Error('--since must be YYYY-MM-DD or an ISO-8601 timestamp.');
   }
-  const totalRow = database.prepare('SELECT COUNT(*) AS count FROM request_history').get();
+  const totalRow = database.prepare(
+    'SELECT COUNT(*) AS count, MIN(created_at) AS first_retained_at, MAX(created_at) AS last_retained_at FROM request_history'
+  ).get();
   const rows = database.prepare(
     'SELECT created_at, status, provider, model, duration_ms, input_chars, output_chars ' +
     'FROM request_history WHERE endpoint = ? AND (? IS NULL OR created_at >= ?) ORDER BY created_at ASC'
   ).all(LEGACY_ENDPOINT, since, since);
-  return summarizeLegacyEndpointHistory(rows, Number(totalRow?.count || 0), MAX_HISTORY_ROWS, since);
+  return summarizeLegacyEndpointHistory(rows, Number(totalRow?.count || 0), MAX_HISTORY_ROWS, since, {
+    firstRetainedAt: totalRow?.first_retained_at || null,
+    lastRetainedAt: totalRow?.last_retained_at || null,
+  });
 }
 
 async function main() {
