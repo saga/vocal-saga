@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMatchedBlindPacket, summarizeBriefRun, validateComparableRuns } from '../scripts/run-translation-brief-ab.mjs';
+import { buildMatchedBlindPacket, summarizeBriefRun, validateComparableRuns, validateComparableBriefSnapshots } from '../scripts/run-translation-brief-ab.mjs';
 
 test('TranslationBrief A/B packet pairs identical source segments and keeps mapping separate', () => {
   const before = [
@@ -45,4 +45,21 @@ test('TranslationBrief Run metrics only count translation-stage prompt and token
   assert.equal(summary.usage.calls, 1);
   assert.equal(summary.usage.inputTokens, 1000);
   assert.equal(summary.usage.outputTokens, 250);
+});
+
+test('TranslationBrief A/B requires identical Prompt/Memory/review settings and actually different Brief hashes', () => {
+  const base = {
+    translationMode: 'literary', sourceRevisionId: 'src', sourceLang: 'en', targetLang: 'zh',
+    provider: 'workbuddy', model: 'm', promptRevisionId: 'prompt-1',
+    literaryMemoryRevisionId: 'memory-1', reviewEnabled: true,
+  };
+  const rows = [{ id: 's1', translation: 'x' }];
+  assert.throws(() => validateComparableRuns(base, { ...base, promptRevisionId: 'prompt-2' }, rows, rows), /Prompt revisions must be identical/u);
+  assert.throws(() => validateComparableRuns(base, { ...base, literaryMemoryRevisionId: 'memory-2' }, rows, rows), /LiteraryMemory revisions must be identical/u);
+  assert.throws(() => validateComparableRuns(base, { ...base, reviewEnabled: false }, rows, rows), /Review settings must be identical/u);
+  const before = [{ batchIndex: 0, sourceSegmentIds: ['s1'], contextHash: 'brief-old' }];
+  const after = [{ batchIndex: 0, sourceSegmentIds: ['s1'], contextHash: 'brief-new' }];
+  assert.deepEqual(validateComparableBriefSnapshots(before, after), { batchCount: 1, changedBatchCount: 1 });
+  assert.throws(() => validateComparableBriefSnapshots(before, before), /fingerprints are identical/u);
+  assert.throws(() => validateComparableBriefSnapshots(before, [{ ...after[0], sourceSegmentIds: ['s2'] }]), /batch membership must be identical/u);
 });

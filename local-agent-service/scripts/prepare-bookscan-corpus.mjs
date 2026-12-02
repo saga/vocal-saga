@@ -63,7 +63,9 @@ export function extractGutenbergBody(rawText) {
 
 export function parseGutenbergBook(rawText, options = {}) {
   const maximum = Number.isInteger(options.maxSegmentChars) ? options.maxSegmentChars : 3000;
+  const minimumSegments = Number.isInteger(options.minimumSegments) ? options.minimumSegments : 100;
   if (maximum < 500 || maximum > 12000) throw new Error('maxSegmentChars must be between 500 and 12000.');
+  if (minimumSegments < 1 || minimumSegments > 100) throw new Error('minimumSegments must be between 1 and 100.');
   const body = extractGutenbergBody(rawText);
   const blocks = body.split(/\n\s*\n/u).map((block) =>
     block.replace(/\s*\n\s*/gu, ' ').replace(/\s{2,}/gu, ' ').trim()).filter(Boolean);
@@ -95,8 +97,8 @@ export function parseGutenbergBook(rawText, options = {}) {
       });
     }
   }
-  if (segments.length < 100) {
-    throw new Error('Parsed only ' + segments.length + ' body segments; expected a complete long-form novel, not a short extract.');
+  if (segments.length < minimumSegments) {
+    throw new Error('Parsed only ' + segments.length + ' body segments; expected at least ' + minimumSegments + ' for this corpus.');
   }
   return {
     segments,

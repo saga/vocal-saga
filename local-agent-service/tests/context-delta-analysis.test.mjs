@@ -11,8 +11,8 @@ test('context delta analysis distinguishes validator acceptance, persistence, la
   };
   const events = [
     { type: 'translation.context-delta.parsed', payload: {
-      candidateCount: 3, acceptedEntityCandidates: 2, rejectedEntityCandidates: 1,
-      droppedLowValueEntityCandidates: 0, acceptedEntityMentions: 2, rejectedEntityMentions: 1,
+      candidateCount: 4, acceptedEntityCandidates: 2, rejectedEntityCandidates: 1,
+      droppedLowValueEntityCandidates: 1, acceptedEntityMentions: 2, rejectedEntityMentions: 1,
       acceptedRelationships: 1, rejectedRelationships: 0, acceptedOpenQuestions: 0, rejectedOpenQuestions: 1,
       acceptedConflicts: 0, rejectedConflicts: 0,
     } },
@@ -39,7 +39,8 @@ test('context delta analysis distinguishes validator acceptance, persistence, la
   };
   const summary = summarizeRunEvidence(run, events, deltas, memory);
   assert.equal(summary.validator.modelAttemptCount, 1);
-  assert.equal(summary.validator.categories.entityCandidates.acceptanceRate, 0.6667);
+  assert.equal(summary.validator.categories.entityCandidates.acceptanceRate, 0.5);
+  assert.equal(summary.validator.categories.entityCandidates.dropped, 1);
   assert.equal(summary.runLedger.persistedBatchRows, 1);
   assert.equal(summary.runLedger.deltaUtf8Bytes, 620);
   assert.equal(summary.laterBatchVisibility.visibleEntityCandidateReferences, 2);

@@ -131,7 +131,7 @@ export async function runBookScanBenchmark(segments, options = {}) {
       nameCandidates: serial.nameCandidates.length,
       repeatedPhrases: serial.repeatedPhrases.length,
       dialogueSegments: serial.dialogueSegmentCount,
-      quantityMentions: serial.quantities.length,
+      quantityMentions: serial.quantityMentions.length,
     },
   };
 }

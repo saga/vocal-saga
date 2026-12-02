@@ -45,7 +45,8 @@ export function summarizeRunEvidence(run, events, deltas, memorySnapshot = null)
   const unchanged = events.filter((event) => event.type === 'translation.context-memory.unchanged');
   const skipped = events.filter((event) => event.type === 'translation.context-memory.skipped');
   const waves = events.filter((event) => event.type === 'translation.context-wave.ready');
-  const promptReady = events.filter((event) => event.type === 'batch.prompt.ready');
+  const promptReady = events.filter((event) => event.type === 'batch.prompt.ready' && event.payload?.stage === 'translate');
+  const usageEvents = events.filter((event) => event.type === 'model.usage' && event.payload?.stage === 'translate');
 
   const validator = {};
   for (const [key, fields] of Object.entries(DELTA_TYPES)) {
@@ -55,8 +56,11 @@ export function summarizeRunEvidence(run, events, deltas, memorySnapshot = null)
       accepted += Number(event.payload?.[fields[0]] || 0);
       rejected += Number(event.payload?.[fields[1]] || 0);
     }
-    const denominator = accepted + rejected;
-    validator[key] = { accepted, rejected, denominator, acceptanceRate: rate(accepted, denominator) };
+    const dropped = key === 'entityCandidates'
+      ? parsed.reduce((sum, event) => sum + Number(event.payload?.droppedLowValueEntityCandidates || 0), 0)
+      : 0;
+    const denominator = accepted + rejected + dropped;
+    validator[key] = { accepted, rejected, dropped, denominator, acceptanceRate: rate(accepted, denominator) };
   }
   const rawEntityCandidateCount = parsed.reduce((sum, event) => sum + Number(event.payload?.candidateCount || 0), 0);
   const droppedLowValueEntityCandidates = parsed.reduce((sum, event) =>
@@ -100,7 +104,19 @@ export function summarizeRunEvidence(run, events, deltas, memorySnapshot = null)
     contextGraphEntities: promptReady.reduce((sum, event) => sum + Number(event.payload?.contextGraphEntities || 0), 0),
   };
 
-  const memoryEvent = persisted[persisted.length - 1]?.payload || null;
+  const memoryCommitEvents = events.filter((event) => event.type === 'translation.context-memory.persisted' || event.type === 'translation.context-memory.unchanged');
+  const memoryCommitEvent = memoryCommitEvents[memoryCommitEvents.length - 1] || null;
+  const memoryEvent = memoryCommitEvent?.payload || null;
+  const usage = usageEvents.reduce((sum, event) => {
+    const payload = event.payload || {};
+    sum.calls++;
+    sum.inputTokens += Number(payload.totalInputTokens ?? payload.inputTokens ?? 0);
+    sum.outputTokens += Number(payload.outputTokens || 0);
+    sum.cacheReadTokens += Number(payload.cacheReadTokens || 0);
+    sum.cacheCreationTokens += Number(payload.cacheCreationTokens || 0);
+    sum.totalTokens += Number(payload.totalTokens || 0);
+    return sum;
+  }, { calls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0, totalTokens: 0 });
   return {
     run: {
       runId: run.runId,
@@ -142,6 +158,7 @@ export function summarizeRunEvidence(run, events, deltas, memorySnapshot = null)
       visibleEntityCandidateReferences: waveVisibleCandidates,
       waveMemoryEntityCountSum: waveMemoryEntityCount,
       promptInjection,
+      translationUsage: usage,
     },
     longTermMemory: {
       mergePersisted: persisted.length,
@@ -155,6 +172,7 @@ export function summarizeRunEvidence(run, events, deltas, memorySnapshot = null)
         entityTargetConflicts: Number(memoryEvent.entityTargetConflicts || 0),
         addedRelationships: Number(memoryEvent.addedRelationships || 0),
         addedOpenQuestions: Number(memoryEvent.addedOpenQuestions || 0),
+        unchanged: memoryCommitEvent?.type === 'translation.context-memory.unchanged',
       } : null,
       retainedFromRunDelta: memorySnapshot ? {
         entityCandidates: entityCandidates.length,
@@ -172,8 +190,8 @@ export function summarizeRunEvidence(run, events, deltas, memorySnapshot = null)
         conflictsRepresentedAsOpenQuestions: conflictQuestionsRetained.length,
       } : null,
       note: memorySnapshot
-        ? 'Retention is checked against the exact memory revision referenced by the persisted event; this is snapshot presence, not proof that a later model used every item.'
-        : 'No translation.context-memory.persisted event or matching memory revision snapshot was found.',
+        ? 'Retention is checked against the exact memory revision referenced by the persisted or unchanged event; this is snapshot presence, not proof that a later model used every item.'
+        : 'No matching persisted/unchanged Memory revision snapshot was found.',
     },
   };
 }
@@ -211,8 +229,8 @@ export async function analyzeProjectRuns(store, options = {}) {
     const summarized = runs.map((run) => {
       const events = store.getEvents(projectId, run.runId, 0, 5000, true);
       const deltas = store.listTranslationContextDeltas(projectId, run.runId);
-      const persistedEvent = events.findLast((event) => event.type === 'translation.context-memory.persisted');
-      const memorySnapshot = readMemorySnapshot(db, persistedEvent?.payload?.memoryRevisionId);
+      const memoryCommitEvent = events.findLast((event) => event.type === 'translation.context-memory.persisted' || event.type === 'translation.context-memory.unchanged');
+      const memorySnapshot = readMemorySnapshot(db, memoryCommitEvent?.payload?.memoryRevisionId);
       return summarizeRunEvidence(run, events, deltas, memorySnapshot);
     });
     const byCreatedAt = [...runs].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
@@ -241,7 +259,7 @@ export async function analyzeProjectRuns(store, options = {}) {
       });
     }
     output.push({
-      project: { projectId, name: project.name || null, currentSourceRevisionId: project.sourceRevisionId || null },
+      project: { projectId, name: project.title || null, currentSourceRevisionId: project.currentSourceRevisionId || null },
       literaryRunCount: runs.length,
       runs: summarized,
       crossRunMemoryReuse: reuse,

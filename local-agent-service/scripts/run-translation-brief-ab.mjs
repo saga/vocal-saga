@@ -193,6 +193,15 @@ export function validateComparableRuns(beforeRun, afterRun, beforeRows, afterRow
   if (beforeRun.provider !== afterRun.provider || beforeRun.model !== afterRun.model) {
     throw new Error('Provider and model must be identical to isolate the TranslationBrief change.');
   }
+  if (beforeRun.promptRevisionId !== afterRun.promptRevisionId) {
+    throw new Error('Prompt revisions must be identical to isolate the TranslationBrief change.');
+  }
+  if ((beforeRun.literaryMemoryRevisionId || null) !== (afterRun.literaryMemoryRevisionId || null)) {
+    throw new Error('LiteraryMemory revisions must be identical to isolate the TranslationBrief change.');
+  }
+  if (Boolean(beforeRun.reviewEnabled) !== Boolean(afterRun.reviewEnabled)) {
+    throw new Error('Review settings must be identical between Runs.');
+  }
   const beforeIds = beforeRows.map((row) => row.id).sort();
   const afterIds = afterRows.map((row) => row.id).sort();
   if (JSON.stringify(beforeIds) !== JSON.stringify(afterIds)) {
@@ -207,6 +216,28 @@ export function validateComparableRuns(beforeRun, afterRun, beforeRows, afterRow
   return { matchedSegmentCount: beforeIds.length };
 }
 
+export function validateComparableBriefSnapshots(beforeBriefs, afterBriefs) {
+  if (!Array.isArray(beforeBriefs) || !Array.isArray(afterBriefs) || !beforeBriefs.length || !afterBriefs.length) {
+    throw new Error('Both Runs must contain persisted TranslationBrief snapshots.');
+  }
+  const sortBriefs = (items) => [...items].sort((a, b) => Number(a.batchIndex) - Number(b.batchIndex));
+  const before = sortBriefs(beforeBriefs);
+  const after = sortBriefs(afterBriefs);
+  if (before.length !== after.length) throw new Error('TranslationBrief batch counts must match exactly.');
+  for (let index = 0; index < before.length; index++) {
+    if (Number(before[index].batchIndex) !== Number(after[index].batchIndex) ||
+      JSON.stringify(before[index].sourceSegmentIds || []) !== JSON.stringify(after[index].sourceSegmentIds || [])) {
+      throw new Error('TranslationBrief batch membership must be identical between Runs.');
+    }
+  }
+  const beforeHashes = before.map((brief) => brief.contextHash || null);
+  const afterHashes = after.map((brief) => brief.contextHash || null);
+  if (JSON.stringify(beforeHashes) === JSON.stringify(afterHashes)) {
+    throw new Error('TranslationBrief fingerprints are identical; the two Runs do not isolate a Brief change.');
+  }
+  return { batchCount: before.length, changedBatchCount: beforeHashes.filter((hash, index) => hash !== afterHashes[index]).length };
+}
+
 export async function createTranslationBriefBlindEvaluation(store, options = {}) {
   const projectId = options.projectId;
   const beforeRun = store.getRun(projectId, options.beforeRunId);
@@ -218,15 +249,14 @@ export async function createTranslationBriefBlindEvaluation(store, options = {})
   const afterEvents = store.getEvents(projectId, afterRun.runId, 0, 5000, true);
   const beforeBriefs = store.listTranslationBriefSnapshots(projectId, beforeRun.runId, false);
   const afterBriefs = store.listTranslationBriefSnapshots(projectId, afterRun.runId, false);
-  if (!beforeBriefs.length || !afterBriefs.length) {
-    throw new Error('Both Runs must contain persisted TranslationBrief snapshots.');
-  }
+  const briefComparison = validateComparableBriefSnapshots(beforeBriefs, afterBriefs);
   const seed = options.seed || 'translationbrief-ab';
   const blind = buildMatchedBlindPacket(beforeRows, afterRows, seed);
   const metrics = {
     createdAt: new Date().toISOString(),
     projectId,
     matchedSegmentCount: comparison.matchedSegmentCount,
+    briefComparison,
     sourceRevisionId: beforeRun.sourceRevisionId,
     before: summarizeBriefRun(beforeRun, beforeEvents, beforeBriefs, beforeRows),
     after: summarizeBriefRun(afterRun, afterEvents, afterBriefs, afterRows),

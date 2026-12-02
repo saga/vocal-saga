@@ -1096,6 +1096,8 @@ function commitRunContextMemory(
             });
           } else {
             store.appendEvent(projectId, runId, 'translation.context-memory.unchanged', {
+              memoryRevisionId: currentMemory.memoryRevisionId || null,
+              fingerprint: currentMemory.fingerprint || null,
               deltaBatchCount: runDeltas.length,
               reason: 'no-new-candidates-or-context-changes',
             });

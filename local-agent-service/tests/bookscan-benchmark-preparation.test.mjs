@@ -24,7 +24,7 @@ const gutenbergText = [
 
 test('Gutenberg corpus parser strips wrapper and contents then emits stable chapter-aware segments', () => {
   assert.match(extractGutenbergBody(gutenbergText), /CHAPTER I/u);
-  const parsed = parseGutenbergBook(gutenbergText);
+  const parsed = parseGutenbergBook(gutenbergText, { minimumSegments: 1 });
   assert.equal(parsed.stats.chapterCount, 2);
   assert.equal(parsed.stats.segmentCount, 3);
   assert.equal(parsed.segments[0].id, 'pp-00001');
@@ -56,7 +56,7 @@ test('long paragraphs are split without losing source text', () => {
     '',
     '*** END OF THE PROJECT GUTENBERG EBOOK SAMPLE ***',
   ].join('\n');
-  const parsed = parseGutenbergBook(raw, { maxSegmentChars: 500 });
+  const parsed = parseGutenbergBook(raw, { maxSegmentChars: 500, minimumSegments: 1 });
   assert.ok(parsed.segments.length > 1);
   assert.ok(parsed.segments.every((segment) => segment.text.length <= 500));
   assert.equal(parsed.segments.map((segment) => segment.text).join(' ').replace(/\s+/gu, ' '), text);
