@@ -6,13 +6,19 @@ test('legacy endpoint audit reports call counts and provider/model without reque
   const report = summarizeLegacyEndpointHistory([
     { created_at: '2026-12-01T10:00:00.000Z', status: 'success', provider: 'workbuddy', model: 'model-a', duration_ms: 1200, input_chars: 500, output_chars: 300 },
     { created_at: '2026-12-02T10:00:00.000Z', status: 'failed', provider: 'opencode', model: 'model-b', duration_ms: 700, input_chars: 400, output_chars: 0 },
-  ], 100, 500);
+  ], 100, 500, null, {
+    firstRetainedAt: '2026-11-28T09:00:00.000Z',
+    lastRetainedAt: '2026-12-02T12:00:00.000Z',
+  });
   assert.equal(report.endpoint, 'POST ' + LEGACY_ENDPOINT);
   assert.equal(report.matchingCalls.count, 2);
   assert.equal(report.matchingCalls.byStatus.success, 1);
   assert.equal(report.matchingCalls.byStatus.failed, 1);
   assert.equal(report.matchingCalls.byProviderModel['workbuddy/model-a'], 1);
+  assert.equal(report.matchingCalls.firstCallAt, '2026-12-01T10:00:00.000Z');
   assert.equal(report.matchingCalls.lastCallAt, '2026-12-02T10:00:00.000Z');
+  assert.equal(report.retainedHistory.firstRetainedAt, '2026-11-28T09:00:00.000Z');
+  assert.equal(report.retainedHistory.lastRetainedAt, '2026-12-02T12:00:00.000Z');
   assert.match(report.interpretation, /Calls exist/u);
   assert.equal(Object.hasOwn(report.matchingCalls.latestCalls[0], 'request_json'), false);
 });
