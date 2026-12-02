@@ -76,11 +76,19 @@ metadata 包含源文本 SHA-256、输出数据 SHA-256、来源 URL、解析参
 
 ## P2.4：服务端旧文学分析接口退场
 
-扩展端清理已合并到 fanyi-extension/main（PR #25）。服务端旧 POST /api/translate/document/literary/analyze 仍暂时保留。退场前需核实：
+扩展端清理已合并到 fanyi-extension/main（PR #25）；当前 main 的 composable 和测试已无旧 analyze endpoint 引用。服务端旧 POST /api/translate/document/literary/analyze 仍暂时保留。先在每台实际使用 Local Agent 的设备运行：
+
+    npm run audit:legacy-literary-endpoint -- --since 2026-11-01 --output /tmp/legacy-literary-endpoint.json
+
+命令只读取通用 SQLite 的 request_history 元数据，不读取 request_json/response_text。它会报告旧 endpoint 调用数量、首次/最后时间、成功/失败、provider/model 与每日计数。默认记录上限由 LOCAL_AGENT_MAX_HISTORY 控制（默认 500）；达到上限时，零调用不能证明历史上从未被调用。request_history 是单机记录，不是全设备集中 telemetry，也没有可靠的扩展版本字段。
+
+退场前需核实：
 1. 最低仍支持的扩展发行版本是否调用该接口；
 2. 生产/本机服务日志和 endpoint telemetry 的真实调用量与最近调用时间；
 3. 是否有外部脚本或其它客户端使用该 endpoint；
-4. Deprecated stub 的响应/错误兼容周期与正式删除版本。
+4. Deprecated stub 的响应/错误兼容周期与正式删除版本；
+5. 在支持的多个用户设备上采样，而不是只查看单台安装的 history；
+6. 确认旧版扩展的发布/自动更新窗口和企业侧固定版本分布。
 
 上述证据缺失时保留旧入口，不因当前 main UI 不调用而推断旧版本无调用。
 
