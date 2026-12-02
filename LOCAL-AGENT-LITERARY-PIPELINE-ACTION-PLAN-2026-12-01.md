@@ -177,7 +177,8 @@ PR #47 **不等于文学翻译管线问题已经解决**。其范围没有完成
   - `sessionStore.ts` 明确限定 IndexedDB 为 non-Local-Agent compatibility path；Local Agent Workspace 的原文、译文、LiteraryMemory、Context Graph 和 reader-session pointer 由服务端拥有。之前拟定的“迁移 Local Agent LiteraryBookMemory IndexedDB 快照”不是当前架构所需工作，已从方案中移除。
   - 修订后的迁移方案分 M0–M4：先隔离/移除 composable 中不可达的旧文学分析分支和更新测试；再核查已发布旧扩展版本兼容承诺，决定旧 endpoint 是保留 deprecated stub 还是删除；最后移除旧分析模块和 preview。voiceAnchors / relationshipVoiceRules 的字段语义差异仍须记录，不能扁平化。
   - 已完成扩展端不可达分支清理：fanyi-extension PR #25（merge commit d103dc2）删除全书/逐章旧分析函数、Run 前预分析和 worker 重复调用，移除专属旧测试，保留独立 Reviewer、LiteraryMemory 和旧快照空字段兼容；Push/PR CI 均通过（TypeScript、测试、Chrome/Firefox builds）。
-  - **仍未完成**：服务端旧 endpoint 的已发布客户端兼容窗口、调用量和弃用方案尚未核实；longTaskRoutes.ts 旧 API、literaryAnalysis / literaryVoiceStabilize 模块和 Prompt preview 尚未退场。完成服务端调用 telemetry/版本支持核查后，再决定 deprecated stub 或正式删除，不能提前破坏旧客户端。
+  - 服务端 `request_history` 已记录旧 endpoint 的成功/失败调用、时间、provider/model、耗时；默认最多保留最近 500 条。已增加 `npm run audit:legacy-literary-endpoint` 只读审计工具，只读取请求元数据并标出记录窗口是否已达上限，不读取请求/响应正文。该表是单机数据，不是全设备 telemetry，也不包含可靠扩展版本号。
+  - **仍未完成**：需在实际使用 Local Agent 的设备上运行审计并结合扩展支持窗口/发布版本核查；目前未取得任何设备的真实调用统计。longTaskRoutes.ts 旧 API、literaryAnalysis / literaryVoiceStabilize 模块和 Prompt preview 暂不删除，待确认旧版客户端调用量及停用窗口后再执行。
   - 未完成客户端迁移、旧会话数据兼容和端到端回归前，不做破坏性清理。
 
 ## 4. 建议实施顺序与依赖
