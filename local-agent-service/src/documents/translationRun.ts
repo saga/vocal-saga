@@ -9,7 +9,6 @@ import { summarizeTurnUsage } from '../agents/usage.ts';
 import { REVIEW_TIMEOUT_MS, WORKBUDDY_POOL_SIZE } from '../config.ts';
 import { parseAgentModel } from '../json.ts';
 import { logError, logInfo, logWarn, summarizeError } from '../log.ts';
-import { scheduleChineseEditorialProfileRefresh } from './chineseEditorialProfile.ts';
 import {
   CONTEXT_GRAPH_ANALYSIS_VERSION,
   getContextGraphStatus,
@@ -652,11 +651,6 @@ export function finalizeRunExecution(
         });
         startProjectTranslationRun(projectId, repair.run.runId);
         automaticRepairScheduled = true;
-        store.appendEvent(projectId, runId, 'chinese-editorial-profile.deferred', {
-          reason: 'automatic-quality-repair-in-progress',
-          repairRunId: repair.run.runId,
-          policy: 'refresh-after-repair-to-avoid-competing-for-model-capacity',
-        });
       } else {
         store.appendEvent(projectId, runId, 'quality-audit.auto-disposition', {
           auditId: audit.auditId,
@@ -687,11 +681,6 @@ export function finalizeRunExecution(
     }
   }
 
-  // 父 Run 若安排了自动补译，就把书级文风档案刷新交给补译 Run 的最终化阶段。
-  // 这样避免两个模型任务在同一时刻争用会话池；补译结束后仍会刷新一次最新样本。
-  if (['completed', 'partial'].includes(finishedRun.status) && !automaticRepairScheduled) {
-    scheduleChineseEditorialProfileRefresh(projectId, runId);
-  }
 }
 
 /**
