@@ -90,26 +90,11 @@ test('long-term literary memory only receives deltas backed by accepted translat
   assert.equal(result.openQuestions.length, 1);
 });
 
-test('Chinese Editorial Profile incremental sample metadata survives LiteraryMemory normalization', () => {
-  const profile = {
-    status: 'confirmed',
-    confirmationSource: 'model-default',
-    sourceRevisionId: 'source-r1',
-    sampleFingerprint: 'profile-fingerprint',
-    sampleCount: 12,
-    acceptedSegmentCount: 48,
-    sampleSegmentFingerprints: [
-      { segmentId: 's-1', fingerprint: 'sample-hash-1' },
-      { segmentId: 's-2', fingerprint: 'sample-hash-2' },
-    ],
-    profile: { narrativeVoice: '克制' },
-    evidenceRefs: [],
-  };
+test('legacy Chinese Editorial Profile data is ignored by LiteraryMemory normalization', () => {
   const normalized = sanitizeProjectLiteraryMemory({
-    chineseEditorialProfile: profile,
+    chineseEditorialProfile: { profile: { narrativeVoice: '克制' }, status: 'confirmed' },
     entities: [], relationships: [], styleGuide: {}, chapterSummaries: [],
     recentExamples: [], characterVoices: [], relationshipVoiceRules: [], voiceAnchors: [],
   });
-  assert.equal(normalized.chineseEditorialProfile.acceptedSegmentCount, 48);
-  assert.deepEqual(normalized.chineseEditorialProfile.sampleSegmentFingerprints, profile.sampleSegmentFingerprints);
+  assert.equal(Object.hasOwn(normalized, 'chineseEditorialProfile'), false);
 });
