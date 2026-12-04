@@ -31,5 +31,7 @@ export function summarizeModelTelemetry(events){
   else if(e.event_type==="model.call.failed"){g.failedCalls++;g.failedDurationMs+=Math.max(0,Number(p.durationMs||0))}
   else{g.usageEvents++;g.inputTokens+=Math.max(0,Number(p.totalInputTokens??p.inputTokens??0));g.outputTokens+=Math.max(0,Number(p.outputTokens||0));g.totalTokens+=Math.max(0,Number(p.totalTokens||0));g.cacheReadTokens+=Math.max(0,Number(p.cacheReadTokens||0));g.cacheCreationTokens+=Math.max(0,Number(p.cacheCreationTokens||0))}
  }
- return{eventCount:selected.length,retainedEventCount:Math.min(all.length,200),aggregationScope:"all_matching_events",byRunStage:Object.fromEntries(groups),events:all.slice(-200)}
+ const summaries=Object.fromEntries(groups);
+ for(const group of Object.values(summaries))group.unmatchedPromptEvents=Math.max(0,group.promptEvents-group.responseEvents-group.failedCalls);
+ return{eventCount:selected.length,retainedEventCount:Math.min(all.length,200),aggregationScope:"all_matching_events",byRunStage:summaries,events:all.slice(-200)}
 }
