@@ -339,12 +339,6 @@
       "signature": "pathParts.length === 6 && pathParts[4] === 'runs' && method === 'GET'"
     },
     {
-      "method": "POST",
-      "path": "/api/documents/projects/{projectId}/literary-memory/chinese-editorial-profile/review",
-      "source": "src/documents/projectRoutes.ts",
-      "signature": "pathParts[5] === 'chinese-editorial-profile' && pathParts[6] === 'review' && method === 'POST'"
-    },
-    {
       "method": "GET",
       "path": "/api/agent/capabilities",
       "source": "src/agentChatRoutes.ts",
