@@ -52,10 +52,13 @@ export function planAdaptiveReviewChunks<T extends { source?: unknown; text?: un
     ? 1.15
     : options.reviewFocus === 'combined' ? 0.85 : 1;
 
-  const effectiveMaxSegments = Math.max(2, Math.min(24, Math.round(baseMaxSegments * historyFactor * (options.chineseMonolingualEdit ? 1 : 1))));
-  const effectiveMaxSourceChars = Math.max(1_200, Math.round(baseMaxSourceChars * historyFactor * focusFactor));
-  const effectiveMaxCombinedChars = Math.max(2_400, Math.round(baseMaxCombinedChars * historyFactor * focusFactor));
-  const availableSegmentBudget = Math.max(2_400, maxTotalInputChars - Math.min(contextChars, Math.floor(maxTotalInputChars * 0.7)));
+  const effectiveMaxSegments = Math.max(1, Math.min(24, baseMaxSegments, Math.round(baseMaxSegments * historyFactor)));
+  const effectiveMaxSourceChars = Math.max(500, Math.round(baseMaxSourceChars * historyFactor * focusFactor));
+  const effectiveMaxCombinedChars = Math.max(1_000, Math.round(baseMaxCombinedChars * historyFactor * focusFactor));
+  // Context may consume at most 70% of the total budget. Do not raise the remaining
+  // segment budget afterwards: doing so silently violates small configured input caps.
+  const reservedContextChars = Math.min(contextChars, Math.floor(maxTotalInputChars * 0.7));
+  const availableSegmentBudget = Math.max(1, maxTotalInputChars - reservedContextChars);
   const effectiveMaxCombinedWithContext = Math.min(effectiveMaxCombinedChars, availableSegmentBudget);
 
   const groups: T[][] = [];

@@ -66,3 +66,37 @@ test('adaptive review keeps short dialogue turns together and shrinks when conte
   assert.equal(shrunkOnHistory.diagnostics.shrunkByHistory, true);
   assert.ok(shrunkOnHistory.diagnostics.effectiveMaxSegments < keptWhole.diagnostics.effectiveMaxSegments);
 });
+
+test('adaptive review honors a configured one-segment limit and small character caps', () => {
+  const items = [
+    segment('a', 'a'.repeat(400), '译'.repeat(100)),
+    segment('b', 'b'.repeat(400), '译'.repeat(100)),
+    segment('c', 'c'.repeat(400), '译'.repeat(100)),
+  ];
+  const plan = planAdaptiveReviewChunks(items, {
+    maxSegments: 1,
+    maxSourceChars: 500,
+    maxCombinedChars: 1_000,
+    maxTotalInputChars: 4_000,
+    contextChars: 2_800,
+    reviewFocus: 'accuracy',
+  });
+  assert.deepEqual(plan.groups.map((group) => group.map((item) => item.id)), [['a'], ['b'], ['c']]);
+  assert.equal(plan.diagnostics.effectiveMaxSegments, 1);
+  assert.equal(plan.diagnostics.effectiveMaxSourceChars, 500);
+  assert.equal(plan.diagnostics.effectiveMaxCombinedChars, 1_000);
+});
+
+test('adaptive review never expands the segment budget beyond the configured total input cap', () => {
+  const items = [segment('a', 's'.repeat(700), '译'.repeat(500))];
+  const plan = planAdaptiveReviewChunks(items, {
+    maxSegments: 12,
+    maxSourceChars: 6_000,
+    maxCombinedChars: 12_000,
+    maxTotalInputChars: 4_000,
+    contextChars: 2_800,
+    reviewFocus: 'accuracy',
+  });
+  assert.equal(plan.diagnostics.effectiveMaxCombinedChars, 1_200);
+  assert.ok(plan.diagnostics.contextChars + plan.diagnostics.effectiveMaxCombinedChars <= 4_000);
+});
