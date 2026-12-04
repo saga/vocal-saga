@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Local Workbuddy/OpenCode provider plus durable, versioned EPUB/PDF translation projects and CLI.",
+  "description": "Literary document translation and review service with local Workbuddy/OpenCode runtime and durable project workflows.",
   "engines": {
     "node": ">=22.13.0"
   },
