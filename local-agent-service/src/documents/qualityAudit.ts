@@ -83,7 +83,6 @@ export function runProjectQualityAudit(projectId: string, runId?: string): Recor
     acceptedTranslationSnapshotHash: view.acceptedTranslationSnapshotHash,
     effectiveTranslationSnapshotHash: view.effectiveTranslationSnapshotHash,
     storedSourceIndex: section.storedSourceIndex,
-    editorialProfile: memory.chineseEditorialProfile || null,
   });
   store.saveQualityAudit(projectId, report);
   store.appendEvent(projectId, runId || null, 'quality-audit.completed', {
@@ -274,9 +273,8 @@ function buildAuditMetrics(input: {
   section: ReturnType<typeof collectAuditFindings>;
   chinese: ReturnType<typeof chineseEditorialMetrics>;
   findings: any[];
-  editorialProfile: any;
 }): Record<string, any> {
-  const { segments, section, chinese, findings, editorialProfile } = input;
+  const { segments, section, chinese, findings } = input;
   const { missing, terminology, mappingConflict, residue, numeric, output, repeated, contextDelta, mentions, reviewRows } = section;
   const translatedCount = segments.length - missing.length;
   const rate = (count: number) => ratePer100Segments(count, segments.length);
@@ -353,15 +351,6 @@ function buildAuditMetrics(input: {
         ? Math.round(chinese.userApplied / chinese.userDecided * 1000) / 10 : null,
       manuallyOverriddenAfterApplyCount: chinese.latestOverrides,
     },
-    chineseEditorialProfile: editorialProfile ? {
-      status: editorialProfile.status,
-      sourceRevisionId: editorialProfile.sourceRevisionId,
-      analysisVersion: editorialProfile.analysisVersion,
-      sampleFingerprint: editorialProfile.sampleFingerprint,
-      sampleCount: editorialProfile.sampleCount,
-      chapterCount: editorialProfile.chapterCount,
-      evidenceCount: Array.isArray(editorialProfile.evidenceRefs) ? editorialProfile.evidenceRefs.length : 0,
-    } : { status: 'not-generated' },
     repairableFindingCount: findings.filter((item) => item.repairable).length,
   };
 }
@@ -388,7 +377,6 @@ function buildAuditReport(input: {
   acceptedTranslationSnapshotHash: string;
   effectiveTranslationSnapshotHash: string;
   storedSourceIndex: any;
-  editorialProfile: any;
 }): Record<string, any> {
   const { auditId, projectId, runId, revisionId, segments, section, findings, storedSourceIndex } = input;
   return {
@@ -415,7 +403,6 @@ function buildAuditReport(input: {
       section,
       findings,
       chinese: input.chinese,
-      editorialProfile: input.editorialProfile,
     }),
     interpretation: AUDIT_INTERPRETATION,
     findings,

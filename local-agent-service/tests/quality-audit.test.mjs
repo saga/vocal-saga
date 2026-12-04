@@ -66,6 +66,8 @@ test('book audit finds missing translations, confirmed-name drift and repeated-l
 
   const report = runProjectQualityAudit(project.projectId);
   assert.equal(report.metrics.missingTranslationCount, 1);
+  assert.equal(Object.hasOwn(report.metrics, 'chineseEditorialProfile'), false,
+    'quality audit must not expose the removed Chinese Editorial Profile subsystem');
   assert.ok(report.findings.some((item) => item.type === 'missing-translation' && item.segmentIds.includes('missing-1')));
   assert.ok(report.findings.some((item) => item.type === 'terminology-drift' && item.segmentIds.includes('name-1')));
   assert.ok(report.findings.some((item) => item.type === 'terminology-drift' && item.segmentIds.includes('name-2')),
