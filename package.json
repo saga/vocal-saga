@@ -13,10 +13,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "unlock": "sh scripts/rm-git-lock.sh",
-    "local-agent:install": "npm --prefix local-agent-service install",
-    "local-agent:start": "npm --prefix local-agent-service start",
-    "local-agent:test": "npm --prefix local-agent-service test",
-    "deploy": "npm run build:lib && wrangler deploy"
+    "local-agent:install": "npm --prefix literature-service install",
+    "local-agent:start": "npm --prefix literature-service start",
+    "local-agent:test": "npm --prefix literature-service test",
+    "deploy": "npm run build:lib && wrangler deploy",
+    "literature:install": "npm --prefix literature-service install",
+    "literature:start": "npm --prefix literature-service start",
+    "literature:test": "npm --prefix literature-service test"
   },
   "dependencies": {
     "@google/genai": "^2.21.0",

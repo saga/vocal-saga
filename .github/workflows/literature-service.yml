@@ -1,14 +1,14 @@
-name: Local Agent Service
+name: Literature Service
 
 on:
   push:
     paths:
-      - 'local-agent-service/**'
-      - '.github/workflows/local-agent-service.yml'
+      - 'literature-service/**'
+      - '.github/workflows/literature-service.yml'
   pull_request:
     paths:
-      - 'local-agent-service/**'
-      - '.github/workflows/local-agent-service.yml'
+      - 'literature-service/**'
+      - '.github/workflows/literature-service.yml'
   workflow_dispatch:
 
 jobs:
@@ -20,20 +20,20 @@ jobs:
         with:
           node-version: '22.13.0'
       - name: Install local service dependencies
-        working-directory: local-agent-service
+        working-directory: literature-service
         run: npm install
       - name: Run local service tests
-        working-directory: local-agent-service
+        working-directory: literature-service
         run: npm test
       - name: TypeScript typecheck
-        working-directory: local-agent-service
+        working-directory: literature-service
         run: npm run typecheck
       - name: Validate Structured Output schemas offline
-        working-directory: local-agent-service
+        working-directory: literature-service
         run: npm run check:structured -- --validate-only
       - name: Check API route manifest drift
-        working-directory: local-agent-service
+        working-directory: literature-service
         run: npm run check:api-contract
       - name: Benchmark deterministic book scan (synthetic)
-        working-directory: local-agent-service
+        working-directory: literature-service
         run: npm run benchmark:book-scan -- 20000 4

@@ -35,14 +35,14 @@ jobs:
         run: npm run compile
       - name: Unit tests
         run: npm test
-      - name: Install local-agent-service dependencies
-        run: npm ci --prefix local-agent-service
-      - name: Type check local-agent-service
-        run: npm run typecheck --prefix local-agent-service
-      - name: Test local-agent-service
-        run: npm test --prefix local-agent-service
+      - name: Install literature-service dependencies
+        run: npm ci --prefix literature-service
+      - name: Type check literature-service
+        run: npm run typecheck --prefix literature-service
+      - name: Test literature-service
+        run: npm test --prefix literature-service
       - name: Evaluate fiction quality regression fixtures
-        run: npm run quality:fiction-baseline --prefix local-agent-service -- --output ${{ runner.temp }}/fiction-quality-baseline-report.json
+        run: npm run quality:fiction-baseline --prefix literature-service -- --output ${{ runner.temp }}/fiction-quality-baseline-report.json
       - name: Upload fiction quality regression report
         uses: actions/upload-artifact@v4
         with:
