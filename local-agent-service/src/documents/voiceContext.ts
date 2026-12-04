@@ -240,8 +240,6 @@ function buildVoiceContextPayload(input: {
     styleGuide: memory.styleGuideAutoDisabled !== true && ['context-graph', 'user-edited', 'user-confirmed'].includes(String(memory.styleGuideOrigin || '')) ? memory.styleGuide : {},
     styleGuideStatus: memory.styleGuideStatus,
     styleGuideOrigin: memory.styleGuideOrigin,
-    chineseEditorialProfile: memory.chineseEditorialProfile?.status !== 'rejected'
-      ? memory.chineseEditorialProfile?.profile || {} : {},
     chapterSummaries,
     scene: {
       ...(chapterTitle ? { chapterTitle: text(chapterTitle, 160) } : {}),
