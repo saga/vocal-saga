@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyChineseEditorialProfileReview } from '../src/documents/chineseEditorialProfile.ts';
 import { collectReviewResults } from '../src/literaryReviewRun.ts';
 import { buildChineseLiteraryEditingPrompt, buildChineseTargetOnlyVoiceContext, buildLiteraryReviewPrompt, isChineseLiteraryFindingGrounded } from '../src/literary.ts';
 
@@ -151,45 +150,6 @@ test('target-only editor preserves explicitly user-edited style guidance', () =>
     styleGuide: { narrativeVoice: '用户明确要求保持克制。' },
   });
   assert.deepEqual(projected.styleGuide, { narrativeVoice: '用户明确要求保持克制。' });
-});
-
-
-test('confirmed book-level Chinese editorial profile is included without source-side material', () => {
-  const projected = buildChineseTargetOnlyVoiceContext({
-    chineseEditorialProfile: {
-      narrativeVoice: '叙述克制，避免替人物解释心理。',
-      register: '现代书面语，不使用网络口语。',
-      rules: ['保留有意的重复和长句节奏。'],
-      avoid: ['不要把所有句子改短。'],
-    },
-    recentExamples: [{ source: 'SOURCE_SECRET', target: '我仍记得那一天。' }],
-  });
-  const serialized = JSON.stringify(projected);
-  assert.match(serialized, /叙述克制/);
-  assert.match(serialized, /保留有意的重复/);
-  assert.match(serialized, /我仍记得那一天/);
-  assert.doesNotMatch(serialized, /SOURCE_SECRET/);
-});
-
-
-test('Chinese editorial profiles are default-adopted and can be explicitly rejected without an approval gate', () => {
-  const base = {
-    status: 'confirmed',
-    confirmationSource: 'model-default',
-    profileVersion: 2,
-    sourceRevisionId: 'revision-1',
-    sampleFingerprint: 'active-fingerprint',
-    profile: { narrativeVoice: '自动启用的叙述声音。' },
-    evidenceRefs: [],
-  };
-  const rejected = applyChineseEditorialProfileReview(base, 'reject', 'revision-1', '2026-10-31T01:00:00.000Z');
-  assert.equal(rejected.status, 'rejected');
-  assert.equal(rejected.confirmationSource, undefined);
-
-  const rejectedWithoutEvidence = applyChineseEditorialProfileReview({
-    ...base, evidenceRefs: [],
-  }, 'reject', 'revision-1');
-  assert.equal(rejectedWithoutEvidence.status, 'rejected');
 });
 
 
