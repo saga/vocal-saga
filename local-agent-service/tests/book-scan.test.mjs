@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planBookSamples, scanBookSegments, scanBookSegmentsConcurrent } from '../src/documents/bookScan.ts';
+import { assembleBookScanFromStoredFeatures, planBookSamples, scanBookSegmentFeatures, scanBookSegments, scanBookSegmentsConcurrent } from '../src/documents/bookScan.ts';
 
 function makeSegments() {
   const segments = [];
@@ -307,4 +307,40 @@ test('German digit quantities are indexed once and greeting words are not person
   assert.equal(quantity.length, 1);
   assert.equal(quantity[0].unit, 'meter');
   assert.ok(!scan.nameCandidates.some((candidate) => ['Guten Tag', 'Guten', 'Tag', 'Buongiorno'].includes(candidate.name)));
+});
+
+
+test('rebuilding the aggregate scan from persisted per-segment features preserves literary sampling signals', () => {
+  const segments = makeSegments();
+  const sourceScan = scanBookSegments(segments);
+  const featureChunk = scanBookSegmentFeatures(segments);
+  const stored = new Map();
+  const byId = new Map();
+  for (const item of featureChunk.entityMentions) { const list = byId.get(item.segmentId) || []; list.push(item); byId.set(item.segmentId, list); }
+  const unitsById = new Map();
+  for (const item of featureChunk.textUnits) { const list = unitsById.get(item.segmentId) || []; list.push(item); unitsById.set(item.segmentId, list); }
+  const dialogueById = new Map(featureChunk.dialogueIndex.map((item) => [item.segmentId, item]));
+  const quantitiesById = new Map();
+  for (const item of featureChunk.quantityMentions) { const list = quantitiesById.get(item.segmentId) || []; list.push(item); quantitiesById.set(item.segmentId, list); }
+  for (const segment of segments) {
+    const dialogue = dialogueById.get(segment.id);
+    stored.set(segment.id, {
+      entityMentions: (byId.get(segment.id) || []).map(({ segmentId, ordinal, chapterKey, ...item }) => item),
+      textUnits: (unitsById.get(segment.id) || []).map(({ segmentId, ordinal, chapterKey, ...item }) => item),
+      dialogue: dialogue ? (({ segmentId, ordinal, chapterKey, ...item }) => item)(dialogue)
+        : { isDialogue: false, quoteCount: 0, signals: [], quoteSpans: [], score: 0 },
+      quantityMentions: (quantitiesById.get(segment.id) || []).map(({ segmentId, ordinal, chapterKey, ...item }) => item),
+    });
+  }
+  const restored = assembleBookScanFromStoredFeatures(segments, stored, {
+    entityMentionCount: sourceScan.indexDiagnostics.entityMentionCount,
+    entityMentionsTruncated: sourceScan.indexDiagnostics.entityMentionsTruncated,
+    textUnitCount: sourceScan.indexDiagnostics.textUnitCount,
+    textUnitsTruncated: sourceScan.indexDiagnostics.textUnitsTruncated,
+    quantityMentionCount: sourceScan.indexDiagnostics.quantityMentionCount,
+    quantityMentionsTruncated: sourceScan.indexDiagnostics.quantityMentionsTruncated,
+  });
+  assert.deepEqual(restored, sourceScan);
+  assert.equal(assembleBookScanFromStoredFeatures(segments.slice(1), stored, {}), null,
+    'an incomplete index must fall back to a full scan');
 });

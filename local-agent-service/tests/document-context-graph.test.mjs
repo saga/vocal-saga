@@ -24,7 +24,7 @@ const {
   ensureSourceFeatureIndex,
   resetChapterSummariesForReanalysis,
 } = await import('../src/documents/contextGraph.ts');
-const { scanBookSegments } = await import('../src/documents/bookScan.ts');
+const { assembleBookScanFromStoredFeatures, scanBookSegments } = await import('../src/documents/bookScan.ts');
 
 test('retrieval injects matched graph records and excludes future chapter summaries', () => {
   const store = getDocumentProjectStore();
@@ -406,6 +406,9 @@ test('preprocessing persists source-revision-scoped feature index with exact sou
   const index = readSourceFeatureIndex(db, currentSourceRevisionId);
   assert.ok(index);
   assert.equal(index.indexVersion, 'book-scan-index-v3');
+  const restoredScan = assembleBookScanFromStoredFeatures(segments, index.segments, index.diagnostics);
+  assert.deepEqual(restoredScan, scan,
+    'a persisted source index must reproduce the complete scan used for Context Graph sampling');
   assert.equal(index.sourceSegmentCount, 2);
   assert.equal(index.segments.size, 2);
 

@@ -3,11 +3,11 @@
  * 扫描是这里最慢的一步，结果会落库并缓存源文特征索引，重跑时直接复用。
  */
 
-import { planBookSamples, scanBookSegmentsConcurrent } from './bookScan.ts';
+import { assembleBookScanFromStoredFeatures, planBookSamples, scanBookSegmentsConcurrent } from './bookScan.ts';
 import {
   BOOK_SCAN_INDEX_VERSION,
-  hasCurrentSourceFeatureIndex,
   persistSourceFeatureIndex,
+  readSourceFeatureIndex,
   readySourceFeatureIndexes,
   type Segment,
 } from './contextGraphSchema.ts';
@@ -45,26 +45,30 @@ export async function prepareAnalysisInputs(store: ReturnType<typeof getDocument
   const provider = safeText(config.provider, 40) || 'workbuddy';
   const modelName = safeText(config.model, 240) || 'auto';
   const scanStartedAt = Date.now();
-  const scan = await scanBookSegmentsConcurrent(segments, { sourceLang });
+  const storedSourceIndex = readSourceFeatureIndex(db, revisionId, sourceLang);
+  const restoredScan = storedSourceIndex
+    ? assembleBookScanFromStoredFeatures(segments, storedSourceIndex.segments, storedSourceIndex.diagnostics, { sourceLang })
+    : null;
+  const sourceFeatureIndexReused = Boolean(restoredScan);
+  const scan = restoredScan || await scanBookSegmentsConcurrent(segments, { sourceLang });
   const scanDurationMs = Date.now() - scanStartedAt;
-  const sourceFeatureIndexReused = hasCurrentSourceFeatureIndex(db, revisionId, segments.length, sourceLang);
   if (!sourceFeatureIndexReused) {
     persistSourceFeatureIndex(db, revisionId, segments, scan, sourceLang);
-    readySourceFeatureIndexes.set(revisionId, {
-      indexVersion: BOOK_SCAN_INDEX_VERSION,
-      sourceLang,
-      sourceSegmentCount: segments.length,
-      entityMentionCount: scan.indexDiagnostics.entityMentionCount,
-      entityMentionLimit: scan.indexDiagnostics.entityMentionLimit,
-      entityMentionsTruncated: scan.indexDiagnostics.entityMentionsTruncated,
-      textUnitCount: scan.indexDiagnostics.textUnitCount,
-      textUnitLimit: scan.indexDiagnostics.textUnitLimit,
-      textUnitsTruncated: scan.indexDiagnostics.textUnitsTruncated,
-      quantityMentionCount: scan.indexDiagnostics.quantityMentionCount,
-      quantityMentionLimit: scan.indexDiagnostics.quantityMentionLimit,
-      quantityMentionsTruncated: scan.indexDiagnostics.quantityMentionsTruncated,
-    });
   }
+  readySourceFeatureIndexes.set(revisionId, {
+    indexVersion: BOOK_SCAN_INDEX_VERSION,
+    sourceLang,
+    sourceSegmentCount: segments.length,
+    entityMentionCount: scan.indexDiagnostics.entityMentionCount,
+    entityMentionLimit: scan.indexDiagnostics.entityMentionLimit,
+    entityMentionsTruncated: scan.indexDiagnostics.entityMentionsTruncated,
+    textUnitCount: scan.indexDiagnostics.textUnitCount,
+    textUnitLimit: scan.indexDiagnostics.textUnitLimit,
+    textUnitsTruncated: scan.indexDiagnostics.textUnitsTruncated,
+    quantityMentionCount: scan.indexDiagnostics.quantityMentionCount,
+    quantityMentionLimit: scan.indexDiagnostics.quantityMentionLimit,
+    quantityMentionsTruncated: scan.indexDiagnostics.quantityMentionsTruncated,
+  });
   const samplePlan = planBookSamples(segments, scan);
   const samples: Segment[] = samplePlan.samples.map(({ segment }) => ({
     id: segment.id, ordinal: segment.ordinal, text: segment.text,

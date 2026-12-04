@@ -612,6 +612,55 @@ async function scanFeatureChunkInWorker(segments: BookScanSegment[], sourceLang 
 }
 
 /**
+ * 从持久化的片段特征重建完整 BookScanResult。
+ * 聚合名称候选、重复表达和章节统计，但不重新扫描源文；
+ * 返回 null 表示索引与当前源片段不完全匹配，调用方必须走完整扫描。
+ */
+export function assembleBookScanFromStoredFeatures(
+  segmentsInput: BookScanSegment[],
+  storedSegments: ReadonlyMap<string, {
+    entityMentions: Array<{ surface: string; normalized: string; start: number; end: number; kind: string; dialogue: boolean }>;
+    textUnits: Array<{ unitType: 'sentence' | 'quotation'; normalized: string; start: number; end: number }>;
+    dialogue: { isDialogue: boolean; quoteCount: number; signals: string[]; quoteSpans: Array<{ start: number; end: number }>; score: number };
+    quantityMentions: Array<{ surface: string; normalized: string; start: number; end: number; unit: string; unitFamily: string }>;
+  }>,
+  diagnostics: Record<string, any>,
+  options: BookScanOptions = {},
+): BookScanResult | null {
+  const segments = segmentsInput.slice().sort((a, b) => a.ordinal - b.ordinal);
+  if (storedSegments.size !== segments.length || segments.some((segment) => !storedSegments.has(segment.id))) return null;
+  const segmentById = new Map(segments.map((segment) => [segment.id, segment]));
+  const entityMentions: BookScanFeatureChunk['entityMentions'] = [];
+  const textUnits: BookScanFeatureChunk['textUnits'] = [];
+  const dialogueIndex: BookScanFeatureChunk['dialogueIndex'] = [];
+  const quantityMentions: BookScanFeatureChunk['quantityMentions'] = [];
+  for (const [segmentId, features] of storedSegments) {
+    const segment = segmentById.get(segmentId)!;
+    const common = { segmentId, ordinal: segment.ordinal, chapterKey: segment.contextPath || '正文' };
+    entityMentions.push(...features.entityMentions.map((item) =>
+      ({ ...common, ...item }) as BookScanFeatureChunk['entityMentions'][number]));
+    textUnits.push(...features.textUnits.map((item) =>
+      ({ ...common, ...item }) as BookScanFeatureChunk['textUnits'][number]));
+    dialogueIndex.push({ ...common, ...features.dialogue } as BookScanFeatureChunk['dialogueIndex'][number]);
+    quantityMentions.push(...features.quantityMentions.map((item) =>
+      ({ ...common, ...item }) as BookScanFeatureChunk['quantityMentions'][number]));
+  }
+  const featureChunk: BookScanFeatureChunk = {
+    entityMentions,
+    entityMentionsDiscovered: Number(diagnostics.entityMentionCount || entityMentions.length) +
+      (diagnostics.entityMentionsTruncated ? 1 : 0),
+    textUnits,
+    textUnitsDiscovered: Number(diagnostics.textUnitCount || textUnits.length) +
+      (diagnostics.textUnitsTruncated ? 1 : 0),
+    dialogueIndex,
+    quantityMentions,
+    quantityMentionsDiscovered: Number(diagnostics.quantityMentionCount || quantityMentions.length) +
+      (diagnostics.quantityMentionsTruncated ? 1 : 0),
+  };
+  return assembleBookScan(segments, [featureChunk], options);
+}
+
+/**
  * 大书的并行 CPU 特征提取：按配置决定是否启用 Worker，小文档回退到同步实现。
  *
  * Worker 只计算可由原文重现的词项、对白、重复表达与数量特征，最终由主线程按 ordinal

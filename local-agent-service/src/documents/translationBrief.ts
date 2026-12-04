@@ -159,7 +159,7 @@ export function buildTranslationBrief(
   graph = runNameDecisionDiagnostics.graph;
   applyStyleGuide(graph, temporalMemory);
   // Context Graph 是本次 TranslationBrief 的章节摘要与原作 Style Guide 唯一投影位置。
-  // VoiceContext 保留人物声音、中文 Editorial Profile、锚点与译例；不要把同一份摘要/文风正文再序列化一次。
+  // VoiceContext 保留人物声音、锚点与译例；不要把同一份摘要/文风正文再序列化一次。
   if (graph && chapterPath) voiceContext.chapterSummaries = [];
   if (graph && (graph as any).styleGuideReady) voiceContext.styleGuide = {};
 
