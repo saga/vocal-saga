@@ -76,7 +76,7 @@ export function buildTemporallyVisibleMemory(
   if (!base) return emptyTemporalMemory();
   const { db, revisionId, rows, firstOrdinal } = base;
 
-  const rawMemory = prepareRunMemory(context, revisionId);
+  const rawMemory = prepareRunMemory(context);
   const initialMemoryCounts = countMemoryEntries(rawMemory);
   const exclusionDiagnostics = createExclusionDiagnostics();
   const sourceById = loadSourceIndex(db, revisionId, rawMemory, precedingSegments, rows);
@@ -142,25 +142,11 @@ function loadTemporalBase(
   return { db: projectContext.db, revisionId, rows, firstOrdinal: Math.min(...itemOrdinals) };
 }
 
-/**
- * 取本轮的记忆工作副本，并按来源版本闸门处理中文编辑画像。
- * 画像只在来源版本匹配且未被拒绝时启用；机器默认采纳，证据仅作元数据。
- */
-function prepareRunMemory(context: any, revisionId: string): Record<string, any> {
-  const rawMemory = context?.memory && typeof context.memory === 'object'
+/** 取本轮的记忆工作副本；不修改项目持久化记忆。 */
+function prepareRunMemory(context: any): Record<string, any> {
+  return context?.memory && typeof context.memory === 'object'
     ? JSON.parse(JSON.stringify(context.memory)) as Record<string, any>
     : emptyTemporalMemory();
-  const editorialProfile = rawMemory.chineseEditorialProfile;
-  if (!editorialProfile || editorialProfile.status === 'rejected' ||
-      editorialProfile.sourceRevisionId !== revisionId) {
-    rawMemory.chineseEditorialProfile = null;
-    return rawMemory;
-  }
-  // 机器生成的编辑档案默认采纳。证据只是元数据，不构成人工审批关卡。
-  // 这类档案只用于文风，不是情节记忆。
-  editorialProfile.status = 'confirmed';
-  editorialProfile.confirmationSource = editorialProfile.confirmationSource || 'model-default';
-  return rawMemory;
 }
 
 /** 统计记忆里各类条目的数量，用于运行前后的增量对比。 */
