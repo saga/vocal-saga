@@ -1632,5 +1632,5 @@ test('TranslationBrief keeps style guide and chapter summaries in Context Graph 
   console.log('[context-dedup-size] before=' + duplicatedPrompt.length +
     ' chars after=' + currentPrompt.length + ' chars removed=' + (duplicatedPrompt.length - currentPrompt.length) + ' chars');
   assert.ok(brief.voiceContext.characterVoices);
-  assert.ok(brief.voiceContext.chineseEditorialProfile);
+  assert.equal(brief.voiceContext.chineseEditorialProfile, undefined);
 });
