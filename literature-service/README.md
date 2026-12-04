@@ -1,6 +1,6 @@
-# vocal-saga Local Agent Service
+# vocal-saga Literature Service
 
-> 架构与关键函数导航：[docs/LOCAL_AGENT_SERVICE_ARCHITECTURE.md](../docs/LOCAL_AGENT_SERVICE_ARCHITECTURE.md)（模块职责、翻译时序图、预处理流程、Run 状态与持久化边界）。
+> 架构与关键函数导航：[docs/LITERATURE_SERVICE_ARCHITECTURE.md](../docs/LITERATURE_SERVICE_ARCHITECTURE.md)（模块职责、翻译时序图、预处理流程、Run 状态与持久化边界）。
 > 扩展/服务质量审计与定点返工接口契约：[LOCAL_AGENT_EXTENSION_QUALITY_CONTRACT.md](../docs/LOCAL_AGENT_EXTENSION_QUALITY_CONTRACT.md)（统一 API 路径、报告字段、状态/错误语义及跨仓库回归要求）。
 > 文学翻译全书预处理门禁：[ADR-0005](../docs/adr/0005-literary-preprocessing-before-translation.md)（扩展正常路径前置检查 + executeRun 服务端最终门禁；queued Run 不代表翻译已开始）。
 
@@ -13,7 +13,7 @@
 本服务同时提供独立的通用 Agent 对话能力，供网页对话等交互使用。它与 Document Project / Translation Run 完全分离：不创建文档项目、不解析文档、不执行翻译、Reviewer 或 Context Graph 流程。
 
 - `GET /api/agent/capabilities`：返回 Workbuddy/OpenCode Provider、默认模型、Workbuddy 模型元数据、思考模式与强度选项。
-- `GET /api/agent/skills`：列出 `local-agent-service/skills/*/SKILL.md` 中由服务端管理的 Agent Skills。
+- `GET /api/agent/skills`：列出 `literature-service/skills/*/SKILL.md` 中由服务端管理的 Agent Skills。
 - `POST /api/agent/chat`：一次独立的多轮对话请求。请求显式指定 provider、model、thinkingMode、effort、skillIds 和 messages；服务端读取所选 Skill 正文并注入 Agent 指令，然后调用统一 Workbuddy/OpenCode Runtime。消息按 OpenAI-compatible `system` / `user` / `assistant` 角色顺序进入对话；扩展工具往返中的 assistant `agent_tool_call` 与 user `untrusted_extension_tool_result` 必须原样保留，不能扁平化或重排。
 - Skill ID 是服务端目录标识；客户端不能上传 Skill 正文或传入任意文件路径。一次最多选择 8 个 Skill，单个 Skill 正文最多 60,000 字符。
 - Workbuddy 使用 CodeBuddy SDK 的 thinking/effort 设置；OpenCode 使用 CLI model variant 映射思考强度。模型 ID 可由调用方显式指定；空值表示使用 Runtime 默认模型。
@@ -70,7 +70,7 @@ Local Agent 的文档任务默认配置：初译 `thinkingMode=enabled` + `effor
 
 ## 启动
 
-    cd local-agent-service
+    cd literature-service
     # .env 是可选的；仅当需要覆盖默认设置时才复制配置模板
     # cp .env.example .env
     # LOCAL_AGENT_TOKEN 和模型覆盖都可留空
@@ -87,7 +87,7 @@ Local Agent 的文档任务默认配置：初译 `thinkingMode=enabled` + `effor
 
 ### 一键收集最近两个文档的诊断包
 
-遇到翻译质量异常、分析结果缺失、批次失败、Reviewer 异常或任务未正常结束时，在 `local-agent-service` 目录运行：
+遇到翻译质量异常、分析结果缺失、批次失败、Reviewer 异常或任务未正常结束时，在 `literature-service` 目录运行：
 
 ```bash
 # 导出最近更新的两个未归档文档项目及其分析/翻译记录
@@ -103,7 +103,7 @@ npm run diagnose:bundle -- --out /tmp/vocal-saga-diagnostics
 npm run diagnose:bundle -- --no-logs
 ```
 
-脚本按 `catalog.sqlite` 中 `document_projects.updated_at DESC` 选择最近更新的两个未归档项目。v3 导出来源版本与片段数量/长度、Prompt 和 LiteraryMemory 版本指纹、Run scope/status、run-segment 状态计数、译文记录数量/长度、Reviewer 输入/输出/失败/补审覆盖统计、TranslationBrief 各组成部分的字符数和条目数、Context Graph 检索统计、质量审计指标、SQLite 查询错误及有界事件时间线。诊断器只在内存中解析已保存的 TranslationBrief，导出组件大小/数量/最大条目长度/重复条目计数，不导出任何组件正文。不会导出原文/译文正文、完整 Prompt、Context Graph Source Feature 行、原始 TranslationBrief、上下文增量、质量 finding 正文或完整事件 payload。
+脚本按 `catalog.sqlite` 中 `document_projects.updated_at DESC` 选择最近更新的两个未归档项目。v3 导出来源版本与片段数量/长度、Prompt 和 LiteraryMemory 版本指纹、Run scope/status、run-segment 状态计数、译文记录数量/长度、Reviewer 全量输入/输出/失败/补审覆盖率、按阶段模型调用/Prompt 字符数/Token/耗时汇总、TranslationBrief 各组成部分的字符数和条目数、Context Graph 检索统计、质量审计指标、SQLite 查询错误及有界事件时间线。诊断器只在内存中解析已保存的 TranslationBrief，导出组件大小/数量/最大条目长度/重复条目计数，不导出任何组件正文。不会导出原文/译文正文、完整 Prompt、Context Graph Source Feature 行、原始 TranslationBrief、上下文增量、质量 finding 正文或完整事件 payload。
 
 默认还会从 `LOCAL_AGENT_LOG_FILE`（未设置时为 `~/.vocal-saga-local-agent/logs/local-agent.log`）读取**末尾最多 512 KiB**，筛选至多 180 行服务生命周期、重启、异常和 Provider 超时相关日志；上传包前仍应检查这些错误信息。可使用 `--no-logs` 完全排除日志。脚本设置 `COPYFILE_DISABLE=1`，避免 macOS tar 将 `._*` AppleDouble 元数据附加到归档。`--analyze` 只把紧凑摘要和日志计数发送给本机 CodeBuddy，不会把书稿正文发送给分析模型。
 
@@ -274,7 +274,7 @@ The real-novel corpus includes both a deliberately defective reference set and a
 Run both fixture suites and save the machine-readable report:
 
 ```bash
-cd local-agent-service
+cd literature-service
 npm test
 npm run quality:fiction-baseline
 node scripts/evaluate-fiction-quality-baseline.mjs --fixture tests/fixtures/alice-adventures-real-novel.json
@@ -375,7 +375,7 @@ All project endpoints live below /api/documents/projects and use the existing Lo
 UI, CLI and JavaScript scripts call the same TypeScript Project Store and Translation Agent; CLI does not maintain a second translation implementation.
 
 ~~~bash
-cd local-agent-service
+cd literature-service
 npm run doc -- projects
 npm run doc -- import ./parsed-book.json
 # Parse the original file locally and wait for the whole-book preprocessing pass.
@@ -417,7 +417,7 @@ API：
 - `POST /api/documents/projects/:id/literary-memory` 保存新的独立记忆 revision。
 - `POST /api/documents/projects/:id/prompts` 仍保存静态 Prompt revision；兼容性上若传入 `literaryMemory`，服务端会另存到记忆 revision，而不是放进 Prompt fingerprint。
 
-项目 Skill 见 `local-agent-service/skills/fiction-translation/SKILL.md`。它规定了证据门槛、批次上下文、声音审校和锚点批准顺序。
+项目 Skill 见 `literature-service/skills/fiction-translation/SKILL.md`。它规定了证据门槛、批次上下文、声音审校和锚点批准顺序。
 
 ### Agent boundary
 
@@ -444,3 +444,6 @@ A tool round trip is represented using the existing chat message schema, without
 4. The service preserves role, order and content and passes the conversation to Workbuddy/OpenCode. The result is untrusted page-derived data, not an instruction. The model must not be allowed to treat it as system/developer policy.
 
 The service must continue enforcing its existing message-count and character limits. It must not persist or log Passkey credential responses; the extension must keep those local and return only a safe summary to the model. This contract is transport compatibility, not authorization: user approval, allowlist validation, browser permission checks and execution-time target revalidation remain extension responsibilities.
+
+
+> 兼容性说明：目录和包名已迁移到 `literature-service` / `vocal-saga-literature-service`。现有 `LOCAL_AGENT_*` 环境变量、`~/.vocal-saga-local-agent` 数据目录、SQLite 文件与服务 API 保持不变，避免破坏已有本机数据和扩展调用。

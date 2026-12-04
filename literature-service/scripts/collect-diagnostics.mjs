@@ -34,7 +34,7 @@ const outputRoot = path.resolve(argValue('--out', path.join(dataDir, 'diagnostic
 const analyze = hasFlag('--analyze');
 const collectLogs = !hasFlag('--no-logs');
 const generatedAt = new Date().toISOString();
-const bundleName = 'local-agent-diagnostics-' + generatedAt.replace(/[:.]/g, '-');
+const bundleName = 'literature-service-diagnostics-' + generatedAt.replace(/[:.]/g, '-');
 const bundleDir = path.join(outputRoot, bundleName);
 fs.mkdirSync(bundleDir, { recursive: true, mode: 0o700 });
 

@@ -1,4 +1,4 @@
-# AGENTS.md — Local Agent Service
+# AGENTS.md — Literature Service
 
 ## 翻译质量总原则：信、达、雅同时达到
 
@@ -13,7 +13,7 @@
 
 ## 服务定位与责任边界
 
-`local-agent-service` 是运行在用户本机 macOS（当前主要目标为 MacBook）的长任务 AI 服务，属于 `vocal-saga` 仓库，但**不是 Cloudflare Worker 的一部分，也不能按 Cloudflare Worker 的资源与生命周期假设设计**。它由 Node.js 运行，默认仅监听 `127.0.0.1:8789`，通过本机 HTTP API 与 `fanyi-extension` 协作。
+`literature-service` 是运行在用户本机 macOS（当前主要目标为 MacBook）的长任务 AI 服务，属于 `vocal-saga` 仓库，但**不是 Cloudflare Worker 的一部分，也不能按 Cloudflare Worker 的资源与生命周期假设设计**。它由 Node.js 运行，默认仅监听 `127.0.0.1:8789`，通过本机 HTTP API 与 `fanyi-extension` 协作。
 
 本服务面向需要更高质量、较长上下文、持久化状态和 Agent 编排的任务。对于文档与小说翻译，**翻译质量优先于响应速度**；允许长时间运行、分批执行、审校、候选比较和选择性返工，但必须有可观测状态、持久化进度、可恢复性和明确的停止边界。
 
@@ -55,7 +55,7 @@
 
 ## 原始文档解析与 Context Graph 边界
 
-- EPUB/DOCX/PDF 等原始文件的解析和预处理必须位于 local-agent-service，不得要求 fanyi-extension 先将整本书拆成片段；本机服务提供独立 CLI/API 入口。本约束不意味着可以顺带修改扩展，本项目任务若明确要求不动扩展，就只提交服务端变更。
+- EPUB/DOCX/PDF 等原始文件的解析和预处理必须位于 literature-service，不得要求 fanyi-extension 先将整本书拆成片段；本机服务提供独立 CLI/API 入口。本约束不意味着可以顺带修改扩展，本项目任务若明确要求不动扩展，就只提交服务端变更。
 - 支持纯文本 EPUB、DOCX、TXT、Markdown、HTML，以及带文本层的 PDF。PDF 通过 Poppler `pdftotext` 做文字提取；当前不实现 OCR，也不能把“未提取到文字”静默视作成功。
 - EPUB 按 OPF manifest/spine 顺序读取，保留章节/内容路径、标题与稳定片段 ID。解析必须有文件大小、解压大小、片段数、超时及路径安全边界；不得将 ZIP 条目解压到用户可控的任意路径。
 - Context Graph 是来源版本级的持久化状态，SQLite 为事实来源。模型生成的人物、别名、实体、关系与摘要先经过服务端来源证据校验；校验通过后默认以 `model-default` 生效，证据强度决定置信度和使用范围。证据必须包含稳定 segment ID 和能在对应原文片段中验证的连续引文；模型自称“确认”不能代替证据校验，机器默认采纳也不能伪装成人工确认。
@@ -153,5 +153,5 @@
 
 - Browser/webpage chat uses `GET /api/agent/capabilities`, `GET /api/agent/skills` and `POST /api/agent/chat`.
 - This general-purpose chat API must remain independent of Document Project / Translation Run / literary translation and review workflows. Do not create a fake document project to execute ordinary chat.
-- Agent Skills are owned by `local-agent-service/skills`. The extension sends Skill IDs only; the service resolves and reads the corresponding `SKILL.md`. Never accept client-provided Skill paths or Skill bodies.
+- Agent Skills are owned by `literature-service/skills`. The extension sends Skill IDs only; the service resolves and reads the corresponding `SKILL.md`. Never accept client-provided Skill paths or Skill bodies.
 - Keep provider, model, thinking mode, effort and selected Skill IDs explicit in each request. Workbuddy and OpenCode use the shared Runtime adapters, but provider-specific reasoning controls must be mapped by the service.

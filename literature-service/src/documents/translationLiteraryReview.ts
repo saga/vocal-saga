@@ -321,6 +321,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
       if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.output', {
         ...auditBase,
         responseShape: 'parsed-review-result',
+        durationMs: Date.now() - initialStartedAt,
         audit: { response: rawInitial },
       });
     } catch (error) {
@@ -332,7 +333,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
         });
       }
       if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.failed', {
-        ...auditBase, error: message, audit: { input: chunkInput },
+        ...auditBase, durationMs: Date.now() - initialStartedAt, error: message, audit: { input: chunkInput },
       });
       chunkErrors.push({
         chunkIndex: chunkIndex + 1,
@@ -369,6 +370,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
             ...auditBase,
             requestId: retryRequestId,
             parentRequestId: chunkRequestId,
+            durationMs: Date.now() - retryStartedAt,
             audit: { response: rawRetry },
           });
           const retry = restoreReview(rawRetry, retrySegments);
@@ -386,6 +388,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
             requestId: retryRequestId,
             parentRequestId: chunkRequestId,
             missingIdCount: retrySegments.length,
+            durationMs: Date.now() - retryStartedAt,
             error: retryError,
           });
           chunkResult = { ...initial, retryError };
