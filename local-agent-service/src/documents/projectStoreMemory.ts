@@ -379,26 +379,6 @@ export function validateLiteraryMemoryAgainstProject(store: DocumentProjectStore
       ...(status === 'approved' ? {} : { confirmationSource: undefined }),
     };
   });
-  if (memory.chineseEditorialProfile) {
-    const profile = memory.chineseEditorialProfile;
-    const evidenceRefs = profile.evidenceRefs.filter((ref: any) => {
-      const source = sources.get(String(ref.segmentId || ''));
-      const accepted = latestAccepted.get(String(ref.segmentId || ''));
-      return !!source && !!accepted && accepted.sourceHash === source.source_hash &&
-        typeof ref.targetExcerpt === 'string' && normalize(accepted.translation).includes(normalize(ref.targetExcerpt));
-    });
-    const evidenceSegmentCount = new Set(evidenceRefs.map((ref: any) => String(ref.segmentId))).size;
-    const revisionMatches = profile.sourceRevisionId === currentSourceRevisionId;
-    const canRemainActive = revisionMatches && profile.status !== 'rejected';
-    memory.chineseEditorialProfile = {
-      ...profile,
-      evidenceRefs,
-      status: profile.status === 'rejected' ? 'rejected' : canRemainActive ? 'confirmed' : 'candidate',
-      ...(canRemainActive
-        ? { confirmationSource: profile.confirmationSource || 'model-default' }
-        : { confirmationSource: undefined, confirmedAt: undefined }),
-    };
-  }
   // 这里曾经每次读取项目都打一行 "literary memory validated"。它没有诊断价值，
   // 却在日志里刷了 763 行，把真正的项目操作（创建/导入/归档）完全盖住。删除，不是降级。
   return memory;
