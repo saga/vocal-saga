@@ -50,7 +50,7 @@ function logModelStart(
   sessionScope: string | undefined, mode: string,
 ): void {
   const cacheInput = summarizePromptCacheInput(prompt, systemPrompt);
-  logInfo('model', describeTask(requestId, sessionScope) + ' · 开始 · request=' + requestId.slice(0, 12) +
+  logInfo('model', describeTask(requestId, sessionScope) + ' · 开始 · request=' + requestId +
     ' · ' + agent.provider + '/' + (agent.model || '运行时默认模型') +
     ' · 模式=' + mode + ' · 输入=' + cacheInput.userPromptChars.toLocaleString() +
     ' 字符/' + cacheInput.userPromptBytes.toLocaleString() + ' bytes · 系统指令=' + cacheInput.systemPromptChars.toLocaleString() +
@@ -77,7 +77,7 @@ function logModelSuccess(
   startedAt: number, mode: string, usage: TurnUsage | null = null,
   cacheRetention?: CodeBuddyPromptCacheRetention,
 ): void {
-  logInfo('model', describeTask(requestId, sessionScope) + ' · 完成 · request=' + requestId.slice(0, 12) +
+  logInfo('model', describeTask(requestId, sessionScope) + ' · 完成 · request=' + requestId +
     ' · ' + agent.provider + '/' + (agent.model || '运行时默认模型') +
     ' · 耗时=' + ((Date.now() - startedAt) / 1000).toFixed(1) + 's · 输出=' + compactOutputSummary(output) +
     ' · ' + formatTurnUsageLog(usage) + ' · 模式=' + mode +
@@ -92,7 +92,7 @@ function logModelFailure(
 ): void {
   const message = error instanceof Error ? error.message : String(error);
   const duration = ((Date.now() - startedAt) / 1000).toFixed(1) + 's';
-  logError('model', describeTask(requestId, sessionScope) + ' · 失败 · request=' + requestId.slice(0, 12) +
+  logError('model', describeTask(requestId, sessionScope) + ' · 失败 · request=' + requestId +
     ' · ' + agent.provider + '/' + (agent.model || '运行时默认模型') + ' · 耗时=' + duration + ' · ' + message +
     (isWorkflowManaged(sessionScope) ? ' · 工作流' : ''));
   if (process.env.LOCAL_AGENT_LOG_LEVEL === 'debug' && error instanceof Error && error.stack) {

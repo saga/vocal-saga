@@ -64,6 +64,7 @@ function auditSourceLanguage(db: any, runId?: string): string {
  * 报告固定 sourceRevisionId，后续返工必须再次校验该 revision 仍是当前版本。
  */
 export function runProjectQualityAudit(projectId: string, runId?: string): Record<string, any> {
+  const auditStartedAt = Date.now();
   const { store, context, segments } = currentSource(projectId);
   assertAuditPreconditions(runId, context, segments);
   const revisionId = context.currentSourceRevisionId;
@@ -86,7 +87,10 @@ export function runProjectQualityAudit(projectId: string, runId?: string): Recor
   });
   store.saveQualityAudit(projectId, report);
   store.appendEvent(projectId, runId || null, 'quality-audit.completed', {
-    auditId, sourceRevisionId: revisionId, metrics: report.metrics,
+    auditId, sourceRevisionId: revisionId,
+    durationMs: Math.max(0, Date.now() - auditStartedAt),
+    findingCount: findings.length,
+    metrics: report.metrics,
   });
   return report;
 }

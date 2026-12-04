@@ -17,6 +17,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { summarizeModelTelemetry, summarizeReviewEvents } from './review-telemetry.mjs';
 
 const serviceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const home = os.homedir();
@@ -61,6 +62,7 @@ const DIAGNOSTIC_EVENT_TYPES = new Set([
   'translation.context-memory.persisted', 'translation-brief.ready',
   'review.batchContext.ready', 'review.audit.input', 'review.audit.output',
   'review.audit.retry-input', 'review.audit.retry-output',
+  'model.usage', 'batch.prompt.ready', 'batch.model.response',
 ]);
 
 function redact(value) {
@@ -143,6 +145,11 @@ function compactEventPayload(raw) {
   const payload = typeof raw === 'string' ? parseJson(raw, {}) : (raw || {});
   const allow = new Set([
     'stage', 'batchIndex', 'label', 'warning', 'error', 'durationMs', 'status',
+    'task', 'reviewFocus', 'thinkingMode', 'effort', 'requestedModel', 'parentRequestId',
+    'attempt', 'sourceChars', 'requestedSegments', 'returnedSegments', 'missingCount',
+    'userPromptChars', 'systemPromptChars', 'promptChars', 'reviewChunkIndex', 'reviewChunkCount',
+    'modelCallCount', 'retryCallCount', 'findingCount', 'revisedCount', 'totalInputTokens', 'totalTokens',
+    'cacheReadTokens', 'cacheCreationTokens',
     'recovery', 'reason', 'requestId', 'phase', 'strategy', 'stageIndex',
     'stageCount', 'completedStageCount', 'waveIndex', 'waveSize', 'timeoutMs',
     'provider', 'model', 'sourceLang', 'targetLang', 'segmentCount',
@@ -266,55 +273,6 @@ function summarizeBriefComposition(row) {
     retrievalDiagnostics: compactValue('contextDiagnostics', brief.contextDiagnostics || {}),
   };
 }
-function summarizeReviewEvents(events) {
-  const types = new Set([
-    'review.audit.input', 'review.audit.output', 'review.audit.failed',
-    'review.audit.retry-input', 'review.audit.retry-output', 'review.audit.retry-failed',
-  ]);
-  const selected = events.filter((event) => types.has(event.event_type));
-  const compact = selected.slice(-160).map((event) => {
-    const payload = parseJson(event.payload_json, {});
-    const audit = payload.audit && typeof payload.audit === 'object' ? payload.audit : {};
-    const input = audit.input && typeof audit.input === 'object' ? audit.input : {};
-    const response = audit.response && typeof audit.response === 'object' ? audit.response : {};
-    const segments = Array.isArray(input.segments) ? input.segments : [];
-    const translations = response.translations && typeof response.translations === 'object'
-      ? Object.keys(response.translations) : [];
-    return {
-      runId: event.run_id, eventType: event.event_type, createdAt: event.created_at,
-      stage: payload.stage || null, requestId: payload.requestId || null,
-      parentRequestId: payload.parentRequestId || null,
-      responseShape: payload.responseShape || null,
-      inputSegmentCount: segments.length || null,
-      returnedTranslationCount: translations.length || null,
-      reviewedIdCount: Array.isArray(response.reviewedIds) ? response.reviewedIds.length : null,
-      missingIdCount: Array.isArray(response.missingIds) ? response.missingIds.length :
-        Number.isFinite(Number(payload.missingIdCount)) ? Number(payload.missingIdCount) : null,
-      findingCount: Array.isArray(response.findings) ? response.findings.length : null,
-      error: ['review.audit.failed', 'review.audit.retry-failed'].includes(event.event_type)
-        ? redact(payload.error || '').slice(0, 500) || null : null,
-    };
-  });
-  const byRunStage = {};
-  for (const item of compact) {
-    const key = String(item.runId || 'unknown') + '/' + String(item.stage || 'unknown');
-    byRunStage[key] ||= {
-      inputCalls: 0, outputCalls: 0, failedCalls: 0, retryFailedCalls: 0, retryCalls: 0,
-      inputSegments: 0, returnedTranslations: 0, missingIds: 0, findings: 0,
-    };
-    const group = byRunStage[key];
-    if (item.eventType.endsWith('input')) group.inputCalls++;
-    if (item.eventType.endsWith('output')) group.outputCalls++;
-    if (item.eventType === 'review.audit.failed' || item.eventType === 'review.audit.retry-failed') group.failedCalls++;
-    if (item.eventType === 'review.audit.retry-failed') group.retryFailedCalls++;
-    if (item.eventType === 'review.audit.retry-input') group.retryCalls++;
-    group.inputSegments += Number(item.inputSegmentCount || 0);
-    group.returnedTranslations += Number(item.returnedTranslationCount || 0);
-    group.missingIds += Number(item.missingIdCount || 0);
-    group.findings += Number(item.findingCount || 0);
-  }
-  return { eventCount: selected.length, retainedEventCount: compact.length, byRunStage, events: compact };
-}
 function summarizeAudit(row) {
   const report = parseJson(row.report_json, {});
   const findings = asArray(report.findings);
@@ -383,7 +341,8 @@ function summarizeDocument(project, db) {
   const auditRows = asArray(rows(db, 'SELECT audit_id, run_id, created_at, report_json FROM quality_audits ORDER BY created_at DESC'));
   const eventRows = asArray(rows(db,
     'SELECT event_id, run_id, event_type, payload_json, created_at FROM project_events ORDER BY event_id'));
-  const reviewDiagnostics = summarizeReviewEvents(eventRows);
+  const reviewDiagnostics = summarizeReviewEvents(eventRows, redact);
+  const modelTelemetry = summarizeModelTelemetry(eventRows);
 
   const runSummary = rawRuns.map((run) => ({
     runId: run.run_id, status: run.status,
@@ -565,6 +524,7 @@ function summarizeDocument(project, db) {
       createdAt: item.created_at,
     })),
     reviewDiagnostics,
+    modelTelemetry,
     collectionQueryErrors: [...collectionQueryErrors],
     reviewFindings: {
       count: rawFindings.length,
@@ -603,6 +563,8 @@ function summarizeDocument(project, db) {
     analysisSignals: {
       runs: runSummary,
       eventTimeline,
+      reviewDiagnostics,
+      modelTelemetry,
       reviewFindingCategories,
       qualityAudits: diagnostics.qualityAudits,
       contextGraph: diagnostics.contextGraph,

@@ -588,6 +588,7 @@ export function finalizeRunExecution(
   const callStats = takeRunCallStats(runId);
   store.appendEvent(projectId, runId, 'run.finished', {
     status: finishedRun.status,
+    durationMs: Math.max(0, Date.now() - runStartedAt),
     counts: finishedRun.counts || {},
     error: finishedRun.error || null,
     automaticAcceptance,
