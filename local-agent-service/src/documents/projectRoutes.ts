@@ -7,7 +7,6 @@ import type { Request, Response } from 'express';
 import { getDocumentProjectStore, type DocumentProjectStore } from './projectStore.ts';
 import { MAX_DOCUMENT_SOURCE_BYTES } from './documentStrategy.ts';
 import { startProjectTranslationRun, isProjectRunActive } from './translationAgent.ts';
-import { applyChineseEditorialProfileReview, scheduleChineseEditorialProfileRefresh } from './chineseEditorialProfile.ts';
 import { sendApiError, sendJson } from '../middleware.ts';
 import { handleDocumentModelComparisonRoute } from './documentModelComparison.ts';
 import { logError, logWarn } from '../log.ts';
@@ -501,39 +500,6 @@ async function handleLiteraryMemoryRoutes(context: ProjectRouteContext): Promise
     sendJson(res, 201, { ...saved, current: store.getCurrentLiteraryMemory(projectId) });
     return true;
   }
-  if (pathParts.length === 7 && pathParts[4] === 'literary-memory' &&
-      pathParts[5] === 'chinese-editorial-profile' && pathParts[6] === 'review' && method === 'POST') {
-    const body = bodyObject(req.body || {});
-    const action = String(body.action || '');
-    if (action !== 'reject') {
-      throw Object.assign(new Error('中文文学编辑档案默认启用；仅支持明确停用/拒绝。'), { status: 400 });
-    }
-    const current = store.getCurrentLiteraryMemory(projectId);
-    const profile = current.memory.chineseEditorialProfile;
-    const projectContext = store.getProjectContext(projectId);
-    const nextProfile = applyChineseEditorialProfileReview(
-      profile,
-      action as 'reject',
-      projectContext.currentSourceRevisionId,
-    );
-    const nextMemory = {
-      ...current.memory,
-      chineseEditorialProfile: nextProfile,
-    };
-    const saved = store.saveLiteraryMemory(projectId, nextMemory);
-    store.appendEvent(projectId, null,
-      'chinese-editorial-profile.user-rejected',
-      {
-        action,
-        memoryRevisionId: saved.memoryRevisionId,
-        sourceRevisionId: profile?.sourceRevisionId || null,
-        previousFingerprint: profile?.sampleFingerprint || null,
-        updateFingerprint: profile?.pendingUpdate?.sampleFingerprint || null,
-        profileVersion: nextProfile.profileVersion || 1,
-      });
-    sendJson(res, 200, { ...saved, current: store.getCurrentLiteraryMemory(projectId) });
-    return true;
-  }
   return false;
 }
 
@@ -614,7 +580,6 @@ async function handleRunRoutes(context: ProjectRouteContext): Promise<boolean> {
   if (pathParts.length === 7 && pathParts[4] === 'runs' && pathParts[6] === 'accept' && method === 'POST') {
     const body = bodyObject(req.body || {});
     const run = store.acceptCandidates(projectId, pathParts[5]!, Array.isArray(body.segmentIds) ? body.segmentIds.map(String) : undefined);
-    scheduleChineseEditorialProfileRefresh(projectId, pathParts[5]!);
     sendJson(res, 200, { run });
     return true;
   }
@@ -628,7 +593,6 @@ async function handleRunRoutes(context: ProjectRouteContext): Promise<boolean> {
       throw Object.assign(new Error('findingId 必须是正整数'), { status: 400 });
     }
     const result = store.setReviewFindingDisposition(projectId, pathParts[5]!, findingId, body.action);
-    if (body.action === 'apply') scheduleChineseEditorialProfileRefresh(projectId, pathParts[5]!);
     sendJson(res, 200, { result, run: store.getRun(projectId, pathParts[5]!) });
     return true;
   }
