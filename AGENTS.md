@@ -149,7 +149,7 @@ npm run deploy:cf
 - 剥离 scheme：`https://example.com` → `example.com`
 
 
-## Runtime Boundary: Cloud API vs Local Agent Service
+## Runtime Boundary: Cloud API vs Literature Service
 
 This repository contains two distinct execution environments. They are separate products with different runtime budgets and user expectations; do not treat them as interchangeable implementations of one generic translation pipeline.
 
@@ -159,18 +159,18 @@ The root service (`lib/`, `src/worker.ts`) is an edge API running on Cloudflare 
 
 - Keep request handlers and translation pipelines bounded. Avoid long-running multi-stage Agent workflows, long chains of model API calls, broad multi-candidate generation, and document-wide review loops inside a Worker request.
 - Optimize for useful translation quality within a bounded request: concise Prompt, only necessary context, sensible chunk size, strict output validation, bounded concurrency/retries, and cache reuse when the complete cache key is valid.
-- Cloud document translation support is intentionally limited. Do not expand the Worker into a full long-document project orchestrator. If a task requires durable project state, long-running translation, chapter memory, multiple review passes, character voice consistency, or extensive selective rewriting, use `local-agent-service`.
+- Cloud document translation support is intentionally limited. Do not expand the Worker into a full long-document project orchestrator. If a task requires durable project state, long-running translation, chapter memory, multiple review passes, character voice consistency, or extensive selective rewriting, use `literature-service`.
 - Distinguish Cloud API tasks from Local Agent tasks in API contracts, docs, UI-facing errors, and tests. Do not imply that the Worker supports the full document workflow merely because it accepts text or chunks.
 - Do not add Node-only dependencies or assume persistent in-process memory. Use supported Worker APIs and the existing storage abstractions.
 - Keep provider calls bounded by configured timeouts and ensure partial/provider failures become explicit, validated outcomes rather than false successful translations.
 
-### Local Agent Service — macOS / Node.js
+### Literature Service — macOS / Node.js
 
-`local-agent-service/` is a separate local Node.js service, normally on the user's Mac and reachable from the extension over loopback HTTP. It is designed for long-running AI/Agent work and full document translation.
+`literature-service/` is a separate local Node.js service, normally on the user's Mac and reachable from the extension over loopback HTTP. It is designed for long-running AI/Agent work and full document translation.
 
 - Prioritize translation quality over response speed for document and literary tasks; use persistent projects, checkpoints, resumable batches, relevant long-context memory, review, candidate comparison, and selective rework where justified.
 - Support local AI Runtime/Agent calls and durable workflow state; do not move these workflows into the Worker.
-- Keep its own instructions in `local-agent-service/AGENTS.md`. Changes to the local service must respect its Node.js runtime, SQLite persistence, project/run lifecycle, event protocol, and cancellation/recovery behavior.
+- Keep its own instructions in `literature-service/AGENTS.md`. Changes to the local service must respect its Node.js runtime, SQLite persistence, project/run lifecycle, event protocol, and cancellation/recovery behavior.
 - The extension remains responsible for UI, browser APIs, DOM/file-container handling, and presenting progress. The local service is responsible for model/Agent execution, document workflow, quality checks, and durable task state.
 
 ### Task-specific Pipelines and Prompts
@@ -188,22 +188,22 @@ Do not apply one pipeline, Prompt, or tuning policy to every translation task. R
 
 Prompt and tuning decisions must be task-specific. Short cloud requests should not incur unnecessary multi-pass review; literary document tasks may spend more time and calls on context, review, comparison, and targeted correction. Additional calls must be justified by likely quality gain and constrained by explicit limits.
 
-**Webpage translation quality contract:** the Cloudflare Worker webpage pipeline is always the lightweight technical workflow. It must not invoke literary entity/person analysis, character voice profiles, Context Graph, full-page Reviewer, style review, or iterative rewrite passes, including when a legacy client sends `translationMode=literary`. Fast is the default and must add no model calls. The optional `qualityMode=enhanced` may reuse a small, bounded amount of already-extracted page metadata (title/headings/opening text) in the existing translation prompt; it must not call a separate context or reviewer model. Fast and Enhanced must have distinct cache fingerprints. Keep all book/document literary workflows inside `local-agent-service`.
+**Webpage translation quality contract:** the Cloudflare Worker webpage pipeline is always the lightweight technical workflow. It must not invoke literary entity/person analysis, character voice profiles, Context Graph, full-page Reviewer, style review, or iterative rewrite passes, including when a legacy client sends `translationMode=literary`. Fast is the default and must add no model calls. The optional `qualityMode=enhanced` may reuse a small, bounded amount of already-extracted page metadata (title/headings/opening text) in the existing translation prompt; it must not call a separate context or reviewer model. Fast and Enhanced must have distinct cache fingerprints. Keep all book/document literary workflows inside `literature-service`.
 
 ### Cross-boundary Rules
 
-**Local document translation has one execution pipeline regardless of UI entry point.** The existing document reader (including “continue translating” and “force retranslate current page”), Agent Workspace, CLI and project API must delegate to the same local Document Project / Run executor in `local-agent-service`. Do not implement another browser-side local translation loop or a second memory-merging path. Task-specific prompts remain policies inside this shared orchestrator, not separate implementations. The literary initial-translation response may add an evidence-validated `context_delta`; service-side wave ordering, persistence, review and audit own its lifecycle. See [TRANSLATION_PIPELINE.md](docs/TRANSLATION_PIPELINE.md) and [ADR-0001](docs/adr/0001-unified-local-translation-context-delta.md).
+**Local document translation has one execution pipeline regardless of UI entry point.** The existing document reader (including “continue translating” and “force retranslate current page”), Agent Workspace, CLI and project API must delegate to the same local Document Project / Run executor in `literature-service`. Do not implement another browser-side local translation loop or a second memory-merging path. Task-specific prompts remain policies inside this shared orchestrator, not separate implementations. The literary initial-translation response may add an evidence-validated `context_delta`; service-side wave ordering, persistence, review and audit own its lifecycle. See [TRANSLATION_PIPELINE.md](docs/TRANSLATION_PIPELINE.md) and [ADR-0001](docs/adr/0001-unified-local-translation-context-delta.md).
 
 
 1. The browser extension is the UI/browser layer and performs simple deterministic work. Complex AI computation belongs in the appropriate Vocal Saga backend.
 2. Cloud and local service results must carry truthful execution/provider metadata. Never silently switch execution environments or mislabel remote output as a local Agent result.
 3. Share API contracts and reusable domain concepts where useful, but keep runtime-specific orchestration, prompts, resource controls, persistence, and tests separate.
 4. A change to task routing, Prompt versions, context assembly, caching, output validation, cancellation, or recovery requires regression tests appropriate to the affected runtime.
-5. Keep documentation synchronized. Root `AGENTS.md` describes the Cloud/Local boundary; `local-agent-service/AGENTS.md` governs implementation inside the local service; `fanyi-extension/AGENTS.md` governs browser UI and delegation.\n6. The reader page and Agent Workspace must delegate to the same local Document Project/Run executor; UI entry points may choose a scope, but may not fork the translation pipeline or duplicate context-memory merge logic.
+5. Keep documentation synchronized. Root `AGENTS.md` describes the Cloud/Local boundary; `literature-service/AGENTS.md` governs implementation inside the local service; `fanyi-extension/AGENTS.md` governs browser UI and delegation.\n6. The reader page and Agent Workspace must delegate to the same local Document Project/Run executor; UI entry points may choose a scope, but may not fork the translation pipeline or duplicate context-memory merge logic.
 
 
 ## Agent Chat Routing
 
 - Remote browser chat must use the Vocal Saga Cloud API `/api/v1/chat/completions`, not call a model provider directly from the extension.
-- Local Workbuddy/OpenCode chat belongs to `local-agent-service` through its standalone `/api/agent/chat` API. It must not be routed through the document translation Pipeline.
-- Agent Skills remain server-managed by `local-agent-service`; the extension only selects server-returned Skill IDs.
+- Local Workbuddy/OpenCode chat belongs to `literature-service` through its standalone `/api/agent/chat` API. It must not be routed through the document translation Pipeline.
+- Agent Skills remain server-managed by `literature-service`; the extension only selects server-returned Skill IDs.

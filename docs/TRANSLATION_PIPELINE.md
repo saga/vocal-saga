@@ -1,7 +1,7 @@
 # Local Agent 文档/小说统一翻译 Pipeline
 
 - 状态：当前实现说明
-- 适用范围：`local-agent-service` 的项目级 EPUB/PDF/长文档与小说翻译
+- 适用范围：`literature-service` 的项目级 EPUB/PDF/长文档与小说翻译
 - 决策记录：[ADR-0001：统一本地翻译管线与初译上下文增量](adr/0001-unified-local-translation-context-delta.md)
 
 本文说明本地文档翻译的统一执行路径，以及初译阶段如何返回并动态更新人物、实体和其他上下文。根目录 Cloudflare Worker 的短文本/网页翻译仍属于独立运行时，不应把长任务 Agent 编排移入 Worker。
@@ -164,7 +164,7 @@ readiness 不等于要求模型必须产出一份字段齐全的风格分析报�
 
 中文目标语风格档案与 Context Graph 的 Source Author Voice 分开维护。前者只描述已采纳中文译文中可观察到的目标语表达习惯；后者仍描述原文作者/文本特征，不能把两者混为同一份 styleGuide。
 
-- 用户采纳译文后，Local Agent Service 自动检查当前 source revision 的 accepted translation ledger。达到最少样本量后，复用 `planBookSamples` 从已采纳片段中做章节/位置/对白覆盖抽样。
+- 用户采纳译文后，Literature Service 自动检查当前 source revision 的 accepted translation ledger。达到最少样本量后，复用 `planBookSamples` 从已采纳片段中做章节/位置/对白覆盖抽样。
 - 原文只在本机用于确定性抽样；发送给档案分析模型的 Prompt 只包含中文已采纳译文和 segment ID，不包含 source、原文引文、英文人名、glossary 或 Context Graph。
 - 模型输出的 `chineseEditorialProfile` 包括叙述声音、语域、节奏、对白、词汇、规则和避免事项；通过样本来源与结构校验后立即以 `model-default` 默认应用。每条观察尽可能引用中文样本中的连续片段；证据不足影响置信度，不阻断使用。
 - Project Store 将 profile 作为 LiteraryMemory 的不可变 revision 保存，并逐条核验 segment ID、当前 source hash、已采纳译文和 target excerpt。证据不足时保留低置信度和适用范围；原文版本变化时旧档案不跨版本注入。用户修改或拒绝优先于机器默认版本。

@@ -1,11 +1,11 @@
-# Local Agent Service 翻译 Pipeline 有效性审查 Checklist
+# Literature Service 翻译 Pipeline 有效性审查 Checklist
 
 - 状态：待执行（这是审查计划，不代表下列项目已经通过）
-- 范围：`local-agent-service` 的文档/EPUB/PDF/小说翻译及其上下文、审校、持久化、恢复和质量审计链路
+- 范围：`literature-service` 的文档/EPUB/PDF/小说翻译及其上下文、审校、持久化、恢复和质量审计链路
 - 目标：查找“代码或 Prompt 看起来已经实现，实际运行中却没有生效”的问题；优先验证端到端行为，不以函数存在、提示词存在或单元测试数量作为完成依据。
 - 工作原则：先审计、记录证据与风险，再决定修复；本 Checklist 本身不授权同时改造其他 Pipeline。
 - 相关设计文档：[统一翻译 Pipeline](TRANSLATION_PIPELINE.md)、[结构化文档翻译接口](STRUCTURED_DOCUMENT_TRANSLATION.md)。
-- 相关实现：`local-agent-service/src/documents/`；主要测试位于 `local-agent-service/tests/`。
+- 相关实现：`literature-service/src/documents/`；主要测试位于 `literature-service/tests/`。
 
 ## 如何判定一项检查通过
 

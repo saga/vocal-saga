@@ -20,7 +20,7 @@ npm run deploy
 
 ## Endpoints
 
-The Cloud API also exposes `POST /api/v1/chat/completions` for authenticated remote-model conversations. The browser extension's remote chat uses this endpoint; local Workbuddy/OpenCode chat is handled separately by `local-agent-service`. Both endpoints preserve the extension's approval-mediated browser-tool round trip as ordinary OpenAI-compatible chat messages: an assistant message containing the `agent_tool_call` JSON, followed by a user message containing `untrusted_extension_tool_result`. The server only forwards these messages to the selected model; it never executes browser tools or receives browser credentials.
+The Cloud API also exposes `POST /api/v1/chat/completions` for authenticated remote-model conversations. The browser extension's remote chat uses this endpoint; local Workbuddy/OpenCode chat is handled separately by `literature-service`. Both endpoints preserve the extension's approval-mediated browser-tool round trip as ordinary OpenAI-compatible chat messages: an assistant message containing the `agent_tool_call` JSON, followed by a user message containing `untrusted_extension_tool_result`. The server only forwards these messages to the selected model; it never executes browser tools or receives browser credentials.
 
 
 | Path | 说明 |
@@ -55,7 +55,7 @@ C4Context
     Person(reader, "Reader", "Reads and translates pages or EPUB/PDF/Office documents")
     System(extension, "fanyi-extension", "Browser extension and document reader")
     System(cloud, "Vocal Saga Cloud API", "Hono on Cloudflare Workers; remote web translation and LLM proxy")
-    System(local, "Local Agent Service", "Optional loopback-only Express service on the user's Mac")
+    System(local, "Literature Service", "Optional loopback-only Express service on the user's Mac")
     System_Ext(remoteModels, "Remote LLM Providers", "DeepSeek, OpenRouter, NVIDIA and other configured providers")
     System_Ext(localRuntime, "Local model runtime", "Workbuddy/CodeBuddy SDK or OpenCode CLI")
     Rel(reader, extension, "Uses")
@@ -178,13 +178,13 @@ npm run typecheck     # 类型检查
 ```
 
 
-## Local Agent Service（macOS）
+## Literature Service（macOS）
 
 除部署到 Cloudflare Workers 的远程翻译 API 外，仓库还提供一个独立的本机 Express + TypeScript Provider，供 `saga/fanyi-extension` 将请求转交给本机 Workbuddy/CodeBuddy SDK 或 OpenCode CLI。服务使用 SQLite 记录请求历史，与 Cloudflare Worker 部署解耦。
 
-启动步骤：进入 `local-agent-service`，运行 `npm install` 和 `npm start` 即可；`.env` 是可选的，只有需要覆盖运行时默认设置时才复制 `.env.example`。`LOCAL_AGENT_TOKEN` 可留空；服务仅监听 loopback，并拒绝普通网页来源。如需额外客户端校验，可设置随机 Token 并在扩展中填写相同值。
+启动步骤：进入 `literature-service`，运行 `npm install` 和 `npm start` 即可；`.env` 是可选的，只有需要覆盖运行时默认设置时才复制 `.env.example`。`LOCAL_AGENT_TOKEN` 可留空；服务仅监听 loopback，并拒绝普通网页来源。如需额外客户端校验，可设置随机 Token 并在扩展中填写相同值。
 
-服务默认监听 `http://127.0.0.1:8789`。需要 Node.js >= 22.13，详细设置、SQLite 存储和隐私选项见 [local-agent-service/README.md](local-agent-service/README.md)。也可从仓库根目录运行 `npm run local-agent:install`、`npm run local-agent:start` 和 `npm run local-agent:test`。该服务仅面向本机使用，不随 Cloudflare Worker 一起部署。每次请求会记录 request ID、provider/model、耗时和错误堆栈；`LOCAL_AGENT_LOG_RESPONSE_PREVIEW=false` 可关闭无效 JSON 响应预览。扩展启用本机 Provider 后，模型失败会直接报错，不会切换到远程 API。
+服务默认监听 `http://127.0.0.1:8789`。需要 Node.js >= 22.13，详细设置、SQLite 存储和隐私选项见 [literature-service/README.md](literature-service/README.md)。也可从仓库根目录运行 `npm run literature:install`、`npm run literature:start` 和 `npm run literature:test`。原 `local-agent-service` 目录与 `Local Agent Service` 名称已统一改为 `literature-service` / Literature Service；旧 npm script 名称仍作为兼容别名保留。该服务仅面向本机使用，不随 Cloudflare Worker 一起部署。每次请求会记录 request ID、provider/model、耗时和错误堆栈；`LOCAL_AGENT_LOG_RESPONSE_PREVIEW=false` 可关闭无效 JSON 响应预览。扩展启用本机 Provider 后，模型失败会直接报错，不会切换到远程 API。
 
 
 ### Browser Agent tool-call compatibility

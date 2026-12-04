@@ -26,7 +26,7 @@ OpenAI-compatible LLM proxy + 网页翻译 API，部署在 Cloudflare Workers，
 - [配置管理](#配置管理)
 - [测试体系](#测试体系)
 - [关键设计决策](#关键设计决策)
-- [本地文档翻译 Pipeline（Local Agent Service）](#本地文档翻译-pipeline-local-agent-service)
+- [本地文档翻译 Pipeline（Literature Service）](#本地文档翻译-pipeline-literature-service)
 
 ---
 
@@ -783,7 +783,7 @@ CF Worker 共享 IP 易触发 429（多租户聚合使用），因此 OpenCode /
 3. 添加足够的中文代码注释
 4. 如果 script 调用无法联通，使用 proxy.sh 的 proxy 设置
 
-## 本地文档翻译 Pipeline（Local Agent Service）
+## 本地文档翻译 Pipeline（Literature Service）
 
 本文件前文描述 Cloudflare Worker 的网页/短文本翻译路径。EPUB/PDF、小说及其他长文档的项目级翻译属于独立的本机 Node.js 服务，不能把两者当成同一运行时，也不能将长任务 Agent 调度放进 Worker。
 
@@ -796,5 +796,5 @@ CF Worker 共享 IP 易触发 429（多租户聚合使用），因此 OpenCode /
 - [Local Agent 文档/小说统一翻译 Pipeline](docs/TRANSLATION_PIPELINE.md)
 - [ADR-0001：统一本地翻译管线与初译上下文增量](docs/adr/0001-unified-local-translation-context-delta.md)
 - [ADR-0005：文学翻译必须先完成当前版本的全书预处理](docs/adr/0005-literary-preprocessing-before-translation.md)
-- [Local Agent Service AGENTS 约束](local-agent-service/AGENTS.md)
+- [Literature Service AGENTS 约束](literature-service/AGENTS.md)
 

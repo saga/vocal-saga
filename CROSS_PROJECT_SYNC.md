@@ -148,7 +148,7 @@
   - `htmlLang` 仅作辅助证据，不单独定案。
   - **用户手工选择的风格永远优先**：仅当配置为 `default`/未设置、检测为 `ja`、且目标语言非日语时才升级。
 - **检测粒度：每页/每文档一次**（不是每 chunk）。保持 DeepSeek prompt 前缀稳定以命中 KV 缓存，并避免同页内文风割裂。
-- **接线**：网页翻译使用服务端 `pipeline.ts`；结构化文档由扩展 `document/useDocumentTranslation.ts` 管理解析、分批、进度、重试和导出，云端只用 `lib/app.ts` 的 `/api/translate/document/segments` 对单次请求做无状态翻译；长文档项目、书籍记忆与独立审校只走 `local-agent-service`。解析出的风格经 `TranslateChunkMessage.promptStyle` 传到 background，`handleTranslateChunk` / `handleTranslateChunkStream` 用 `message.promptStyle ?? config.promptStyle`，**同一值同时喂给缓存 key 与 service**（否则 ja-source-natural 产物会落进 default 缓存桶）。
+- **接线**：网页翻译使用服务端 `pipeline.ts`；结构化文档由扩展 `document/useDocumentTranslation.ts` 管理解析、分批、进度、重试和导出，云端只用 `lib/app.ts` 的 `/api/translate/document/segments` 对单次请求做无状态翻译；长文档项目、书籍记忆与独立审校只走 `literature-service`。解析出的风格经 `TranslateChunkMessage.promptStyle` 传到 background，`handleTranslateChunk` / `handleTranslateChunkStream` 用 `message.promptStyle ?? config.promptStyle`，**同一值同时喂给缓存 key 与 service**（否则 ja-source-natural 产物会落进 default 缓存桶）。
 - **check-sync: ✅ 完全一致**（2026-09-11 验证）
 - **测试**：两端各有 `languageDetector` 测试（各 36 用例，互为镜像）：服务端 `tests/languageDetector.test.ts`、扩展端 `src/__tests__/languageDetector.test.ts`。含 `shouldUseJapaneseSource` 15 例真值表。
 
@@ -629,8 +629,8 @@ prepareHtmlForServer 时在 clone 上把 `link[rel=stylesheet]` 替换为
 ### 执行边界
 
 - `fanyi-extension/src/entrypoints/utils/document/` 负责浏览器文件选择、EPUB/PDF/Office 解析、片段元数据和阅读器 UI；`src/entrypoints/document/useDocumentTranslation.ts` 还保留浏览器侧的文学分析/批次请求路径。
-- `vocal-saga/local-agent-service/src/documents/translationAgent.ts` 是 project-based Agent 的服务端编排入口，拥有批次调度、Session scope、候选译文/审校 finding 的持久化、运行状态与事件。它是本机 Express 服务的一部分，不部署在 Cloudflare Worker 上，也不应被加入纯网页翻译模块的字节级同步清单。
-- `fanyi-extension` 的 `DocumentAgentWorkspace.vue` / `documentWorkspaceClient.ts` 通过 `/api/documents/projects/...` 使用该服务端 workflow。修改路由、JSON 字段或事件名时，客户端消费逻辑和 `local-agent-service` 的路由/测试必须一起更新。
+- `vocal-saga/literature-service/src/documents/translationAgent.ts` 是 project-based Agent 的服务端编排入口，拥有批次调度、Session scope、候选译文/审校 finding 的持久化、运行状态与事件。它是本机 Express 服务的一部分，不部署在 Cloudflare Worker 上，也不应被加入纯网页翻译模块的字节级同步清单。
+- `fanyi-extension` 的 `DocumentAgentWorkspace.vue` / `documentWorkspaceClient.ts` 通过 `/api/documents/projects/...` 使用该服务端 workflow。修改路由、JSON 字段或事件名时，客户端消费逻辑和 `literature-service` 的路由/测试必须一起更新。
 
 ### 请求体、源文件与恢复副本大小契约（2026-10-16）
 
@@ -650,19 +650,19 @@ prepareHtmlForServer 时在 clone 上把 `link[rel=stylesheet]` 替换为
 5. 暂停/取消后不得继续分配新批次；取消期间返回的迟到翻译或审校结果不得写回候选、finding 或完成状态。调度发生致命错误时，已启动任务先收束，残留 `running` 片段改为可显式重试的 `failed`。
 6. 自动保存的是候选译文；审校 finding 需要单独保存。审校失败应保留有效初译并产生 warning，不应丢弃整批成功的初译。UI 不应把 `batch.translation.completed` 当成审校完成。
 7. CI 仅验证类型、调度/状态回归和接口契约，不调用真实模型，不证明线上耗时或翻译质量。性能结论必须标为估算，除非使用至少 60 段、重复 3 次的实时模型实验，并将跨模式差异与同模式重复噪声比较。
-8. 全书预处理就绪判定里的源语言比较必须把 `auto` 当作「由模型判断」而不是语言值：记录里存的是分析当时使用的具体语言（如 `en`），而扩展默认发 `auto`，按字面比较会让没改过任何设置的翻译每次都重跑整本分析。三处判定共用同一语义——扩展 `src/entrypoints/document/documentPreprocessing.ts` 的 `sourceLanguageMatches`、服务端 `isContextGraphReadyForTranslationRun` 与创建 Run 时的 409 校验（后两者共用 `local-agent-service/src/documents/languageMatch.ts`）。目标语言始终是显式值，换目标语言必须重新分析。
+8. 全书预处理就绪判定里的源语言比较必须把 `auto` 当作「由模型判断」而不是语言值：记录里存的是分析当时使用的具体语言（如 `en`），而扩展默认发 `auto`，按字面比较会让没改过任何设置的翻译每次都重跑整本分析。三处判定共用同一语义——扩展 `src/entrypoints/document/documentPreprocessing.ts` 的 `sourceLanguageMatches`、服务端 `isContextGraphReadyForTranslationRun` 与创建 Run 时的 409 校验（后两者共用 `literature-service/src/documents/languageMatch.ts`）。目标语言始终是显式值，换目标语言必须重新分析。
 9. 提示词里的语言方向以**本次 Run** 为准，项目里存的 `systemPrompt` 只是上一次生效的快照。源语言从 `en` 改成 `fr` 之后快照不会自己更新，所以服务端每次组装系统提示词都要用 `applyRunLanguageDirection` 重写「输入语言 / 目标语言」两行；`auto` 渲染成「自动检测（按原文实际语言判断，不要假定为英语）」，不能落成某个具体语言。扩展端在 hydrate 时也只用 `applyDocumentLanguageLines` 修正这两行，**不重建整份提示词**——重建会把文风一并换成当前全局设置。文风随项目保存：`promptStyle` 写进项目 Prompt 的 config，打开项目时回填，避免 A 书写金庸、切到 B 书后 A 书被改成别的文风。
 
 关键实现与测试：
-- 服务端：`local-agent-service/src/documents/translationAgent.ts`、`projectStore.ts`、`projectRoutes.ts`。
-- 服务端回归：`local-agent-service/tests/document-agent-prompt.test.mjs`、`document-project.test.mjs`。
+- 服务端：`literature-service/src/documents/translationAgent.ts`、`projectStore.ts`、`projectRoutes.ts`。
+- 服务端回归：`literature-service/tests/document-agent-prompt.test.mjs`、`document-project.test.mjs`。
 - 扩展消费端：`src/entrypoints/document/documentWorkspaceClient.ts`、`DocumentAgentWorkspace.vue`。
 - 并行实验和实测边界：`fanyi-extension/并行翻译验证报告.md`。
 
 ---
 ### PDF/EPUB 结构化翻译（2026-10）
 
-- 浏览器扩展负责 PDF.js 文本层解析、批次调度、断点恢复和导出；Worker 只接收结构化 segments 并通过 `/api/translate/document/segments` 进行单次有界翻译。小说/长文档的持久化项目、跨章节记忆与审校必须使用 `local-agent-service`，Worker 不再提供重复的文档解析/全文翻译/文学分析/审校 endpoints。
+- 浏览器扩展负责 PDF.js 文本层解析、批次调度、断点恢复和导出；Worker 只接收结构化 segments 并通过 `/api/translate/document/segments` 进行单次有界翻译。小说/长文档的持久化项目、跨章节记忆与审校必须使用 `literature-service`，Worker 不再提供重复的文档解析/全文翻译/文学分析/审校 endpoints。
 - 片段的 `id`、`kind`、`level`、`marker`、`page`、`contextPath` 在客户端和服务端保持一致。章节路径、列表标记及页码作为只读元数据使用，不进入译文正文。
 - 只有所有预期 ID 都有非空译文时 `complete` 才为 true。服务端会重试一次缺失片段；仍缺失时返回 `missingSegmentIds`，扩展保留已完成结果并允许只重试缺失片段。
 - 当前 PDF parser 会告警扫描件/低文本页；本次没有接入 OCR 引擎，不能把无文本层的页面报告成已识别。

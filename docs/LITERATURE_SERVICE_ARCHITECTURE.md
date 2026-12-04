@@ -1,6 +1,6 @@
-# Local Agent Service 架构与关键函数导航
+# Literature Service 架构与关键函数导航
 
-本文面向维护 `local-agent-service` 的开发者。重点不是罗列全部函数，而是说明模块职责、关键调用链、持久化边界，以及修改一个行为时应该从哪里入手。流程以当前 `main` 分支为准。
+本文面向维护 `literature-service` 的开发者。重点不是罗列全部函数，而是说明模块职责、关键调用链、持久化边界，以及修改一个行为时应该从哪里入手。流程以当前 `main` 分支为准。
 
 ## 1. 模块职责
 
@@ -28,7 +28,7 @@
 flowchart TD
     A[Extension side-panel] --> B{chatBackend}
     B -- remote --> C[Vocal Saga Cloud /api/v1/chat/completions]
-    B -- workbuddy / opencode --> D[local-agent-service /api/agent/chat]
+    B -- workbuddy / opencode --> D[literature-service /api/agent/chat]
     D --> E[loadAgentSkills: server skills directory]
     E --> F[runAgent]
     F --> G[Workbuddy SDK / OpenCode CLI]
@@ -36,7 +36,7 @@ flowchart TD
     G --> H
 ```
 
-能力发现使用 `GET /api/agent/capabilities` 和 `GET /api/agent/skills`；对话请求通过 `POST /api/agent/chat` 提交 provider、model、thinkingMode、effort、skillIds 与多轮 messages。Skill 正文只从服务端 `local-agent-service/skills` 读取，扩展只保存 Skill ID。该 API 使用本机服务现有鉴权与来源/Host 校验，但不创建 Document Project、Run、TranslationBrief 或文学分析任务。
+能力发现使用 `GET /api/agent/capabilities` 和 `GET /api/agent/skills`；对话请求通过 `POST /api/agent/chat` 提交 provider、model、thinkingMode、effort、skillIds 与多轮 messages。Skill 正文只从服务端 `literature-service/skills` 读取，扩展只保存 Skill ID。该 API 使用本机服务现有鉴权与来源/Host 校验，但不创建 Document Project、Run、TranslationBrief 或文学分析任务。
 
 ## 2. 服务启动与请求分发
 
@@ -265,4 +265,4 @@ stateDiagram-v2
 4. 检查候选译文是否提交、是否仍为候选、是否因人工编辑保护而没有覆盖已采纳结果。
 5. 最后检查 Provider/模型执行记录。不要先把所有问题归因于模型；先确定错误来自输入上下文、状态边界、输出结构还是模型判断本身。
 
-相关背景文档：`TRANSLATION_PIPELINE.md`、`STRUCTURED_DOCUMENT_TRANSLATION.md`、`NON_LLM_PERFORMANCE.md`，以及 `local-agent-service/AGENTS.md`。
+相关背景文档：`TRANSLATION_PIPELINE.md`、`STRUCTURED_DOCUMENT_TRANSLATION.md`、`NON_LLM_PERFORMANCE.md`，以及 `literature-service/AGENTS.md`。
