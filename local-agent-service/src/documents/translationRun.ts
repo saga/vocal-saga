@@ -610,7 +610,6 @@ export function finalizeRunExecution(
   // 完整/部分运行结束后仍执行全书质量审计；但自动补译只允许覆盖父 Run 实际包含的片段，最多一轮。
   // 局部 Run 不得因全书其它位置缺译而扩大执行范围；启发式英文残留、数字差异、重复表达和规范名冲突
   // 留给有界 Reviewer/非阻塞报告处理。
-  let automaticRepairScheduled = false;
   if (['completed', 'partial'].includes(finishedRun.status)) {
     try {
       const audit = runProjectQualityAudit(projectId);
@@ -650,7 +649,6 @@ export function finalizeRunExecution(
           scopePolicy: 'automatic-repair-is-restricted-to-parent-run-segments',
         });
         startProjectTranslationRun(projectId, repair.run.runId);
-        automaticRepairScheduled = true;
       } else {
         store.appendEvent(projectId, runId, 'quality-audit.auto-disposition', {
           auditId: audit.auditId,
