@@ -54,7 +54,6 @@ export function sanitizeProjectLiteraryMemory(input: unknown): Record<string, an
     ...(style.styleGuideAnalysisVersion ? { styleGuideAnalysisVersion: style.styleGuideAnalysisVersion } : {}),
     ...(style.styleGuideSourceRevisionId ? { styleGuideSourceRevisionId: style.styleGuideSourceRevisionId } : {}),
     styleGuideAutoDisabled: style.styleGuideAutoDisabled,
-    ...(style.chineseEditorialProfile ? { chineseEditorialProfile: style.chineseEditorialProfile } : {}),
     chapterSummaries: normalizeChapterSummaries(raw),
     recentExamples: normalizeRecentExamples(raw),
     characterVoices,
@@ -154,7 +153,6 @@ function normalizeStyleGuide(raw: Record<string, any>): Record<string, any> {
     styleGuideAnalysisVersion: text(raw.styleGuideAnalysisVersion, 120),
     styleGuideSourceRevisionId: text(raw.styleGuideSourceRevisionId, 200),
     styleGuideAutoDisabled: raw.styleGuideAutoDisabled === true,
-    chineseEditorialProfile: normalizeChineseEditorialProfile(raw),
   };
 }
 
@@ -367,113 +365,6 @@ function normalizeCharacterVoices(raw: Record<string, any>): Array<Record<string
     }];
   }) : [];
   return characterVoices;
-}
-
-/**
- * 中文单语文学编辑画像：当前生效画像 + 待采纳更新。
- * 旧版本的待采纳更新在这里被自动提升为生效画像，并递增 profileVersion。
- */
-function normalizeChineseEditorialProfile(raw: Record<string, any>): Record<string, any> | null {
-  const rawEditorial = raw.chineseEditorialProfile && typeof raw.chineseEditorialProfile === 'object' &&
-    !Array.isArray(raw.chineseEditorialProfile) ? raw.chineseEditorialProfile : null;
-  const editorialProfileInput = rawEditorial?.profile && typeof rawEditorial.profile === 'object' &&
-    !Array.isArray(rawEditorial.profile) ? rawEditorial.profile : {};
-  const editorialEvidence = Array.isArray(rawEditorial?.evidenceRefs)
-    ? rawEditorial.evidenceRefs.slice(0, 24).flatMap((item: any) => {
-        const segmentId = text(item?.segmentId, 160);
-        const targetExcerpt = text(item?.targetExcerpt, 240);
-        const observation = text(item?.observation, 240);
-        const aspect = ['narrativeVoice', 'register', 'rhythm', 'dialogue', 'diction', 'consistency'].includes(String(item?.aspect))
-          ? String(item.aspect) : '';
-        return segmentId && targetExcerpt.length >= 4 && observation && aspect
-          ? [{ segmentId, targetExcerpt, observation, aspect }] : [];
-      })
-    : [];
-  const normalizeEditorialCandidate = (candidate: any) => {
-    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
-    const candidateProfile = candidate.profile && typeof candidate.profile === 'object' &&
-      !Array.isArray(candidate.profile) ? candidate.profile : {};
-    const candidateEvidence = Array.isArray(candidate.evidenceRefs)
-      ? candidate.evidenceRefs.slice(0, 24).flatMap((item: any) => {
-          const segmentId = text(item?.segmentId, 160);
-          const targetExcerpt = text(item?.targetExcerpt, 240);
-          const observation = text(item?.observation, 240);
-          const aspect = ['narrativeVoice', 'register', 'rhythm', 'dialogue', 'diction', 'consistency'].includes(String(item?.aspect))
-            ? String(item.aspect) : '';
-          return segmentId && targetExcerpt.length >= 4 && observation && aspect
-            ? [{ segmentId, targetExcerpt, observation, aspect }] : [];
-        })
-      : [];
-    return {
-      version: 1,
-      status: 'candidate',
-      sourceRevisionId: text(candidate.sourceRevisionId, 200),
-      analysisVersion: text(candidate.analysisVersion, 120),
-      sampleFingerprint: text(candidate.sampleFingerprint, 128),
-      sampleCount: Math.max(0, Math.min(1000, Number(candidate.sampleCount) || 0)),
-      acceptedSegmentCount: Math.max(0, Math.min(1_000_000, Number(candidate.acceptedSegmentCount) || 0)),
-      sampleSegmentFingerprints: Array.isArray(candidate.sampleSegmentFingerprints)
-        ? candidate.sampleSegmentFingerprints.slice(0, 24).flatMap((item: any) => {
-            const segmentId = text(item?.segmentId, 160);
-            const sampleFingerprint = text(item?.fingerprint, 128);
-            return segmentId && sampleFingerprint ? [{ segmentId, fingerprint: sampleFingerprint }] : [];
-          })
-        : [],
-      chapterCount: Math.max(0, Math.min(500, Number(candidate.chapterCount) || 0)),
-      generatedAt: text(candidate.generatedAt, 64),
-      basedOnFingerprint: text(candidate.basedOnFingerprint, 128) || null,
-      generatedFromMemoryRevisionId: text(candidate.generatedFromMemoryRevisionId, 200) || null,
-      profile: {
-        narrativeVoice: text(candidateProfile.narrativeVoice, 1000),
-        register: text(candidateProfile.register, 1000),
-        rhythm: text(candidateProfile.rhythm, 1000),
-        dialogue: text(candidateProfile.dialogue, 1000),
-        diction: text(candidateProfile.diction, 1000),
-        rules: list(candidateProfile.rules, 16, 240),
-        avoid: list(candidateProfile.avoid, 12, 240),
-      },
-      evidenceRefs: candidateEvidence,
-    };
-  };
-  const editorialStatus = rawEditorial?.status === 'rejected' ? 'rejected' : 'confirmed';
-  const pendingEditorialUpdate = normalizeEditorialCandidate(rawEditorial?.pendingUpdate);
-  // 把旧的 pending 更新自动迁移成活动档案。新的更新由生成器直接采纳；
-  // 这条路径只为处理旧版本留下的快照。
-  const chineseEditorialProfile = rawEditorial ? {
-    version: 1,
-    profileVersion: Math.max(1, Math.min(1000, Number(rawEditorial.profileVersion) || 1)) + (pendingEditorialUpdate && editorialStatus !== 'rejected' ? 1 : 0),
-    status: editorialStatus,
-    ...(editorialStatus === 'confirmed' ? { confirmationSource: rawEditorial.status === 'confirmed'
-      ? rawEditorial.confirmationSource || 'legacy-unknown' : 'model-default' } : {}),
-    sourceRevisionId: pendingEditorialUpdate?.sourceRevisionId || text(rawEditorial.sourceRevisionId, 200),
-    analysisVersion: pendingEditorialUpdate?.analysisVersion || text(rawEditorial.analysisVersion, 120),
-    sampleFingerprint: pendingEditorialUpdate?.sampleFingerprint || text(rawEditorial.sampleFingerprint, 128),
-    sampleCount: pendingEditorialUpdate?.sampleCount ?? Math.max(0, Math.min(1000, Number(rawEditorial.sampleCount) || 0)),
-    acceptedSegmentCount: pendingEditorialUpdate?.acceptedSegmentCount ??
-      Math.max(0, Math.min(1_000_000, Number(rawEditorial.acceptedSegmentCount) || 0)),
-    sampleSegmentFingerprints: pendingEditorialUpdate?.sampleSegmentFingerprints ??
-      (Array.isArray(rawEditorial.sampleSegmentFingerprints)
-        ? rawEditorial.sampleSegmentFingerprints.slice(0, 24).flatMap((item: any) => {
-            const segmentId = text(item?.segmentId, 160);
-            const sampleFingerprint = text(item?.fingerprint, 128);
-            return segmentId && sampleFingerprint ? [{ segmentId, fingerprint: sampleFingerprint }] : [];
-          })
-        : []),
-    chapterCount: pendingEditorialUpdate?.chapterCount ?? Math.max(0, Math.min(500, Number(rawEditorial.chapterCount) || 0)),
-    generatedAt: pendingEditorialUpdate?.generatedAt || text(rawEditorial.generatedAt, 64),
-    ...(pendingEditorialUpdate ? { previousFingerprint: text(rawEditorial.sampleFingerprint, 128), acceptedUpdateAt: new Date().toISOString() } : {}),
-    profile: pendingEditorialUpdate?.profile || {
-      narrativeVoice: text(editorialProfileInput.narrativeVoice, 1000),
-      register: text(editorialProfileInput.register, 1000),
-      rhythm: text(editorialProfileInput.rhythm, 1000),
-      dialogue: text(editorialProfileInput.dialogue, 1000),
-      diction: text(editorialProfileInput.diction, 1000),
-      rules: list(editorialProfileInput.rules, 16, 240),
-      avoid: list(editorialProfileInput.avoid, 12, 240),
-    },
-    evidenceRefs: pendingEditorialUpdate?.evidenceRefs || editorialEvidence,
-  } : null;
-  return chineseEditorialProfile;
 }
 
 /**
