@@ -22,28 +22,27 @@
     "literature:test": "npm --prefix literature-service test"
   },
   "dependencies": {
-    "@google/genai": "^2.21.0",
+    "@google/genai": "^3.7.0",
     "@mozilla/readability": "^0.6.0",
     "cheerio": "^1.2.0",
-    "compromise": "^14.16.0",
-    "hono": "^4.13.7",
-    "jsdom": "^30.0.1",
+    "compromise": "^14.21.0",
+    "hono": "^4.13.23",
+    "jsdom": "^31.0.1",
     "jsonrepair": "^3.15.0",
-    "langsmith": "^0.10.2",
     "linkedom": "^0.18.13",
     "instapaper-api": "^1.0.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20260908.1",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^25.9.3",
     "@types/supertest": "^7.2.0",
-    "happy-dom": "^20.14.3",
-    "playwright": "^1.61.1",
+    "happy-dom": "^21.0.4",
+    "playwright": "^1.65.2",
     "supertest": "^7.2.2",
     "tsx": "^4.22.4",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.8",
-    "wrangler": "^4.157.0"
+    "wrangler": "^4.171.0"
   }
 }
