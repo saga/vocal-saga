@@ -183,6 +183,13 @@ function appendPromptAudit(
     sourceLang: context.run.sourceLang,
     targetLang: context.run.targetLang,
     promptRevisionId: context.run.promptRevisionId,
+    effectivePromptFingerprint: shortSha256(
+      systemPrompt + String.fromCharCode(0) + userPrompt + String.fromCharCode(0) + JSON.stringify(TRANSLATION_SCHEMA),
+    ),
+    taskPromptOverrides: {
+      systemPromptAppendix: translationProfile.systemPromptAppendix,
+      userPromptTemplate: translationProfile.userPromptTemplate,
+    },
     sessionScope,
     segmentCount: items.length,
     sourceChars: items.reduce((sum, item) => sum + item.text.length, 0),
