@@ -194,6 +194,8 @@ Local Agent 的 Workbuddy 翻译请求（包括旧式文本/结构化请求与 p
 
 不再把翻译请求放进 V2 Session 池。CodeBuddy TypeScript SDK 的 `SessionOptions` 仅支持模型、可执行文件和工具回调，没有 `thinking` / `effort` 字段；把这两个选项传给 `unstable_v2_createSession()` 不能保证推理设置生效。单次 `query()` 的 `Options` 明确支持这两个参数，因此翻译路径统一使用它。旧的 `workbuddyPool.ts` 仅保留为独立兼容模块，不参与当前翻译请求；不再需要 `LOCAL_AGENT_PREWARM`。文学分析与审校使用各自 task profile 的推理配置，Project-based EPUB/PDF Agent 仍按 run/role/batch 隔离工作流状态，并由服务端管理重试、审校和持久化。需要严格 JSON 输出时仍使用 `StructuredOutput` / `outputFormat` 约束；结构化输出只约束格式，不会关闭翻译推理。
 
+`@tencent-ai/agent-sdk` 保持 `^0.3.310`。0.3.310 的 CLI 在 StructuredOutput 工具注册层要求 `data` 包裹，而执行层又用调用方 schema 校验整个参数对象；`buildWorkbuddyOptions()` 现在把目标 schema 嵌进 `data` 一起下发，`runWorkbuddyStructured()` 落库前拆掉包裹，业务侧仍按原始 schema 校验。换 SDK 版本前先跑 `npm run check:structured -- <model>`。
+
 查询超时从动态 SDK 加载前开始；超时会请求 `interrupt()` 并停止本地事件消费，但这只确认发出了中断请求，不代表底层 CLI 一定已退出。不用 daemon（`--serve`）：它是交互式 Agent 服务，走 Gateway Protocol 的 `/api/v1/runs`，对按 chunk 计量的无头翻译是重协议和额外 HTTP 层。当前机器的 Workbuddy/CodeBuddy 模型由本机 `~/.codebuddy/settings.json` 等运行时配置决定；仓库不保证统一的默认模型，也不在未对目标模型做实时基准前断言模型不是瓶颈。本机服务自己的 SQLite 请求历史、译文缓存和文档断点仍独立保留，不依赖 SDK 的 Agent transcript。
 
 已核对官方 `http-api.md`、`headless.md`、`sdk.md` 和 `sdk-typescript.md`：

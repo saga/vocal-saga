@@ -95,8 +95,10 @@ test('workbuddy 文本模式禁用工具，JSON 模式开启原生 structured ou
   assert.deepEqual(json.tools, ['StructuredOutput']);
   assert.deepEqual(json.allowedTools, ['StructuredOutput']);
   assert.ok(json.maxTurns > 1);
-  assert.deepEqual(json.outputFormat, { type: 'json_schema', schema });
-  assert.deepEqual(JSON.parse(json.extraArgs['json-schema']), schema);
+  // SDK 0.3.310 要求 data 包裹；CLI 拿到的是包裹 schema，业务侧仍按原始 schema 校验。
+  assert.deepEqual(json.outputFormat.schema.required, ['data']);
+  assert.deepEqual(json.outputFormat.schema.properties.data, schema);
+  assert.deepEqual(JSON.parse(json.extraArgs['json-schema']), json.outputFormat.schema);
 });
 
 test('resolveWorkbuddyStructured 接受对象与数组', async () => {

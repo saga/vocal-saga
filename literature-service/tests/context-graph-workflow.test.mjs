@@ -2,16 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const {
+  buildCompactEntitiesSchema,
+  buildCompactStageSchema,
   buildContextGraphWorkflowPrompt,
   buildContextGraphWorkflowSchema,
   chooseContextGraphStrategy,
   contextGraphStageWave,
+  CONTEXT_GRAPH_ENTITIES_RETRY_SUFFIX,
   CONTEXT_GRAPH_STAGE_SESSION_PARENT,
   CONTEXT_GRAPH_STAGE_WAVES,
   CONTEXT_GRAPH_WORKFLOW_STAGES,
   CONTEXT_GRAPH_WORKFLOW_VERSION,
+  isEntitiesStructuredOutputFailure,
 } = await import('../src/documents/contextGraphWorkflow.ts');
 const { ANALYSIS_SCHEMA, CONTEXT_GRAPH_ANALYSIS_VERSION } = await import('../src/documents/contextGraph.ts');
+const { CONTEXT_GRAPH_ENTITIES_MAX_ITEMS } = await import('../src/documents/contextGraphSchema.ts');
 const { isContextGraphReadyForTranslationRun, shouldUseLightweightLiteraryContext } = await import('../src/documents/translationAgent.ts');
 const { buildWorkbuddyOptions } = await import('../src/agents/workbuddy.ts');
 
@@ -82,6 +87,40 @@ test('entity extraction explicitly covers recurring named vessels and resolves v
   assert.match(prompt, /significance 应用简短、来自原文的身份\/作用描述区分同名对象/);
 });
 
+test('entity extraction caps output size so hy4flash can emit valid StructuredOutput arguments', () => {
+  const stageSchema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'entities');
+  const entities = stageSchema.properties.entities;
+  assert.equal(entities.maxItems, CONTEXT_GRAPH_ENTITIES_MAX_ITEMS);
+  assert.equal(entities.maxItems, 80);
+  assert.equal(entities.items.properties.evidence.maxItems, 4);
+  assert.equal(entities.items.properties.attributeEvidence.maxItems, 8);
+
+  const prompt = buildContextGraphWorkflowPrompt('entities', 'SAMPLED SOURCE TEXT', {}, false);
+  assert.match(prompt, /最多输出 80 个实体/);
+  assert.match(prompt, /每条 evidence 最多 4 条/);
+});
+
+test('compact entity retry is smaller, isolated and only matches structured-output capture failures', () => {
+  const compact = buildCompactEntitiesSchema(ANALYSIS_SCHEMA);
+  assert.equal(compact.properties.entities.maxItems, 40);
+  assert.equal(compact.properties.entities.items.properties.evidence.maxItems, 2);
+  assert.equal(compact.properties.entities.items.properties.attributeEvidence.maxItems, 2);
+  assert.deepEqual(compact.required, ['entities']);
+  // 深拷贝：紧凑重试不得改坏全局 ANALYSIS_SCHEMA。
+  assert.equal(ANALYSIS_SCHEMA.properties.entities.maxItems, 80);
+  assert.match(CONTEXT_GRAPH_ENTITIES_RETRY_SUFFIX, /最多输出 40 个最重要的条目/);
+
+  const relationships = buildCompactStageSchema(ANALYSIS_SCHEMA, 'relationships');
+  assert.equal(relationships.properties.relationships.maxItems, 40);
+  assert.equal(relationships.properties.relationships.items.properties.evidence.maxItems, 2);
+  assert.equal(relationships.properties.relationships.items.properties.attributeEvidence.maxItems, 2);
+  assert.equal(ANALYSIS_SCHEMA.properties.relationships.maxItems, 100);
+
+  assert.equal(isEntitiesStructuredOutputFailure(new Error('Workbuddy Agent SDK 调用失败：No response received from model')), true);
+  assert.equal(isEntitiesStructuredOutputFailure(new Error('Structured output not captured after 4 retries')), true);
+  assert.equal(isEntitiesStructuredOutputFailure(new Error('Workbuddy 调用超时（300s 内未返回）')), false);
+});
+
 test('Context Graph prompts require independent evidence for every projected attribute', () => {
   const characters = buildContextGraphWorkflowPrompt('characters', 'SAMPLED SOURCE TEXT', {}, false);
   const entities = buildContextGraphWorkflowPrompt('entities', 'SAMPLED SOURCE TEXT', {}, false);
@@ -144,7 +183,9 @@ test('CodeBuddy workflow turns can resume a persisted SDK session', () => {
   assert.equal(options.persistSession, true);
   assert.equal(options.resume, 'persisted-session-123');
   assert.equal(options.model, 'test-model');
-  assert.deepEqual(options.outputFormat, { type: 'json_schema', schema });
+  assert.equal(options.outputFormat.type, 'json_schema');
+  assert.deepEqual(options.outputFormat.schema.properties.data, schema);
+  assert.deepEqual(options.outputFormat.schema.required, ['data']);
 });
 
 

@@ -20,7 +20,36 @@ import { logInfo, logWarn } from '../log.ts';
 
 const STRUCTURED_OUTPUT_TOOL = 'StructuredOutput';
 const JSON_MODE_MAX_TURNS = 5;
+const CODEBUDDY_STRUCTURED_DATA_KEY = 'data';
 const TRUTHY_ENV_VALUES = new Set(['1', 'true', 'yes', 'on']);
+
+/**
+ * SDK 0.3.310 的 StructuredOutput 工具注册层强制要求 `data` 包裹，但 execute 又用
+ * 调用方传入的 schema 直接校验整个参数对象。把目标 schema 嵌进 `data` 可以同时满足
+ * 两层校验：guard 看到 data，validator 看到完整目标 schema。
+ */
+export function wrapStructuredSchemaForCodeBuddy(schema: Record<string, unknown>): Record<string, unknown> {
+  return {
+    type: 'object',
+    properties: { [CODEBUDDY_STRUCTURED_DATA_KEY]: schema },
+    required: [CODEBUDDY_STRUCTURED_DATA_KEY],
+    additionalProperties: false,
+  };
+}
+
+/** StructuredOutput 捕获到的结果带一层 `data`，业务校验仍需按原始 schema 进行。 */
+export function unwrapStructuredOutputForCodeBuddy(value: unknown, schema: Record<string, unknown>): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const wrapped = value as Record<string, unknown>;
+  if (!Object.prototype.hasOwnProperty.call(wrapped, CODEBUDDY_STRUCTURED_DATA_KEY)) return value;
+  // 目标 schema 自己就定义了 data 字段时不能误拆。
+  const properties = schema.properties;
+  const schemaDefinesData = !!properties && typeof properties === 'object' &&
+    Object.prototype.hasOwnProperty.call(properties, CODEBUDDY_STRUCTURED_DATA_KEY);
+  const schemaRequiresData = Array.isArray(schema.required) && schema.required.includes(CODEBUDDY_STRUCTURED_DATA_KEY);
+  if (schemaDefinesData || schemaRequiresData) return value;
+  return wrapped[CODEBUDDY_STRUCTURED_DATA_KEY];
+}
 
 /** 与 SDK BooleanUtils.isTruthy 对齐，记录本次调用真正会呈现在网关侧的 cache 档位。 */
 function resolveEnvCacheRetention(env: Record<string, unknown> | undefined): CodeBuddyPromptCacheRetention {
@@ -68,13 +97,16 @@ export function buildWorkbuddyOptions(
     canUseTool,
   };
   if (!schema) return { ...base, tools: [], allowedTools: [], maxTurns: 1 };
+  // 0.3.310 兼容：注册层要求 data 包裹，执行层按原始 schema 校验整个参数对象。
+  // 给 CLI 的 schema 必须同时是「data 包裹」和「目标 schema 本身」。
+  const cliSchema = wrapStructuredSchemaForCodeBuddy(schema);
   return {
     ...base,
     tools: [STRUCTURED_OUTPUT_TOOL],
     allowedTools: [STRUCTURED_OUTPUT_TOOL],
     maxTurns: JSON_MODE_MAX_TURNS,
-    outputFormat: { type: 'json_schema' as const, schema },
-    extraArgs: { 'json-schema': JSON.stringify(schema) },
+    outputFormat: { type: 'json_schema' as const, schema: cliSchema },
+    extraArgs: { 'json-schema': JSON.stringify(cliSchema) },
   };
 }
 
@@ -406,8 +438,14 @@ export async function runWorkbuddyStructured(
     buildWorkbuddyOptions(agent, schema, taskProfile, options),
     requestId, timeoutMs, options.onSessionId, taskProfile?.contextWindow,
   );
+  const context = 'request=' + String(requestId).slice(0, 40);
+  const structured = unwrapStructuredOutputForCodeBuddy(result.structuredOutput, schema);
+  // 工具没捕获到结构化结果时走文本回退；文本里若也带 data 包裹，同样要拆掉再交给业务校验。
+  const parsedValue = structured !== undefined
+    ? structured
+    : unwrapStructuredOutputForCodeBuddy(parseJsonValue(result.text, context), schema);
   return {
-    parsed: resolveWorkbuddyStructured(result.structuredOutput, result.text, 'request=' + String(requestId).slice(0, 40)),
+    parsed: resolveWorkbuddyStructured(parsedValue, result.text, context),
     usage: result.usage,
     cacheRetention: result.cacheRetention,
     ...(result.sessionId ? { sessionId: result.sessionId } : {}),

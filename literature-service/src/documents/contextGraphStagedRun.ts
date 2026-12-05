@@ -11,7 +11,7 @@ import { type parseAgentModel } from '../json.ts';
 import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
 import { runAgentStructured } from '../agents/runner.ts';
 import { formatTurnUsageLog } from '../agents/usage.ts';
-import { logInfo } from '../log.ts';
+import { logInfo, logWarn } from '../log.ts';
 import {
   DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
   ANALYSIS_SCHEMA,
@@ -29,12 +29,15 @@ import {
   type ContextGraphRunProgress,
 } from './contextGraphStore.ts';
 import {
+  buildCompactStageSchema,
   buildContextGraphWorkflowPrompt,
   buildContextGraphWorkflowSchema,
+  CONTEXT_GRAPH_COMPACT_RETRY_SUFFIX,
   CONTEXT_GRAPH_STAGE_SESSION_PARENT,
   CONTEXT_GRAPH_STAGE_WAVES,
   CONTEXT_GRAPH_WORKFLOW_STAGES,
   CONTEXT_GRAPH_WORKFLOW_VERSION,
+  isStructuredOutputCaptureFailure,
   type ContextGraphWorkflowStageId,
 } from './contextGraphWorkflow.ts';
 import { getDocumentProjectStore } from './projectStore.ts';
@@ -221,7 +224,7 @@ function rememberStageSession(
   if (stageId === 'style') state.workflowSessionId = sessionId;
 }
 
-/** 一次阶段模型调用：装 Prompt、发请求、校验返回字段。失败一律抛出，由波次整体失败。 */
+/** 一次阶段模型调用：装 Prompt、发请求、校验返回字段；实体阶段额外有一次紧凑重试。 */
 async function executeStageCall(
   stage: WorkflowStage,
   state: StagedWorkflowState,
@@ -234,23 +237,45 @@ async function executeStageCall(
   );
   const stageSchema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, stage.id);
   const stageStartedAt = Date.now();
-  const stageRun = await runAgentStructured(
-    { provider: agent.provider, model: agent.model },
-    stagePrompt,
-    DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
-    stageSchema,
-    runId + ':' + stage.id,
-    'context-graph:' + projectId + ':' + revisionId + ':' + runId,
-    taskProfile,
-    {
-      timeoutMs: stageTimeoutMs,
-      ...(agent.provider === 'workbuddy' ? {
-        persistSession: true,
-        ...(sessionId ? { sessionId } : {}),
-        onSessionId: (newSessionId: string) => rememberStageSession(stage.id, newSessionId, state),
-      } : {}),
-    },
-  );
+  const callStage = (callPrompt: string, callSchema: Record<string, unknown>, resumeSessionId: string) =>
+    runAgentStructured(
+      { provider: agent.provider, model: agent.model },
+      callPrompt,
+      DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
+      callSchema,
+      runId + ':' + stage.id,
+      'context-graph:' + projectId + ':' + revisionId + ':' + runId,
+      taskProfile,
+      {
+        timeoutMs: stageTimeoutMs,
+        ...(agent.provider === 'workbuddy' ? {
+          persistSession: true,
+          ...(resumeSessionId ? { sessionId: resumeSessionId } : {}),
+          onSessionId: (newSessionId: string) => rememberStageSession(stage.id, newSessionId, state),
+        } : {}),
+      },
+    );
+
+  let stageRun;
+  try {
+    stageRun = await callStage(stagePrompt, stageSchema, sessionId);
+  } catch (error) {
+    // 0.3.310 下 hy4flash 在全书规模输出上偶发把 StructuredOutput 参数写成 `{}`，
+    // CLI 耗尽重试后报 "No response received from model"。这是输出体积/格式问题，
+    // 不是 prompt/schema 语义错误：任一阶段命中都要用更小的集合上限重发一次。
+    if (!isStructuredOutputCaptureFailure(error)) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    logWarn('context-graph', '阶段 ' + stage.id + ' StructuredOutput 未捕获，启用紧凑重试 · run=' + runId.slice(0, 8) + ' · ' + message);
+    state.store.appendEvent(projectId, runId, 'context-graph.stage.retry', {
+      strategy: 'B', stage: stage.id, reason: 'structured-output-not-captured',
+      message: safeText(message, 300),
+    });
+    stageRun = await callStage(
+      stagePrompt + '\n\n' + CONTEXT_GRAPH_COMPACT_RETRY_SUFFIX,
+      buildCompactStageSchema(ANALYSIS_SCHEMA, stage.id),
+      '',
+    );
+  }
   if (stageRun.usage) logInfo('context-graph', 'B 阶段 ' + stage.id + ' · ' + formatTurnUsageLog(stageRun.usage));
   if (!stageRun.result || Array.isArray(stageRun.result)) {
     throw new Error('Context Graph 工作流阶段 ' + stage.id + ' 返回了非对象结果。');

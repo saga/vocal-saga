@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { type DatabaseSync } from 'node:sqlite';
 import { parseAgentModel } from '../json.ts';
-import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
+import { getCodeBuddyTaskProfile, resolveEffectiveAgentModel } from '../agents/taskProfiles.ts';
 import { logError } from '../log.ts';
 import { getDocumentProjectStore } from './projectStore.ts';
 import { prepareAnalysisInputs } from './contextGraphAnalysisInputs.ts';
@@ -103,6 +103,11 @@ async function runAnalysis(projectId: string, runId: string): Promise<void> {
   } = prepared;
 
   const agent = parseAgentModel(modelName, provider);
+  // 与 runner 的取值口径一致：workbuddy 用 taskProfile.model 覆盖池默认模型。
+  // 审计事件必须记录真正生效的模型，否则 UI 会显示配置外的 glm-5.3-flash。
+  const latestPrompt = store.listPrompts(projectId)[0];
+  const taskProfile = getCodeBuddyTaskProfile({ taskProfiles: latestPrompt?.config?.taskProfiles || {} }, 'contextGraph');
+  const effectiveModel = resolveEffectiveAgentModel(agent, taskProfile);
   const prompt = graphAnalysisPrompt(
     store.getProject(projectId)?.title || '未命名文档',
     store.getProject(projectId)?.format || '',
@@ -112,16 +117,14 @@ async function runAnalysis(projectId: string, runId: string): Promise<void> {
 
   patchRunProgress(db, runId, {
     sampleCount: samples.length, chapterCount: chapters.length,
-    sourceLang, targetLang, provider: agent.provider, model: agent.model, scan: scanSummary,
+    sourceLang, targetLang, provider: agent.provider, model: effectiveModel, scan: scanSummary,
     scanDurationMs: prepared.scanDurationMs, sampleIds: samples.map((sample) => sample.id),
   });
   db.prepare('UPDATE context_graph_runs SET phase = \'model-analysis\' WHERE run_id = ?').run(runId);
-  const latestPrompt = store.listPrompts(projectId)[0];
-  const taskProfile = getCodeBuddyTaskProfile({ taskProfiles: latestPrompt?.config?.taskProfiles || {} }, 'contextGraph');
   store.appendEvent(projectId, runId, 'context-graph.phase', {
     phase: 'model-analysis', sampleCount: samples.length, chapterCount: chapters.length,
     sourceLang, targetLang,
-    provider: agent.provider, model: agent.model || '<runtime-default>',
+    provider: agent.provider, model: effectiveModel, requestedModel: agent.model || '<runtime-default>',
     thinkingMode: taskProfile.thinkingMode,
     effort: taskProfile.effort,
     fallbackModel: taskProfile.fallbackModel,

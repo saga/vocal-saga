@@ -9,6 +9,18 @@
  */
 export const CONTEXT_GRAPH_WORKFLOW_VERSION = 'context-graph-workflow-v3-attribute-evidence';
 
+/** 实体阶段单次输出上限；放在工作流模块避免与 schema/store 形成循环导入。 */
+export const CONTEXT_GRAPH_ENTITIES_MAX_ITEMS = 80;
+
+/** 阶段紧凑重试：首次 StructuredOutput 没捕获到结果时启用（实体/关系/章节都可能触发）。 */
+export const CONTEXT_GRAPH_ENTITIES_RETRY_MAX_ITEMS = 40;
+export const CONTEXT_GRAPH_ENTITIES_RETRY_SUFFIX = [
+  '上次结构化输出没有成功落盘，本次启用紧凑重试。',
+  '最多输出 ' + CONTEXT_GRAPH_ENTITIES_RETRY_MAX_ITEMS + ' 个最重要的条目；每条 evidence 最多 2 条，attributeEvidence 最多 2 条。',
+  '宁可少列条目，也不要输出过长或不完整的 JSON；超出上限的重要内容写入 openQuestions（如果本阶段 schema 允许）或 significance。',
+].join('\n');
+export const CONTEXT_GRAPH_COMPACT_RETRY_SUFFIX = CONTEXT_GRAPH_ENTITIES_RETRY_SUFFIX;
+
 /** 分阶段分析的阶段定义（id、展示名、说明）。数组顺序即波次内的默认执行顺序。 */
 export const CONTEXT_GRAPH_WORKFLOW_STAGES = [
   {
@@ -85,7 +97,7 @@ const STAGE_INSTRUCTIONS: Record<ContextGraphWorkflowStageId, string> = {
     'voice 应描述可观察的措辞、句法、礼貌、语气和表达习惯，不要用人物身份刻板印象替代文本证据。每项 role/trait/voice 的 attributeEvidence.value 必须与对应字段值完全一致；数组字段逐项提供。只返回 characters 字段。',
   ].join('\n'),
   entities: [
-    '只完成非人物、且确有跨章一致性价值的命名实体识别，例如虚构氏族/王朝/派系、专有组织、人物相关组织、作品、特殊物件和有专属含义的术语。不要把普通名词、通用头衔、常见国名/语言名/民族称谓、度量单位或词汇例句塞进全书实体表；这些由普通翻译处理。',
+    '只完成非人物、且确有跨章一致性价值的命名实体识别，例如虚构氏族/王朝/派系、专有组织、人物相关组织、作品、特殊物件和有专属含义的术语。最多输出 ' + CONTEXT_GRAPH_ENTITIES_MAX_ITEMS + ' 个实体，优先保留高置信、跨章复现的名称；每条 evidence 最多 4 条，attributeEvidence 最多 8 条。不要把普通名词、通用头衔、常见国名/语言名/民族称谓、度量单位或词汇例句塞进全书实体表；这些由普通翻译处理。',
     '具名载具必须纳入检查范围：船只、飞船、舰艇、飞行器、车辆等只要在作品中以专名反复出现，或承担明确情节/身份作用，就按 object/artifact 建模；不要因为它不是人物或只由单个专名构成而漏掉。名称前的 ship/vessel/craft 等类别词不是别名，只有原文确实用来指称同一对象的其他名称才放入 aliases。',
     '对高频或跨章节反复出现的非人物名称，比较早/中/晚样本中的称呼、上下文和类别词，判断是同一实体的表面变体、别名，还是不同实体；有歧义时保留独立节点并写入 openQuestions，不要仅凭词面相似合并。',
     '一条 entity 只能有一个 canonical name 和一个 target。不得把同一语义场中的多个词、国家或语言名称合成一个实体。不要输出斜杠清单、逗号清单或括号注释形式的目标译名。若名称的作品专属意义不清楚，宁可不输出实体，也不要把常见词永久化。',
@@ -164,6 +176,60 @@ export function buildContextGraphWorkflowSchema(
     additionalProperties: false,
   };
 }
+
+/**
+ * 阶段紧凑重试 Schema：只缩小集合上限，不改字段名与 required，
+ * 因此重试结果仍能走同一套持久化与校验逻辑。深拷贝避免污染全局 ANALYSIS_SCHEMA。
+ */
+export function buildCompactStageSchema(
+  analysisSchema: Record<string, any>,
+  stageId: ContextGraphWorkflowStageId,
+): Record<string, unknown> {
+  const schema = JSON.parse(JSON.stringify(buildContextGraphWorkflowSchema(analysisSchema, stageId)));
+  const properties = schema.properties || {};
+  const cap = (field: string, maxItems: number) => {
+    const value = properties[field];
+    if (value?.type === 'array') value.maxItems = Math.min(Number(value.maxItems || maxItems), maxItems);
+  };
+  const capEvidence = (field: string) => {
+    const item = properties[field]?.items;
+    if (item?.properties?.evidence?.type === 'array') item.properties.evidence.maxItems = 2;
+    if (item?.properties?.attributeEvidence?.type === 'array') item.properties.attributeEvidence.maxItems = 2;
+  };
+  if (stageId === 'entities') {
+    cap('entities', CONTEXT_GRAPH_ENTITIES_RETRY_MAX_ITEMS);
+    capEvidence('entities');
+  } else if (stageId === 'characters') {
+    cap('characters', 80);
+    capEvidence('characters');
+  } else if (stageId === 'relationships') {
+    cap('relationships', CONTEXT_GRAPH_ENTITIES_RETRY_MAX_ITEMS);
+    capEvidence('relationships');
+  } else if (stageId === 'chapters') {
+    cap('chapterSummaries', 60);
+    cap('openQuestions', 40);
+    capEvidence('chapterSummaries');
+  } else if (stageId === 'style') {
+    cap('styleEvidence', 12);
+    cap('styleRules', 12);
+    cap('styleAvoid', 8);
+  }
+  return schema;
+}
+
+/** 兼容旧调用名：实体阶段的紧凑 Schema 就是通用构建器的一个特例。 */
+export function buildCompactEntitiesSchema(analysisSchema: Record<string, any>): Record<string, unknown> {
+  return buildCompactStageSchema(analysisSchema, 'entities');
+}
+
+/** 识别「CLI 没捕获到 StructuredOutput」这一类失败，用于触发紧凑重试。 */
+export function isStructuredOutputCaptureFailure(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /No response received from model|structured output not captured|StructuredOutput/i.test(message);
+}
+
+/** 兼容旧调用名。 */
+export const isEntitiesStructuredOutputFailure = isStructuredOutputCaptureFailure;
 
 /**
  * 策略选择：mode 显式为 'a' 时用单体 A，否则默认 B（分阶段并行+checkpoint）。

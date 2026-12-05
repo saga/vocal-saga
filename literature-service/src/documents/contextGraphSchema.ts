@@ -9,6 +9,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { getDocumentProjectStore } from './projectStore.ts';
 import { scanBookSegments, type BookScanResult } from './bookScan.ts';
 import { graphContext } from './contextGraphStore.ts';
+import { CONTEXT_GRAPH_ENTITIES_MAX_ITEMS } from './contextGraphWorkflow.ts';
+
+export { CONTEXT_GRAPH_ENTITIES_MAX_ITEMS };
 
 /** 参与全书分析的片段视图，比 ProjectSegment 窄——分析只需要重排顺序、归章与正文。 */
 export type Segment = { id: string; ordinal: number; text: string; kind: string; contextPath: string };
@@ -55,6 +58,19 @@ const attributeEvidence = {
     attribute: schemaText(40, 1),
     value: schemaText(360, 1),
     evidence: contextEvidenceArray,
+  }, ['attribute', 'value', 'evidence']),
+};
+// 实体阶段每条证据链更短：全书实体数量多，若沿用通用 8 条证据/40 条属性证据，
+// 单次工具调用会大到 hy4flash 无法稳定产出合法 JSON。
+const entityEvidenceArray = {
+  type: 'array', minItems: 1, maxItems: 4, items: contextEvidence,
+};
+const entityAttributeEvidence = {
+  type: 'array', maxItems: 8,
+  items: schemaObject({
+    attribute: schemaText(40, 1),
+    value: schemaText(360, 1),
+    evidence: entityEvidenceArray,
   }, ['attribute', 'value', 'evidence']),
 };
 
@@ -112,7 +128,7 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
     }, ['name', 'aliases', 'suggestedTranslation', 'role', 'traits', 'voice', 'evidence']),
   },
   entities: {
-    type: 'array', maxItems: 400,
+    type: 'array', maxItems: CONTEXT_GRAPH_ENTITIES_MAX_ITEMS,
     items: schemaObject({
       name: schemaText(120, 1),
       aliases: schemaStringArray(12, 100),
@@ -122,8 +138,8 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
       },
       significance: schemaText(360),
       suggestedTranslation: schemaText(120),
-      evidence: contextEvidenceArray,
-      attributeEvidence,
+      evidence: entityEvidenceArray,
+      attributeEvidence: entityAttributeEvidence,
     }, ['name', 'aliases', 'kind', 'significance', 'suggestedTranslation', 'evidence']),
   },
   relationships: {
