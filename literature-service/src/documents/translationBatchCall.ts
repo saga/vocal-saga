@@ -9,7 +9,7 @@
  */
 import { createHash } from 'node:crypto';
 import { runAgentStructured } from '../agents/runner.ts';
-import { getCodeBuddyTaskProfile, resolveEffectiveTaskModel } from '../agents/taskProfiles.ts';
+import { applyCodeBuddyTaskPrompt, getCodeBuddyTaskProfile, resolveEffectiveTaskModel } from '../agents/taskProfiles.ts';
 import { summarizeTurnUsage } from '../agents/usage.ts';
 import { parseAgentModel } from '../json.ts';
 import { logInfo } from '../log.ts';
@@ -35,7 +35,7 @@ import { buildDocumentBatchSessionScope } from './translationConcurrency.ts';
 import { sourceNameMatches } from './briefSourceContext.ts';
 import { buildBatchOutputConstraint, buildUserPrompt, type TranslationParseDiagnostics, type TranslationPromptCacheSections, parseTranslations } from './translationPrompt.ts';
 import { addRunUsage, recordRunModelCall } from './translationRunUsage.ts';
-import { LITERARY_TRANSLATION_CONTRACT, MANDATORY_TRANSLATION_CONTRACT, TRANSLATION_SCHEMA, type TranslationItem } from './translationSchema.ts';
+import { LITERARY_RUNTIME_CONTRACT, MANDATORY_TRANSLATION_CONTRACT, TRANSLATION_SCHEMA, type TranslationItem } from './translationSchema.ts';
 
 /** 只保留 12 位十六进制前缀：足够发现漂移，又不会把整段契约复制进事件流。 */
 function shortSha256(value: string): string {
@@ -124,7 +124,7 @@ function prepareBatchRequest(
     applyRunLanguageDirection(context.prompt.systemPrompt || '', context.run),
     // 文学质量指令由 fanyi-extension 提供并保存在项目 Prompt；服务端不再维护副本。
     context.run.translationMode === 'literary'
-      ? LITERARY_TRANSLATION_CONTRACT
+      ? LITERARY_RUNTIME_CONTRACT
       : MANDATORY_TRANSLATION_CONTRACT,
   ].filter(Boolean).join('\n\n');
   const sessionScope = buildDocumentBatchSessionScope({
@@ -139,9 +139,12 @@ function prepareBatchRequest(
   // 任务配置却是 deepseek-v4.1-flash），写错会让所有基于日志的速度分析指向错误的模型。
   const translationProfile = getCodeBuddyTaskProfile(context.prompt.config || {}, 'translation');
   const effectiveModel = resolveEffectiveTaskModel(agent.model, translationProfile);
+  // 在审计前完成所有任务级覆盖；审计、指纹与 Provider 收到的内容使用同一份最终快照。
+  const effectivePrompt = applyCodeBuddyTaskPrompt(userPrompt, systemPrompt, translationProfile);
   return {
     agent, contextGraph, memory, termProtections, maskedSourceById,
-    userPrompt, systemPrompt, sessionScope, translationProfile, effectiveModel,
+    userPrompt: effectivePrompt.prompt, systemPrompt: effectivePrompt.systemPrompt,
+    sessionScope, translationProfile, effectiveModel,
     cacheSections: {
       ...cacheSections,
       canonicalMarkerReminderChars: canonicalMarkerReminder.length,
@@ -263,6 +266,7 @@ async function requestTranslation(
     const modelRun = await runAgentStructured(
       agent, userPrompt, systemPrompt, TRANSLATION_SCHEMA, requestId, sessionScope,
       translationProfile,
+      { promptIsFinal: true },
     );
     const turnUsage = modelRun.usage;
     addRunUsage(context.run.runId, turnUsage);
