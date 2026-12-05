@@ -122,6 +122,8 @@ function prepareBatchRequest(
   const systemPrompt = [
     // 项目 Prompt 是用户配置的作品级指导；运行时语言对仍是权威。
     applyRunLanguageDirection(context.prompt.systemPrompt || '', context.run),
+    'CURRENT RUN LANGUAGE (server-enforced): source=' + String(context.run.sourceLang || 'auto') +
+      '; target=' + String(context.run.targetLang || 'zh') + '. Translate from the source language to the target language; if source=auto, identify it from the current source text.',
     // 文学质量指令由 fanyi-extension 提供并保存在项目 Prompt；服务端不再维护副本。
     context.run.translationMode === 'literary'
       ? LITERARY_RUNTIME_CONTRACT
