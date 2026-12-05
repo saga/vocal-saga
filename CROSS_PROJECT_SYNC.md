@@ -13,6 +13,22 @@
 | **fanyi-extension** | 浏览器扩展（WXT + Vue 3） | 真实浏览器 DOM（Chrome / Firefox） |
 | **vocal-saga** | 服务端翻译（Cloudflare Workers） | linkedom 解析的 HTML 字符串 |
 
+## Literature Service 文学翻译 Prompt 所有权（2026-12-05）
+
+本节专指 `fanyi-extension` 的 EPUB/PDF Literature Service 文学小说路径，不改变两个仓库对普通网页翻译共享模块的同步规则。
+
+- **唯一可编辑文学质量 Prompt 来源：`saga/fanyi-extension`。** 文学初译默认 System Prompt 位于 `src/entrypoints/service/prompt-style.ts`，默认 User Prompt 位于 `src/entrypoints/document/documentReaderFormat.ts`；作品级 Prompt 由扩展阅读页编辑并保存为项目 Prompt Revision。
+- Literature Service 的 `LITERARY_TRANSLATION_CONTRACT` 保留为空兼容符号，不得重新加入文学质量/文风要求副本。
+- 服务端 `LITERARY_RUNTIME_CONTRACT` 是不可覆盖的执行边界，不是第二份文学质量 Prompt。它负责原文/上下文作为数据、章节知识边界、ID/顺序/片段边界、规范名保护标记和结构化输出约束。
+- 正式翻译批次必须在统一入口先应用任务级 System/User 覆盖，再生成 Effective Prompt Snapshot。事件中的 System/User Prompt、`effectivePromptFingerprint` 与 Provider 实际请求必须完全一致。
+- 三模型对比允许继承正式项目 Prompt，或在公共/单模型层设置完整 System Prompt 替换；追加指令与 User Prompt 模板可分别覆盖。无论怎样替换，服务端 Runtime Contract、Schema、ID/片段校验均不可被覆盖。
+- 三模型对比结果保存 `effectivePromptSnapshot`，包含最终 System Prompt、User Prompt、Schema 和完整 SHA-256 指纹；不能只记录用户填写的 Appendix。
+- 六类任务的默认模型由扩展端配置统一设为 `hy4flash`；服务端默认值必须同步，不允许在缺省请求时静默落到其他模型。
+- 审校、中文编辑、文学分析和 Context Graph 是不同任务，保留各自主体 Prompt；扩展端 `documentCodeBuddyTaskProfiles` 提供可配置的附加指令和 User Prompt 模板，不将任务强行合并。
+
+**维护规则：** 文学质量要求先改 fanyi-extension；服务端只维护不可覆盖的程序化 Runtime Contract 和任务执行逻辑。任何 Prompt 变更都要同步测试实际请求内容与审计快照。
+
+---
 ## 文件路径对照
 
 | 模块 | fanyi-extension | vocal-saga |
