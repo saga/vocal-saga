@@ -20,7 +20,7 @@ import { buildCanonicalMarkerReminder, buildCanonicalTermProtections, describeCa
 
 type ThinkingMode = 'disabled' | 'adaptive' | 'enabled';
 type Effort = 'low' | 'medium' | 'high' | 'xhigh';
-type ModelChoice = { provider: 'workbuddy' | 'opencode'; model: string; thinkingMode: ThinkingMode; effort: Effort };
+type ModelChoice = { provider: 'workbuddy' | 'opencode'; model: string; thinkingMode: ThinkingMode; effort: Effort; systemPromptAppendix?: string; userPromptTemplate?: string };
 type ComparisonContext = { req: Request; res: Response; method: string; pathParts: string[]; store: any; projectId: string };
 
 function ensureSchema(db: any): void {
@@ -114,10 +114,12 @@ async function translateForModel(input: {
     ? buildCanonicalTermProtections(items, brief?.contextGraph ?? null, run.targetLang)
     : [];
   const source = items.map((item) => maskCanonicalTermText(item.text, protections));
-  const userPrompt = buildUserPrompt(prompt.userPromptTemplate || '', items, context, preceding,
+  const effectiveUserTemplate = choice.userPromptTemplate?.trim() || prompt.userPromptTemplate || '';
+  const userPrompt = buildUserPrompt(effectiveUserTemplate, items, context, preceding,
     brief?.contextGraph ?? null, brief) + buildCanonicalMarkerReminder(source, protections);
   const systemPrompt = [
     applyRunLanguageDirection(prompt.systemPrompt || '', context.run),
+    choice.systemPromptAppendix?.trim(),
     run.translationMode === 'literary' ? LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT,
   ].filter(Boolean).join('\n\n');
   const requestId = comparisonId + ':' + slot;
@@ -153,6 +155,10 @@ async function translateForModel(input: {
     effectiveModel: agent.model,
     thinkingMode: choice.thinkingMode,
     effort: choice.effort,
+    promptOverrides: {
+      systemPromptAppendix: choice.systemPromptAppendix || '',
+      userPromptTemplate: choice.userPromptTemplate || '',
+    },
     status: Object.keys(translations).length === items.length ? 'completed' : 'partial',
     contextHash: brief?.contextHash || null,
     contextChars: brief?.contextChars || 0,
@@ -278,6 +284,8 @@ export function normalizeComparisonModelChoices(input: unknown): ModelChoice[] |
     if (!['workbuddy', 'opencode'].includes(String(value.provider)) || typeof value.model !== 'string' || !value.model.trim()) return null;
     const thinkingMode = value.thinkingMode === undefined ? 'enabled' : value.thinkingMode;
     const effort = value.effort === undefined ? 'low' : value.effort;
+    const systemPromptAppendix = typeof value.systemPromptAppendix === 'string' ? value.systemPromptAppendix.slice(0, 20000) : '';
+    const userPromptTemplate = typeof value.userPromptTemplate === 'string' ? value.userPromptTemplate.slice(0, 30000) : '';
     if (!['disabled', 'adaptive', 'enabled'].includes(String(thinkingMode))) return null;
     if (!['low', 'medium', 'high', 'xhigh'].includes(String(effort))) return null;
     choices.push({
@@ -285,6 +293,8 @@ export function normalizeComparisonModelChoices(input: unknown): ModelChoice[] |
       model: value.model.trim().slice(0, 200),
       thinkingMode: thinkingMode as ThinkingMode,
       effort: effort as Effort,
+      systemPromptAppendix,
+      userPromptTemplate,
     });
   }
   const identities = choices.map((choice) => [choice.provider, choice.model, choice.thinkingMode, choice.effort].join('|'));
