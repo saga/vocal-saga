@@ -63,6 +63,7 @@ export function injectTranslationCss(html: string): string {
  */
 
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { parseHTML } from 'linkedom';
 import { Instapaper, OAuth } from 'instapaper-api';
 import { cors } from 'hono/cors';
@@ -351,7 +352,7 @@ export function createApp(env?: Record<string, unknown>, storage?: StorageAdapte
   for (const route of [
     '/translate/*', '/s/*', '/openrt/*', '/nvd/*', '/mimo/*',
     '/gemini/*', '/oc/*', '/cf/*', '/fanyi/page', '/fanyi/page/check',
-    '/fanyi/save-original', '/api/translate/*',
+    '/fanyi/save-original', '/api/translate/*', '/api/client/chat/completions',
   ]) {
     app.use(route, publicTranslationRateLimit);
   }
@@ -1000,11 +1001,26 @@ ${pager}
   });
 
   // ── POST /api/v1/chat/completions ─────────────────────
-  app.post('/api/v1/chat/completions', requireAuth, async (c) => {
-
+  // 两条入口共用同一个代理处理器：
+  // - /api/v1/chat/completions 由 Vocal Saga AUTH_KEY 鉴权，使用服务端 LLM Key；
+  // - /api/client/chat/completions 使用调用方自带的 LLM Key（与网页翻译相同），
+  //   不发服务端 Key，也不需要 AUTH_KEY。只接受 OpenAI 兼容的 Provider。
+  const chatCompletions = async (c: Context) => {
     const body = await c.req.json().catch(() => ({} as any));
     const { stream, _backend } = body;
-    const resolved = resolveModel(body?.model, _backend);
+    const clientApiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+    const clientProvider = typeof body?.provider === 'string' ? body.provider.trim() : 'deepseek';
+    const clientKeyRoute = c.req.path === '/api/client/chat/completions';
+    if (clientKeyRoute && !clientApiKey) {
+      return c.json({ error: 'apiKey is required' }, 400);
+    }
+    const backendHint = clientKeyRoute
+      ? ['deepseek', 'openrouter', 'nvidia'].includes(clientProvider) ? clientProvider : ''
+      : _backend;
+    if (clientKeyRoute && !backendHint) {
+      return c.json({ error: 'unsupported provider for client API key' }, 400);
+    }
+    const resolved = resolveModel(body?.model, backendHint);
     if (resolved.error) {
       return c.json({ error: resolved.error }, 400);
     }
@@ -1013,6 +1029,8 @@ ${pager}
     // untrusted_extension_tool_result) byte-for-byte in structure and order;
     // this Worker is a model proxy, never a browser-tool executor.
     const updated = { ...body, model: resolved.model };
+    delete updated.apiKey;
+    delete updated.provider;
     const backend = resolved.backend;
 
     if (backend !== 'deepseek' && !updated.model) {
@@ -1035,7 +1053,14 @@ ${pager}
 
     let targetUrl: string, headers: Record<string, string>;
 
-    if (backend === 'cloudflare') {
+    if (clientKeyRoute) {
+      // 自带 Key 只发给对应上游，绝不回退到服务端 Key，也绝不跨 Provider 转发。
+      const clientBase = backend === 'nvidia' ? NVIDIA_BASE
+        : backend === 'openrouter' ? OPENROUTER_BASE
+        : DS_BASE;
+      targetUrl = `${clientBase}/v1/chat/completions`;
+      headers = { Authorization: `Bearer ${clientApiKey}`, 'Content-Type': 'application/json' };
+    } else if (backend === 'cloudflare') {
       if (!getCfAccountId() || !getCfApiToken()) {
         return c.json({ error: 'Cloudflare AI not configured' }, 500);
       }
@@ -1126,7 +1151,9 @@ ${pager}
       console.error(`[resp] error="${(err as Error).message}" latency=${Date.now() - startedAt}ms`);
       return c.json({ error: 'Upstream request failed', detail: (err as Error).message }, 502);
     }
-  });
+  };
+  app.post('/api/v1/chat/completions', requireAuth, chatCompletions);
+  app.post('/api/client/chat/completions', chatCompletions);
 
   // ── GET /fanyi/page/check ────────────────────────────
   // 浏览器扩展代理：先查询服务端是否已有该 URL 的翻译缓存，
