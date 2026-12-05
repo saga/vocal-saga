@@ -48,6 +48,14 @@ test('the same model can be compared with different reasoning settings', () => {
   assert.equal(choices?.length, 2);
 });
 
+test('the same model can be compared under different prompt instructions', () => {
+  const choices = normalizeComparisonModelChoices([
+    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', systemPromptAppendix: '忠实、克制' },
+    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', systemPromptAppendix: '更有文学节奏' },
+  ]);
+  assert.equal(choices?.length, 2);
+});
+
 test('identical configurations and invalid model counts are rejected', () => {
   assert.equal(normalizeComparisonModelChoices([
     { provider: 'workbuddy', model: 'deepseek-v4.1-flash' },
