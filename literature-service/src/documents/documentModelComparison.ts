@@ -2,13 +2,14 @@
  * 文档多模型初译对比。该能力独立于 translation_runs：只读取当前来源、
  * 项目 Prompt 与同一套 TranslationBrief 构建器，不进入正式翻译/审校/采纳流水线。
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { runAgentStructured } from '../agents/runner.ts';
 import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
 import { parseAgentModel } from '../json.ts';
 import { sendApiError, sendJson } from '../middleware.ts';
 import { logError } from '../log.ts';
+import { summarizeTurnUsage } from '../agents/usage.ts';
 import { getDocumentProjectStore } from './projectStore.ts';
 import { buildTranslationBrief } from './translationBrief.ts';
 import { buildUserPrompt, parseTranslations } from './translationPrompt.ts';
@@ -39,6 +40,10 @@ function ensureSchema(db: any): void {
       model_a_json TEXT NOT NULL,
       model_b_json TEXT NOT NULL,
       model_c_json TEXT,
+      comparison_started_at TEXT,
+      comparison_finished_at TEXT,
+      comparison_duration_ms INTEGER,
+      concurrency INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_document_comparisons_created
@@ -47,6 +52,10 @@ function ensureSchema(db: any): void {
   // 兼容早期双模型记录库：升级时增加可空 C 列，旧记录仍按双模型展示。
   const columns = new Set((db.prepare('PRAGMA table_info(document_translation_comparisons)').all() as Array<{ name: string }>).map((item) => item.name));
   if (!columns.has('model_c_json')) db.exec('ALTER TABLE document_translation_comparisons ADD COLUMN model_c_json TEXT');
+  if (!columns.has('comparison_started_at')) db.exec('ALTER TABLE document_translation_comparisons ADD COLUMN comparison_started_at TEXT');
+  if (!columns.has('comparison_finished_at')) db.exec('ALTER TABLE document_translation_comparisons ADD COLUMN comparison_finished_at TEXT');
+  if (!columns.has('comparison_duration_ms')) db.exec('ALTER TABLE document_translation_comparisons ADD COLUMN comparison_duration_ms INTEGER');
+  if (!columns.has('concurrency')) db.exec('ALTER TABLE document_translation_comparisons ADD COLUMN concurrency INTEGER NOT NULL DEFAULT 0');
 }
 
 function publicRecord(row: any): any {
@@ -62,6 +71,10 @@ function publicRecord(row: any): any {
     source: JSON.parse(row.source_json),
     contextHash: row.context_hash,
     contextChars: row.context_chars,
+    startedAt: row.comparison_started_at,
+    finishedAt: row.comparison_finished_at,
+    durationMs: row.comparison_duration_ms,
+    concurrency: row.concurrency || 0,
     modelA: JSON.parse(row.model_a_json),
     modelB: JSON.parse(row.model_b_json),
     modelC: row.model_c_json ? JSON.parse(row.model_c_json) : null,
@@ -105,9 +118,8 @@ async function translateForModel(input: {
     brief?.contextGraph ?? null, brief) + buildCanonicalMarkerReminder(source, protections);
   const systemPrompt = [
     applyRunLanguageDirection(prompt.systemPrompt || '', context.run),
-    run.translationMode === 'literary' ? LITERARY_TRANSLATION_CONTRACT : '',
-    MANDATORY_TRANSLATION_CONTRACT,
-  ].filter(Boolean).join('\\n\\n');
+    run.translationMode === 'literary' ? LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT,
+  ].filter(Boolean).join('\n\n');
   const requestId = comparisonId + ':' + slot;
   const sessionScope = buildDocumentBatchSessionScope({
     projectId: project.projectId,
@@ -117,8 +129,15 @@ async function translateForModel(input: {
     batchIndex: 0,
     translationMode: run.translationMode,
   });
+  const startedAt = Date.now();
+  const startedAtIso = new Date(startedAt).toISOString();
   const result = await runAgentStructured(agent, userPrompt, systemPrompt, TRANSLATION_SCHEMA,
-    requestId, sessionScope, profile);
+    requestId, sessionScope, profile, {
+      // 每个模型比较调用都必须独立创建一次性会话；禁止恢复/持久化其它比较或正式 Run 的会话。
+      persistSession: false,
+    });
+  const finishedAt = Date.now();
+  const usageSummary = summarizeTurnUsage(result.usage);
   const parsed = parseTranslations(result.result, new Set(items.map((item) => item.id)));
   const translations: Record<string, string> = {};
   const rejected: string[] = [];
@@ -142,12 +161,35 @@ async function translateForModel(input: {
     rejectedCanonicalMarkerSegmentIds: rejected,
     diagnostics: parsed.diagnostics,
     usage: result.usage || null,
+    usageSummary,
+    modelCallCount: 1,
+    agentTurns: result.usage?.numTurns ?? null,
+    retryCount: 0,
+    durationMs: Math.max(0, finishedAt - startedAt),
+    startedAt: startedAtIso,
+    finishedAt: new Date(finishedAt).toISOString(),
+    requestId,
+    sessionScope,
+    sessionId: result.sessionId || null,
+    sessionFresh: true,
+    sessionMode: choice.provider === 'workbuddy' ? 'fresh-non-persistent' : 'fresh-process',
+    promptMetrics: {
+      systemPromptChars: systemPrompt.length,
+      userPromptChars: userPrompt.length,
+      schemaChars: JSON.stringify(TRANSLATION_SCHEMA).length,
+      sourceChars: items.reduce((sum, item) => sum + String(item.text || '').length, 0),
+      precedingSegmentCount: preceding.length,
+      contextChars: brief?.contextChars || 0,
+      fingerprint: createHash('sha256').update(systemPrompt).update('\0').update(userPrompt).update('\0').update(JSON.stringify(TRANSLATION_SCHEMA)).digest('hex').slice(0, 16),
+    },
     error: null,
-    finishedAt: new Date().toISOString(),
   };
 }
 
 async function runComparison(projectId: string, comparisonId: string, choices: ModelChoice[], items: any[], preceding: any[], sourceRevisionId: string, prompt: any, memoryResult: any, language: { sourceLang: string; targetLang: string; translationMode: string }, db: any): Promise<void> {
+  const comparisonStartedAt = Date.now();
+  db.prepare('UPDATE document_translation_comparisons SET comparison_started_at = ?, concurrency = ? WHERE comparison_id = ?')
+    .run(new Date(comparisonStartedAt).toISOString(), choices.length, comparisonId);
   const store = getDocumentProjectStore();
   const { project } = store.getProjectContext(projectId);
   const record = readRecord(db, comparisonId);
@@ -203,6 +245,10 @@ async function runComparison(projectId: string, comparisonId: string, choices: M
       if (current.status === 'pending') updateResult(db, comparisonId, key, { ...current, status: 'failed', error: message, finishedAt: new Date().toISOString() });
     }
     logError('document-comparison', comparisonId + ' · ' + message);
+  } finally {
+    const finishedAt = Date.now();
+    db.prepare('UPDATE document_translation_comparisons SET comparison_finished_at = ?, comparison_duration_ms = ? WHERE comparison_id = ?')
+      .run(new Date(finishedAt).toISOString(), Math.max(0, finishedAt - comparisonStartedAt), comparisonId);
   }
 }
 
