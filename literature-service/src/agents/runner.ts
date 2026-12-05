@@ -207,10 +207,14 @@ export async function runAgentStructured(
     sessionId?: string;
     persistSession?: boolean;
     onSessionId?: (sessionId: string) => void;
+    /** Caller already assembled and fingerprinted the exact final prompt sent to the provider. */
+    promptIsFinal?: boolean;
   } = {},
 ): Promise<AgentRunResult<Record<string, any> | any[]>> {
   const startedAt = Date.now();
-  const effective = taskProfile ? applyCodeBuddyTaskPrompt(prompt, systemPrompt, taskProfile) : { prompt, systemPrompt };
+  const effective = taskProfile && !options.promptIsFinal
+    ? applyCodeBuddyTaskPrompt(prompt, systemPrompt, taskProfile)
+    : { prompt, systemPrompt };
   const effectiveAgent = agent.provider === 'workbuddy' && taskProfile?.model && taskProfile.model.toLowerCase() !== 'auto'
     ? { ...agent, model: taskProfile.model }
     : agent;
