@@ -20,7 +20,7 @@ import { buildCanonicalMarkerReminder, buildCanonicalTermProtections, describeCa
 
 type ThinkingMode = 'disabled' | 'adaptive' | 'enabled';
 type Effort = 'low' | 'medium' | 'high' | 'xhigh';
-type ModelChoice = { provider: 'workbuddy' | 'opencode'; model: string; thinkingMode: ThinkingMode; effort: Effort; systemPromptAppendix?: string; userPromptTemplate?: string };
+type ModelChoice = { provider: 'workbuddy' | 'opencode'; model: string; thinkingMode: ThinkingMode; effort: Effort; systemPromptOverride?: string; systemPromptAppendix?: string; userPromptTemplate?: string };
 type ComparisonContext = { req: Request; res: Response; method: string; pathParts: string[]; store: any; projectId: string };
 
 function ensureSchema(db: any): void {
@@ -118,7 +118,7 @@ async function translateForModel(input: {
   const userPrompt = buildUserPrompt(effectiveUserTemplate, items, context, preceding,
     brief?.contextGraph ?? null, brief) + buildCanonicalMarkerReminder(source, protections);
   const systemPrompt = [
-    applyRunLanguageDirection(prompt.systemPrompt || '', context.run),
+    applyRunLanguageDirection(choice.systemPromptOverride?.trim() || prompt.systemPrompt || '', context.run),
     choice.systemPromptAppendix?.trim(),
     // 文学质量指令来自 fanyi-extension；这里只保留非文学任务的服务端硬约束。
     run.translationMode === 'literary' ? LITERARY_RUNTIME_CONTRACT : MANDATORY_TRANSLATION_CONTRACT,
@@ -166,6 +166,8 @@ async function translateForModel(input: {
     thinkingMode: choice.thinkingMode,
     effort: choice.effort,
     promptOverrides: {
+      systemPromptOverride: choice.systemPromptOverride || '',
+      systemPromptOverride: choice.systemPromptOverride || '',
       systemPromptAppendix: choice.systemPromptAppendix || '',
       userPromptTemplate: choice.userPromptTemplate || '',
     },
@@ -308,6 +310,7 @@ export function normalizeComparisonModelChoices(input: unknown): ModelChoice[] |
     if (!['workbuddy', 'opencode'].includes(String(value.provider)) || typeof value.model !== 'string' || !value.model.trim()) return null;
     const thinkingMode = value.thinkingMode === undefined ? 'enabled' : value.thinkingMode;
     const effort = value.effort === undefined ? 'low' : value.effort;
+    const systemPromptOverride = typeof value.systemPromptOverride === 'string' ? value.systemPromptOverride.slice(0, 30000) : '';
     const systemPromptAppendix = typeof value.systemPromptAppendix === 'string' ? value.systemPromptAppendix.slice(0, 20000) : '';
     const userPromptTemplate = typeof value.userPromptTemplate === 'string' ? value.userPromptTemplate.slice(0, 30000) : '';
     if (!['disabled', 'adaptive', 'enabled'].includes(String(thinkingMode))) return null;
@@ -317,6 +320,7 @@ export function normalizeComparisonModelChoices(input: unknown): ModelChoice[] |
       model: value.model.trim().slice(0, 200),
       thinkingMode: thinkingMode as ThinkingMode,
       effort: effort as Effort,
+      systemPromptOverride,
       systemPromptAppendix,
       userPromptTemplate,
     });
