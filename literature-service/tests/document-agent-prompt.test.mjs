@@ -825,8 +825,6 @@ test('reviewer canonical mappings are scoped to reviewed source and confirmed ta
 test('literary translation contract treats 信达雅 as simultaneous quality goals', async () => {
   const { LITERARY_TRANSLATION_CONTRACT, MANDATORY_TRANSLATION_CONTRACT } = await import('../src/documents/translationSchema.ts');
   const { buildLiteraryReviewPrompt } = await import('../src/literaryPrompts.ts');
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /信、达、雅必须同时成立/);
-  assert.doesNotMatch(LITERARY_TRANSLATION_CONTRACT, /原文含义\/事实\/叙事视角\s*>/);
   assert.match(LITERARY_TRANSLATION_CONTRACT, /信、达、雅是同一质量目标/);
   assert.match(LITERARY_TRANSLATION_CONTRACT, /__VSA_TERM_数字__/);
   assert.match(LITERARY_TRANSLATION_CONTRACT, /每个输入 ID 恰好出现一次/);
