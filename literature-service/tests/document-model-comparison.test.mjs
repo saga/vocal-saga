@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeComparisonModelChoices } from '../src/documents/documentModelComparison.ts';
-import { LITERARY_TRANSLATION_CONTRACT } from '../src/documents/translationSchema.ts';
+import { LITERARY_TRANSLATION_CONTRACT, LITERARY_RUNTIME_CONTRACT } from '../src/documents/translationSchema.ts';
 
 test('two-model comparison remains supported and receives literary defaults', () => {
   const choices = normalizeComparisonModelChoices([
@@ -10,7 +10,7 @@ test('two-model comparison remains supported and receives literary defaults', ()
     { provider: 'workbuddy', model: 'glm-5.3-flash' },
   ]);
   assert.deepEqual(choices, [
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', thinkingMode: 'enabled', effort: 'low', systemPromptAppendix: '', userPromptTemplate: '' },
+    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', thinkingMode: 'enabled', effort: 'low', systemPromptOverride: '', systemPromptAppendix: '', userPromptTemplate: '' },
     { provider: 'workbuddy', model: 'glm-5.3-flash', thinkingMode: 'enabled', effort: 'low', systemPromptAppendix: '', userPromptTemplate: '' },
   ]);
 });
@@ -20,6 +20,7 @@ test('comparison preserves independently editable system and user prompt overrid
     { provider: 'workbuddy', model: 'model-a', systemPromptAppendix: '文学表达要求', userPromptTemplate: '请处理 {{CONTENT}}' },
     { provider: 'workbuddy', model: 'model-b', systemPromptAppendix: '简洁自然', userPromptTemplate: '' },
   ]);
+  assert.equal(choices?.[0]?.systemPromptOverride, '');
   assert.equal(choices?.[0]?.systemPromptAppendix, '文学表达要求');
   assert.equal(choices?.[0]?.userPromptTemplate, '请处理 {{CONTENT}}');
   assert.equal(choices?.[1]?.systemPromptAppendix, '简洁自然');
@@ -90,7 +91,10 @@ test('comparison applies per-model prompt overrides without replacing the mandat
   assert.match(source, /choice\.systemPromptAppendix\?\.trim\(\)/);
   assert.match(source, /choice\.userPromptTemplate\?\.trim\(\) \|\| prompt\.userPromptTemplate/);
   assert.match(source, /promptOverrides:\s*\{/);
-  assert.match(source, /LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT/);
+  assert.match(source, /LITERARY_RUNTIME_CONTRACT : MANDATORY_TRANSLATION_CONTRACT/);
+  assert.match(source, /choice\.systemPromptOverride\?\.trim\(\) \|\| prompt\.systemPrompt/);
+  assert.match(source, /effectivePromptSnapshot/);
+  assert.match(source, /promptIsFinal: true/);
 });
 
 test('comparison runs model calls concurrently and explicitly isolates every model session', () => {
@@ -107,6 +111,7 @@ test('comparison runs model calls concurrently and explicitly isolates every mod
 
 test('literary quality prompt is maintained by fanyi-extension; service does not duplicate it', () => {
   assert.equal(LITERARY_TRANSLATION_CONTRACT, '');
+  assert.match(LITERARY_RUNTIME_CONTRACT, /server-enforced/);
   const source = readFileSync(new URL('../src/documents/documentModelComparison.ts', import.meta.url), 'utf8');
-  assert.match(source, /run\.translationMode === 'literary' \? LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT/);
+  assert.match(source, /run\.translationMode === 'literary' \? LITERARY_RUNTIME_CONTRACT : MANDATORY_TRANSLATION_CONTRACT/);
 });
