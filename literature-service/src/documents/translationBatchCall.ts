@@ -185,9 +185,10 @@ function appendPromptAudit(
     sourceLang: context.run.sourceLang,
     targetLang: context.run.targetLang,
     promptRevisionId: context.run.promptRevisionId,
-    effectivePromptFingerprint: shortSha256(
-      systemPrompt + String.fromCharCode(0) + userPrompt + String.fromCharCode(0) + JSON.stringify(TRANSLATION_SCHEMA),
-    ),
+    effectivePromptFingerprint: createHash('sha256')
+      .update(systemPrompt).update(String.fromCharCode(0))
+      .update(userPrompt).update(String.fromCharCode(0))
+      .update(JSON.stringify(TRANSLATION_SCHEMA)).digest('hex'),
     taskPromptOverrides: {
       systemPromptAppendix: translationProfile.systemPromptAppendix,
       userPromptTemplate: translationProfile.userPromptTemplate,
