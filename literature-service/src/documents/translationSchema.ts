@@ -161,5 +161,7 @@ export const MANDATORY_TRANSLATION_CONTRACT = [
   '每一项包含 id 和 translated_text；每个输入 ID 必须恰好出现一次，不得改写 ID、合并片段或增加不存在的 ID。',
   '只翻译 text，不翻译结构元数据。没有把握时仍应尽量忠实翻译，不要输出解释、Markdown 或 HTML。',
   '不得无故漏掉源文中需要传达的普通内容；但人名地名、作品内专名、外语对白/引文、借词、术语、代码和作者有意保留的外语表达，应按语境保留或处理，不得为了“全部翻译”而机械替换。句首大写、短词和插入语也要结合语义判断，不能因其短或位于句首就漏译。',
-].join('\n');\n\n/** 送去翻译的单个条目，字段与 ProjectSegment 对齐，便于原样回填。 */
+].join('\n');
+
+/** 送去翻译的单个条目，字段与 ProjectSegment 对齐，便于原样回填。 */
 export type TranslationItem = { id: string; text: string; kind?: string; contextPath?: string; page?: number | null; level?: number | null; marker?: string | null };
