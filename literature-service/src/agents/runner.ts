@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { runOpenCode } from './opencode.ts';
 import { runWorkbuddy, runWorkbuddyJson, runWorkbuddyStructured } from './workbuddy.ts';
 import { parseJsonValue } from '../json.ts';
-import { pruneExtraProperties, validateStructuredOutput } from './schemaValidation.ts';
+import { normalizeToSchema, validateStructuredOutput } from './schemaValidation.ts';
 import { logError, logInfo } from '../log.ts';
 import { formatTurnUsageLog, type TurnUsage } from './usage.ts';
 import { summarizePromptCacheInput } from './promptCacheTelemetry.ts';
@@ -213,7 +213,7 @@ export async function runAgentStructured(
     onSessionId?: (sessionId: string) => void;
     /** Caller already assembled and fingerprinted the exact final prompt sent to the provider. */
     promptIsFinal?: boolean;
-    /** Drop provider-added keys not declared by the schema before validation. */
+    /** Coerce provider shape drift and drop undeclared keys before validation. */
     sanitizeExtras?: boolean;
   } = {},
 ): Promise<AgentRunResult<Record<string, any> | any[]>> {
@@ -244,7 +244,10 @@ export async function runAgentStructured(
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
-    const validatedResult = options.sanitizeExtras ? pruneExtraProperties(result, schema) : result;
+    const validatedResult = options.sanitizeExtras ? normalizeToSchema(result, schema) : result;
+    if (options.sanitizeExtras && JSON.stringify(validatedResult) !== JSON.stringify(result)) {
+      logInfo('agent', '结构化输出已按 Schema 纠正形状 · request=' + String(requestId).slice(0, 40));
+    }
     validateStructuredOutput(validatedResult, schema, '结构化模型输出');
     logModelSuccess(effectiveAgent, validatedResult, requestId, sessionScope, startedAt, '结构化 JSON', usage, cacheRetention);
     return {

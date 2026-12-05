@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { pruneExtraProperties, validateStructuredOutput } from '../src/agents/schemaValidation.ts';
+import { normalizeToSchema, pruneExtraProperties, validateStructuredOutput } from '../src/agents/schemaValidation.ts';
 import {
   LITERARY_ANALYSIS_SCHEMA,
   buildLiteraryReviewSchema,
 } from '../src/literarySchemas.ts';
 import { normalizeAnalyzedEntities, normalizeAnalyzedRelationships } from '../src/literaryAnalysis.ts';
 import { ANALYSIS_SCHEMA } from '../src/documents/contextGraphSchema.ts';
-import { buildContextGraphWorkflowSchema } from '../src/documents/contextGraphWorkflow.ts';
+import { buildCompactStageSchema, buildContextGraphWorkflowSchema } from '../src/documents/contextGraphWorkflow.ts';
 import { TRANSLATION_SCHEMA } from '../src/documents/translationSchema.ts';
 
 test('translation schema preserves dynamic IDs while constraining each result and context delta', () => {
@@ -306,4 +306,85 @@ test('opt-in sanitizer drops provider-added nested keys but keeps required-field
     openQuestions: [],
   }, schema);
   assert.throws(() => validateStructuredOutput(missing, schema, 'Context Graph chapters'));
+});
+
+test('minimax-style object arrays and scalar arrays are coerced before validation', () => {
+  const styleSchema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'style');
+  const raw = {
+    bookSummary: '摘要',
+    narrativeStyle: '叙述',
+    styleRegister: '语域',
+    styleRhythm: '节奏',
+    styleDialogue: '对白',
+    styleDiction: '措辞',
+    styleRules: [
+      { rule: '保留法语借词', rationale: '保留社会阶层标记' },
+    ],
+    styleAvoid: [
+      { risk: '压成长句流水账', mitigation: '保留顿挫短句' },
+    ],
+    styleEvidence: Array.from({ length: 20 }, (_, index) => ({
+      dimension: 'narrativeStyle', segmentId: 's' + index, quote: '原文引文片段 ' + index, observation: '观察',
+    })),
+  };
+
+  const normalized = normalizeToSchema(raw, styleSchema);
+  assert.equal(normalized.styleRules[0], '保留法语借词（依据：保留社会阶层标记）');
+  assert.equal(normalized.styleAvoid[0], '压成长句流水账（建议：保留顿挫短句）');
+  assert.equal(normalized.styleEvidence.length, 20);
+  assert.doesNotThrow(() => validateStructuredOutput(normalized, styleSchema, 'Context Graph style'));
+
+  // 紧凑重试 schema 的 12 条上限也必须生效，避免再次因数组过长整轮失败。
+  const compact = normalizeToSchema(raw, buildCompactStageSchema(ANALYSIS_SCHEMA, 'style'));
+  assert.equal(compact.styleEvidence.length, 12);
+  assert.doesNotThrow(() => validateStructuredOutput(compact, buildCompactStageSchema(ANALYSIS_SCHEMA, 'style'), 'compact style'));
+});
+
+test('scalar-in-array and object-in-array drift is repaired for entities', () => {
+  const schema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'entities');
+  const raw = {
+    entities: [{
+      name: 'Balbec',
+      aliases: '',
+      kind: 'place',
+      significance: '海滨城镇',
+      suggestedTranslation: '巴尔贝克',
+      evidence: [{ segmentId: 's1', quote: 'Balbec' }],
+      attributeEvidence: [{
+        attribute: 'kind', value: 'place',
+        evidence: { segmentId: 's2', quote: 'in Balbec' },
+      }],
+    }],
+  };
+
+  const normalized = normalizeToSchema(raw, schema);
+  assert.deepEqual(normalized.entities[0].aliases, []);
+  assert.deepEqual(normalized.entities[0].attributeEvidence[0].evidence, [{ segmentId: 's2', quote: 'in Balbec' }]);
+  assert.doesNotThrow(() => validateStructuredOutput(normalized, schema, 'Context Graph entities'));
+
+  // 整字段漏写 aliases 要补空数组；schema 外的 kind 归入 other 保住实体。
+  const drifted = normalizeToSchema({
+    entities: [{
+      name: 'Dreyfus Affair', kind: 'event', significance: '历史事件',
+      suggestedTranslation: '德雷福斯事件', evidence: [{ segmentId: 's3', quote: 'Dreyfus Affair' }],
+    }],
+  }, schema);
+  assert.deepEqual(drifted.entities[0].aliases, []);
+  assert.equal(drifted.entities[0].kind, 'other');
+  assert.doesNotThrow(() => validateStructuredOutput(drifted, schema, 'Context Graph entities'));
+
+  // 缺少 required 字段不能被 sanitizer 补出来。
+  const missing = normalizeToSchema({ entities: [{ name: 'X', aliases: '', kind: 'place', significance: '', suggestedTranslation: '' }] }, schema);
+  assert.throws(() => validateStructuredOutput(missing, schema, 'Context Graph entities'));
+});
+
+test('openQuestions objects become strings instead of failing validation', () => {
+  const schema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'chapters');
+  const raw = {
+    chapterSummaries: [{ chapter: '第一章', summary: '摘要', evidence: [{ segmentId: 's1', quote: '原文' }] }],
+    openQuestions: [{ question: '某名称是否指同一人？' }],
+  };
+  const normalized = normalizeToSchema(raw, schema);
+  assert.equal(normalized.openQuestions[0], '某名称是否指同一人？');
+  assert.doesNotThrow(() => validateStructuredOutput(normalized, schema, 'Context Graph chapters'));
 });

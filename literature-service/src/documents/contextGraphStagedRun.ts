@@ -94,9 +94,11 @@ export async function runStagedWorkflow(input: {
     store: input.store, db, revisionId: input.revisionId, projectId: input.projectId, runId,
     prompt: input.prompt, agent: input.agent, taskProfile: input.taskProfile,
     sampleIds: input.sampleIds, samples: input.samples,
+    // 阶段调用直接用全书预处理的总预算。慢模型（如 minimax-m3.1-flash）在
+    // 40 人物/80k 字符样本上会超过固定的 5 分钟；再设小上限只会把整轮判死。
     stageTimeoutMs: Number.isFinite(stageTimeoutConfigured) && stageTimeoutConfigured > 0
       ? Math.min(ANALYSIS_TIMEOUT_MS, stageTimeoutConfigured)
-      : Math.min(ANALYSIS_TIMEOUT_MS, 5 * 60 * 1000),
+      : ANALYSIS_TIMEOUT_MS,
     stageSessionIds: new Map(),
     completedBefore: new Set<string>(Array.isArray(initialProgress.completedStages) ? initialProgress.completedStages : []),
     checkpointSourceRunId: (typeof initialProgress.resumedFromRunId === 'string' ? initialProgress.resumedFromRunId : '') || runId,

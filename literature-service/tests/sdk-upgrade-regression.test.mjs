@@ -54,3 +54,10 @@ test('any workflow stage retries with a compact schema on capture or validation 
   assert.match(source, /state\.completedBefore\.has\(stage\.id\)/);
   assert.match(source, /buildCompactRetrySuffix\(stage\.id\),\s*\n\s*buildCompactStageSchema\(ANALYSIS_SCHEMA, stage\.id\),\s*\n\s*'',\s*\n\s*false,/);
 });
+
+test('workflow stage timeout uses the full analysis budget', () => {
+  const source = readFileSync(new URL('../src/documents/contextGraphStagedRun.ts', import.meta.url), 'utf8');
+  assert.match(source, /: ANALYSIS_TIMEOUT_MS,/);
+  // 旧的固定 5 分钟上限会把慢模型（minimax-m3.1-flash）的人物阶段判死。
+  assert.doesNotMatch(source, /5 \* 60 \* 1000/);
+});
