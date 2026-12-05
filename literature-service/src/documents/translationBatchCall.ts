@@ -126,7 +126,7 @@ function prepareBatchRequest(
     context.run.translationMode === 'literary'
       ? LITERARY_TRANSLATION_CONTRACT
       : MANDATORY_TRANSLATION_CONTRACT,
-  ].filter(Boolean).join('\\n\\n');
+  ].filter(Boolean).join('\n\n');
   const sessionScope = buildDocumentBatchSessionScope({
     projectId: context.project.projectId,
     runId: context.run.runId,
