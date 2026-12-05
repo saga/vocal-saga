@@ -292,10 +292,14 @@ async function requestTranslation(
     if (turnUsage) {
       store.appendEvent(context.project.projectId, context.run.runId, 'model.usage', {
         stage: 'translate', batchIndex, requestId,
-        provider: agent.provider, model: effectiveModel, requestedModel: effectiveModel,
+        provider: agent.provider,
+        model: modelRun.providerReportedModels?.[modelRun.providerReportedModels.length - 1] || effectiveModel,
+        requestedModel: effectiveModel,
+        configuredModel: effectiveModel,
         baseAgentModel: agent.model || '<runtime-default>',
         taskProfileModel: translationProfile.model || '<inherit-base-agent-model>',
         modelResolutionSource: translationProfile.model ? 'task-profile-override' : 'base-agent-model',
+        modelSource: modelRun.providerReportedModels?.length ? 'provider-reported' : 'configured-request-unverified',
         providerReportedModels: modelRun.providerReportedModels || [],
         providerModelResolutionStatus: modelRun.providerReportedModels?.length
           ? (modelRun.providerReportedModels.includes(effectiveModel) ? 'matches-request' : 'provider-reported-different-model')
