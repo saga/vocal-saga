@@ -19,6 +19,11 @@ test('literary translation defaults to enabled thinking at low effort', () => {
   assert.deepEqual(codeBuddyThinkingOption(DEFAULT_CODEBUDDY_TASK_PROFILES.accuracyReview), { type: 'adaptive' });
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.thinkingMode, 'enabled');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.effort, 'low');
+  assert.deepEqual(
+    Object.values(DEFAULT_CODEBUDDY_TASK_PROFILES).map((profile) => profile.model),
+    Array(6).fill('hy4flash'),
+    'all Literature Service task defaults must match the extension model policy and must not silently fall back to GLM-5.3',
+  );
   // 防止缺省或非法配置意外关闭初译 Thinking。
   const normalizedEmpty = normalizeCodeBuddyTaskProfiles(undefined);
   assert.equal(normalizedEmpty.translation.thinkingMode, 'enabled');
