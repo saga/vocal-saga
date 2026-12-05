@@ -5,7 +5,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { runAgentStructured } from '../agents/runner.ts';
-import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
+import { applyCodeBuddyTaskPrompt, getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
 import { parseAgentModel } from '../json.ts';
 import { sendApiError, sendJson } from '../middleware.ts';
 import { logError } from '../log.ts';
@@ -13,7 +13,7 @@ import { summarizeTurnUsage } from '../agents/usage.ts';
 import { getDocumentProjectStore } from './projectStore.ts';
 import { buildTranslationBrief } from './translationBrief.ts';
 import { buildUserPrompt, parseTranslations } from './translationPrompt.ts';
-import { TRANSLATION_SCHEMA, LITERARY_TRANSLATION_CONTRACT, MANDATORY_TRANSLATION_CONTRACT } from './translationSchema.ts';
+import { TRANSLATION_SCHEMA, LITERARY_RUNTIME_CONTRACT, MANDATORY_TRANSLATION_CONTRACT } from './translationSchema.ts';
 import { applyRunLanguageDirection } from './languageMatch.ts';
 import { buildDocumentBatchSessionScope } from './translationConcurrency.ts';
 import { buildCanonicalMarkerReminder, buildCanonicalTermProtections, describeCanonicalMarkerMismatch, maskCanonicalTermText, restoreCanonicalTermMarkers } from './canonicalTermProtection.ts';
@@ -121,7 +121,7 @@ async function translateForModel(input: {
     applyRunLanguageDirection(prompt.systemPrompt || '', context.run),
     choice.systemPromptAppendix?.trim(),
     // 文学质量指令来自 fanyi-extension；这里只保留非文学任务的服务端硬约束。
-    run.translationMode === 'literary' ? LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT,
+    run.translationMode === 'literary' ? LITERARY_RUNTIME_CONTRACT : MANDATORY_TRANSLATION_CONTRACT,
   ].filter(Boolean).join('\n\n');
   const requestId = comparisonId + ':' + slot;
   const sessionScope = buildDocumentBatchSessionScope({
@@ -132,12 +132,21 @@ async function translateForModel(input: {
     batchIndex: 0,
     translationMode: run.translationMode,
   });
+  // 与正式翻译相同：先应用任务级覆盖，再把最终 Prompt 快照交给统一 Runner。
+  // 指纹、审计记录和 Provider 实际收到的内容因此严格一致。
+  const effectivePrompt = applyCodeBuddyTaskPrompt(userPrompt, systemPrompt, profile);
+  const effectiveSchema = JSON.stringify(TRANSLATION_SCHEMA);
+  const promptFingerprint = createHash('sha256')
+    .update(effectivePrompt.systemPrompt).update('\\0')
+    .update(effectivePrompt.prompt).update('\\0')
+    .update(effectiveSchema).digest('hex');
   const startedAt = Date.now();
   const startedAtIso = new Date(startedAt).toISOString();
-  const result = await runAgentStructured(agent, userPrompt, systemPrompt, TRANSLATION_SCHEMA,
+  const result = await runAgentStructured(agent, effectivePrompt.prompt, effectivePrompt.systemPrompt, TRANSLATION_SCHEMA,
     requestId, sessionScope, profile, {
       // 每个模型比较调用都必须独立创建一次性会话；禁止恢复/持久化其它比较或正式 Run 的会话。
       persistSession: false,
+      promptIsFinal: true,
     });
   const finishedAt = Date.now();
   const usageSummary = summarizeTurnUsage(result.usage);
@@ -182,8 +191,8 @@ async function translateForModel(input: {
     sessionFresh: true,
     sessionMode: choice.provider === 'workbuddy' ? 'fresh-non-persistent' : 'fresh-process',
     promptMetrics: {
-      systemPromptChars: systemPrompt.length,
-      userPromptChars: userPrompt.length,
+      systemPromptChars: effectivePrompt.systemPrompt.length,
+      userPromptChars: effectivePrompt.prompt.length,
       schemaChars: JSON.stringify(TRANSLATION_SCHEMA).length,
       sourceChars: items.reduce((sum, item) => sum + String(item.text || '').length, 0),
       precedingSegmentCount: preceding.length,
