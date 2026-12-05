@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { normalizeComparisonModelChoices } from '../src/documents/documentModelComparison.ts';
 
 test('two-model comparison remains supported and receives literary defaults', () => {
@@ -62,4 +63,22 @@ test('unsupported thinking modes, effort levels and providers are rejected', () 
     { provider: 'other', model: 'a' },
     { provider: 'workbuddy', model: 'b' },
   ]), null);
+});
+
+test('comparison runs model calls concurrently and explicitly isolates every model session', () => {
+  const source = readFileSync(new URL('../src/documents/documentModelComparison.ts', import.meta.url), 'utf8');
+  assert.match(source, /await Promise\.all\(choices\.map\(/);
+  assert.match(source, /persistSession:\s*false/);
+  assert.match(source, /sessionFresh:\s*true/);
+  assert.match(source, /sessionId:\s*result\.sessionId\s*\|\|\s*null/);
+  assert.match(source, /agentTurns:\s*result\.usage\?\.numTurns\s*\?\?\s*null/);
+  assert.match(source, /summarizeTurnUsage\(result\.usage\)/);
+  assert.match(source, /comparison_duration_ms/);
+  assert.match(source, /concurrency = \?/);
+});
+
+test('literary comparison uses one complete translation contract, matching production translation', () => {
+  const source = readFileSync(new URL('../src/documents/documentModelComparison.ts', import.meta.url), 'utf8');
+  assert.match(source, /run\.translationMode === 'literary' \? LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT/);
+  assert.doesNotMatch(source, /run\.translationMode === 'literary' \? LITERARY_TRANSLATION_CONTRACT : '',\s*MANDATORY_TRANSLATION_CONTRACT/);
 });
