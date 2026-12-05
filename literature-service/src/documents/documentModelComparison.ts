@@ -120,6 +120,7 @@ async function translateForModel(input: {
   const systemPrompt = [
     applyRunLanguageDirection(prompt.systemPrompt || '', context.run),
     choice.systemPromptAppendix?.trim(),
+    // 文学质量指令来自 fanyi-extension；这里只保留非文学任务的服务端硬约束。
     run.translationMode === 'literary' ? LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT,
   ].filter(Boolean).join('\n\n');
   const requestId = comparisonId + ':' + slot;
