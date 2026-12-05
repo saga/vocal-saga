@@ -144,12 +144,32 @@ async function translateForModel(input: {
     .update(effectiveSchema).digest('hex');
   const startedAt = Date.now();
   const startedAtIso = new Date(startedAt).toISOString();
-  const result = await runAgentStructured(agent, effectivePrompt.prompt, effectivePrompt.systemPrompt, TRANSLATION_SCHEMA,
-    requestId, sessionScope, profile, {
-      // 每个模型比较调用都必须独立创建一次性会话；禁止恢复/持久化其它比较或正式 Run 的会话。
-      persistSession: false,
-      promptIsFinal: true,
-    });
+  let result: Awaited<ReturnType<typeof runAgentStructured>>;
+  try {
+    result = await runAgentStructured(agent, effectivePrompt.prompt, effectivePrompt.systemPrompt, TRANSLATION_SCHEMA,
+      requestId, sessionScope, profile, {
+        // 每个模型比较调用都必须独立创建一次性会话；禁止恢复/持久化其它比较或正式 Run 的会话。
+        persistSession: false,
+        promptIsFinal: true,
+      });
+  } catch (error) {
+    // 即使 Provider 失败，也保留实际请求快照，避免历史失败记录无法复现。
+    if (error && typeof error === 'object') {
+      Object.assign(error, {
+        effectivePromptSnapshot: {
+          systemPrompt: effectivePrompt.systemPrompt,
+          userPrompt: effectivePrompt.prompt,
+          schema: TRANSLATION_SCHEMA,
+          fingerprint: promptFingerprint,
+          taskProfile: {
+            systemPromptAppendix: profile.systemPromptAppendix,
+            userPromptTemplate: profile.userPromptTemplate,
+          },
+        },
+      });
+    }
+    throw error;
+  }
   const finishedAt = Date.now();
   const usageSummary = summarizeTurnUsage(result.usage);
   const parsed = parseTranslations(result.result, new Set(items.map((item) => item.id)));
@@ -259,6 +279,7 @@ async function runComparison(projectId: string, comparisonId: string, choices: M
         provider: choice.provider, requestedModel: choice.model,
         thinkingMode: choice.thinkingMode, effort: choice.effort,
         promptOverrides: {
+          systemPromptOverride: choice.systemPromptOverride || '',
           systemPromptAppendix: choice.systemPromptAppendix || '',
           userPromptTemplate: choice.userPromptTemplate || '',
         },
@@ -281,6 +302,9 @@ async function runComparison(projectId: string, comparisonId: string, choices: M
           usage: null,
           usageSummary: null,
           finishedAt: new Date(failedAt).toISOString(),
+          effectivePromptSnapshot: error && typeof error === 'object'
+            ? (error as any).effectivePromptSnapshot || null
+            : null,
           error: error instanceof Error ? error.message : String(error),
         };
         updateResult(db, comparisonId, key, failed);
