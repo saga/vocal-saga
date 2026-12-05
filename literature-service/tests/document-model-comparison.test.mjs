@@ -6,12 +6,12 @@ import { LITERARY_TRANSLATION_CONTRACT, LITERARY_RUNTIME_CONTRACT } from '../src
 
 test('two-model comparison remains supported and receives literary defaults', () => {
   const choices = normalizeComparisonModelChoices([
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash' },
-    { provider: 'workbuddy', model: 'glm-5.3-flash' },
+    { provider: 'workbuddy', model: 'hy4flash' },
+    { provider: 'workbuddy', model: 'hy3' },
   ]);
   assert.deepEqual(choices, [
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', thinkingMode: 'enabled', effort: 'low', systemPromptOverride: '', systemPromptAppendix: '', userPromptTemplate: '' },
-    { provider: 'workbuddy', model: 'glm-5.3-flash', thinkingMode: 'enabled', effort: 'low', systemPromptAppendix: '', userPromptTemplate: '' },
+    { provider: 'workbuddy', model: 'hy4flash', thinkingMode: 'enabled', effort: 'low', systemPromptOverride: '', systemPromptAppendix: '', userPromptTemplate: '' },
+    { provider: 'workbuddy', model: 'hy3', thinkingMode: 'enabled', effort: 'low', systemPromptOverride: '', systemPromptAppendix: '', userPromptTemplate: '' },
   ]);
 });
 
@@ -29,8 +29,8 @@ test('comparison preserves independently editable system and user prompt overrid
 
 test('three-model comparison preserves each model thinking mode and effort independently', () => {
   const choices = normalizeComparisonModelChoices([
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', thinkingMode: 'enabled', effort: 'low' },
-    { provider: 'workbuddy', model: 'glm-5.3-flash', thinkingMode: 'adaptive', effort: 'medium' },
+    { provider: 'workbuddy', model: 'hy4flash', thinkingMode: 'enabled', effort: 'low' },
+    { provider: 'workbuddy', model: 'hy3', thinkingMode: 'adaptive', effort: 'medium' },
     { provider: 'workbuddy', model: 'hy3', thinkingMode: 'disabled', effort: 'high' },
   ]);
   assert.equal(choices?.length, 3);
@@ -43,24 +43,24 @@ test('three-model comparison preserves each model thinking mode and effort indep
 
 test('the same model can be compared with different reasoning settings', () => {
   const choices = normalizeComparisonModelChoices([
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', thinkingMode: 'enabled', effort: 'low' },
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', thinkingMode: 'enabled', effort: 'high' },
+    { provider: 'workbuddy', model: 'hy4flash', thinkingMode: 'enabled', effort: 'low' },
+    { provider: 'workbuddy', model: 'hy4flash', thinkingMode: 'enabled', effort: 'high' },
   ]);
   assert.equal(choices?.length, 2);
 });
 
 test('the same model can be compared under different prompt instructions', () => {
   const choices = normalizeComparisonModelChoices([
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', systemPromptAppendix: '忠实、克制' },
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', systemPromptAppendix: '更有文学节奏' },
+    { provider: 'workbuddy', model: 'hy4flash', systemPromptAppendix: '忠实、克制' },
+    { provider: 'workbuddy', model: 'hy4flash', systemPromptAppendix: '更有文学节奏' },
   ]);
   assert.equal(choices?.length, 2);
 });
 
 test('identical configurations and invalid model counts are rejected', () => {
   assert.equal(normalizeComparisonModelChoices([
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash' },
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash' },
+    { provider: 'workbuddy', model: 'hy4flash' },
+    { provider: 'workbuddy', model: 'hy4flash' },
   ]), null);
   assert.equal(normalizeComparisonModelChoices([{ provider: 'workbuddy', model: 'a' }]), null);
   assert.equal(normalizeComparisonModelChoices([
