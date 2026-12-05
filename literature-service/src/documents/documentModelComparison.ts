@@ -223,17 +223,32 @@ async function runComparison(projectId: string, comparisonId: string, choices: M
     await Promise.all(choices.map(async (choice, index) => {
       const slot = (['a', 'b', 'c'] as const)[index]!;
       const key = ('model_' + slot + '_json') as 'model_a_json' | 'model_b_json' | 'model_c_json';
+      const modelStartedAt = Date.now();
+      const modelStartedAtIso = new Date(modelStartedAt).toISOString();
       const pending = {
         provider: choice.provider, requestedModel: choice.model,
         thinkingMode: choice.thinkingMode, effort: choice.effort,
-        status: 'running', translations: {}, error: null, startedAt: new Date().toISOString(),
+        status: 'running', translations: {}, error: null, startedAt: modelStartedAtIso,
+        modelCallCount: 1, retryCount: 0, sessionFresh: true,
+        sessionMode: choice.provider === 'workbuddy' ? 'fresh-non-persistent' : 'fresh-process',
+        requestId: comparisonId + ':' + slot,
       };
       updateResult(db, comparisonId, key, pending);
       try {
         const result = await translateForModel({ ...base, choice, slot });
         updateResult(db, comparisonId, key, result);
       } catch (error) {
-        const failed = { ...pending, status: 'failed', error: error instanceof Error ? error.message : String(error), finishedAt: new Date().toISOString() };
+        const failedAt = Date.now();
+        const failed = {
+          ...pending,
+          status: 'failed',
+          durationMs: Math.max(0, failedAt - modelStartedAt),
+          agentTurns: null,
+          usage: null,
+          usageSummary: null,
+          finishedAt: new Date(failedAt).toISOString(),
+          error: error instanceof Error ? error.message : String(error),
+        };
         updateResult(db, comparisonId, key, failed);
         logError('document-comparison', comparisonId + ' ' + choice.provider + '/' + choice.model + ' · ' + failed.error);
       }
