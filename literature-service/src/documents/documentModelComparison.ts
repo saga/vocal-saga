@@ -119,6 +119,8 @@ async function translateForModel(input: {
     brief?.contextGraph ?? null, brief) + buildCanonicalMarkerReminder(source, protections);
   const systemPrompt = [
     applyRunLanguageDirection(choice.systemPromptOverride?.trim() || prompt.systemPrompt || '', context.run),
+    'CURRENT RUN LANGUAGE (server-enforced): source=' + String(run.sourceLang || 'auto') +
+      '; target=' + String(run.targetLang || 'zh') + '. Translate from the source language to the target language; if source=auto, identify it from the current source text.',
     choice.systemPromptAppendix?.trim(),
     // 文学质量指令来自 fanyi-extension；这里只保留非文学任务的服务端硬约束。
     run.translationMode === 'literary' ? LITERARY_RUNTIME_CONTRACT : MANDATORY_TRANSLATION_CONTRACT,
