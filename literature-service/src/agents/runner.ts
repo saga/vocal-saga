@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { runOpenCode } from './opencode.ts';
 import { runWorkbuddy, runWorkbuddyJson, runWorkbuddyStructured } from './workbuddy.ts';
 import { parseJsonValue } from '../json.ts';
@@ -50,9 +51,12 @@ function logModelStart(
   sessionScope: string | undefined, mode: string,
 ): void {
   const cacheInput = summarizePromptCacheInput(prompt, systemPrompt);
+  const effectivePromptFingerprint = createHash('sha256')
+    .update(systemPrompt).update('\\0').update(prompt).digest('hex').slice(0, 16);
   logInfo('model', describeTask(requestId, sessionScope) + ' · 开始 · request=' + requestId +
     ' · ' + agent.provider + '/' + (agent.model || '运行时默认模型') +
-    ' · 模式=' + mode + ' · 输入=' + cacheInput.userPromptChars.toLocaleString() +
+    ' · 模式=' + mode + ' · effectivePromptFingerprint=' + effectivePromptFingerprint +
+    ' · 输入=' + cacheInput.userPromptChars.toLocaleString() +
     ' 字符/' + cacheInput.userPromptBytes.toLocaleString() + ' bytes · 系统指令=' + cacheInput.systemPromptChars.toLocaleString() +
     ' 字符 · systemPromptFingerprint=' + cacheInput.systemPromptFingerprint +
     (isWorkflowManaged(sessionScope) ? ' · 工作流' : ''));
