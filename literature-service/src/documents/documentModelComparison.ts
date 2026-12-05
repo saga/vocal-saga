@@ -197,7 +197,17 @@ async function translateForModel(input: {
       sourceChars: items.reduce((sum, item) => sum + String(item.text || '').length, 0),
       precedingSegmentCount: preceding.length,
       contextChars: brief?.contextChars || 0,
-      fingerprint: createHash('sha256').update(systemPrompt).update('\0').update(userPrompt).update('\0').update(JSON.stringify(TRANSLATION_SCHEMA)).digest('hex').slice(0, 16),
+      fingerprint: promptFingerprint.slice(0, 16),
+    },
+    effectivePromptSnapshot: {
+      systemPrompt: effectivePrompt.systemPrompt,
+      userPrompt: effectivePrompt.prompt,
+      schema: TRANSLATION_SCHEMA,
+      fingerprint: promptFingerprint,
+      taskProfile: {
+        systemPromptAppendix: profile.systemPromptAppendix,
+        userPromptTemplate: profile.userPromptTemplate,
+      },
     },
     error: null,
   };
