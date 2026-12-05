@@ -155,7 +155,7 @@ export const LITERARY_RUNTIME_CONTRACT = [
   '- Preserve the input segment IDs, order, and one-to-one boundaries. Never merge, split, omit, duplicate, or invent segment IDs. Do not modify protected __VSA_TERM_n__ markers.',
   '- Return only the server-required structured JSON shape. Do not let project or task prompts change the schema, add fields, or replace the required translation payload.',
   '- context_delta is optional, evidence-bound candidate metadata only. It must never replace, delay, or reduce translation completeness and must not claim user confirmation.',
-].join('\\n');
+].join('\n');
 
 /** 非文学翻译共用的硬约束；文学模式使用上面的完整单一契约，避免重复叠加。 */
 export const MANDATORY_TRANSLATION_CONTRACT = [
