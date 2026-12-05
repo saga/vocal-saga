@@ -177,7 +177,10 @@ function appendPromptAudit(
     requestId,
     provider: agent.provider,
     model: effectiveModel,
-    requestedModel: agent.model || '<runtime-default>',
+    requestedModel: effectiveModel,
+    baseAgentModel: agent.model || '<runtime-default>',
+    taskProfileModel: translationProfile.model || '<inherit-base-agent-model>',
+    modelResolutionSource: translationProfile.model ? 'task-profile-override' : 'base-agent-model',
     thinkingMode: translationProfile.thinkingMode,
     effort: translationProfile.effort,
     fallbackModel: translationProfile.fallbackModel,
@@ -289,7 +292,14 @@ async function requestTranslation(
     if (turnUsage) {
       store.appendEvent(context.project.projectId, context.run.runId, 'model.usage', {
         stage: 'translate', batchIndex, requestId,
-        provider: agent.provider, model: effectiveModel, requestedModel: agent.model || '<runtime-default>',
+        provider: agent.provider, model: effectiveModel, requestedModel: effectiveModel,
+        baseAgentModel: agent.model || '<runtime-default>',
+        taskProfileModel: translationProfile.model || '<inherit-base-agent-model>',
+        modelResolutionSource: translationProfile.model ? 'task-profile-override' : 'base-agent-model',
+        providerReportedModels: modelRun.providerReportedModels || [],
+        providerModelResolutionStatus: modelRun.providerReportedModels?.length
+          ? (modelRun.providerReportedModels.includes(effectiveModel) ? 'matches-request' : 'provider-reported-different-model')
+          : 'not-reported-by-provider',
         thinkingMode: translationProfile.thinkingMode,
         effort: translationProfile.effort,
         fallbackModel: translationProfile.fallbackModel,
@@ -312,7 +322,11 @@ async function requestTranslation(
     });
     store.appendEvent(context.project.projectId, context.run.runId, 'model.call.failed', {
       stage: 'translate', batchIndex, requestId,
-      provider: agent.provider, model: effectiveModel, requestedModel: agent.model || '<runtime-default>',
+      provider: agent.provider, model: effectiveModel, requestedModel: effectiveModel,
+      baseAgentModel: agent.model || '<runtime-default>',
+      taskProfileModel: translationProfile.model || '<inherit-base-agent-model>',
+      modelResolutionSource: translationProfile.model ? 'task-profile-override' : 'base-agent-model',
+      providerModelResolutionStatus: 'not-available-request-failed',
       thinkingMode: translationProfile.thinkingMode,
       effort: translationProfile.effort,
       fallbackModel: translationProfile.fallbackModel,

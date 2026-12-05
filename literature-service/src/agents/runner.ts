@@ -112,6 +112,8 @@ export interface AgentRunResult<T> {
   sessionId?: string;
   /** Workbuddy 调用实际使用的 Provider prompt cache 档位。 */
   cacheRetention?: CodeBuddyPromptCacheRetention;
+  /** Provider 在消息元数据中报告的模型 ID；为空表示 SDK 没有提供可验证信息。 */
+  providerReportedModels?: string[];
 }
 
 /**
@@ -135,17 +137,19 @@ export async function runAgent(
   try {
     let output: string;
     let usage: TurnUsage | null = null;
+    let providerReportedModels: string[] = [];
     if (effectiveAgent.provider === 'workbuddy') {
       const r = await runWorkbuddy(effectiveAgent, effective.prompt, effective.systemPrompt, requestId, sessionScope, taskProfile);
       output = r.text;
       usage = r.usage;
+      providerReportedModels = r.providerReportedModels;
     } else if (effectiveAgent.provider === 'opencode') {
       output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, undefined, openCodeVariant(taskProfile));
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
     logModelSuccess(effectiveAgent, output, requestId, sessionScope, startedAt, '文本', usage);
-    return { result: output, usage };
+    return { result: output, usage, ...(providerReportedModels.length ? { providerReportedModels } : {}) };
   } catch (error) {
     logModelFailure(effectiveAgent, error, requestId, sessionScope, startedAt, '文本');
     throw error;
@@ -174,10 +178,12 @@ export async function runAgentJson(
   try {
     let parsed: Record<string, any>;
     let usage: TurnUsage | null = null;
+    let providerReportedModels: string[] = [];
     if (effectiveAgent.provider === 'workbuddy') {
       const r = await runWorkbuddyJson(effectiveAgent, effective.prompt, effective.systemPrompt, schema, requestId, sessionScope, taskProfile, options);
       parsed = r.parsed;
       usage = r.usage;
+      providerReportedModels = r.providerReportedModels;
     } else if (effectiveAgent.provider === 'opencode') {
       const output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, options.timeoutMs, openCodeVariant(taskProfile));
       const value = parseJsonValue(output, 'request=' + String(requestId).slice(0, 40));
@@ -188,7 +194,7 @@ export async function runAgentJson(
     }
     validateStructuredOutput(parsed, schema, 'JSON 对象模型输出');
     logModelSuccess(effectiveAgent, parsed, requestId, sessionScope, startedAt, 'JSON 对象', usage);
-    return { result: parsed, usage };
+    return { result: parsed, usage, ...(providerReportedModels.length ? { providerReportedModels } : {}) };
   } catch (error) {
     logModelFailure(effectiveAgent, error, requestId, sessionScope, startedAt, 'JSON 对象');
     throw error;
@@ -230,12 +236,14 @@ export async function runAgentStructured(
     let usage: TurnUsage | null = null;
     let sessionId: string | undefined;
     let cacheRetention: CodeBuddyPromptCacheRetention | undefined;
+    let providerReportedModels: string[] = [];
     if (effectiveAgent.provider === 'workbuddy') {
       const r = await runWorkbuddyStructured(effectiveAgent, effective.prompt, effective.systemPrompt, schema, requestId, sessionScope, taskProfile, options);
       result = r.parsed;
       usage = r.usage;
       sessionId = r.sessionId;
       cacheRetention = r.cacheRetention;
+      providerReportedModels = r.providerReportedModels;
     } else if (effectiveAgent.provider === 'opencode') {
       const output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, options.timeoutMs, openCodeVariant(taskProfile));
       const value = parseJsonValue(output, 'request=' + String(requestId).slice(0, 40));
@@ -253,6 +261,7 @@ export async function runAgentStructured(
     return {
       result: validatedResult, usage,
       ...(cacheRetention ? { cacheRetention } : {}),
+      ...(providerReportedModels.length ? { providerReportedModels } : {}),
       ...(sessionId ? { sessionId } : {}),
     };
   } catch (error) {

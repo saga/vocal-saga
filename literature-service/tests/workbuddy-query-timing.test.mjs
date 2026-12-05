@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeWorkbuddyQueryTiming } from '../src/agents/workbuddy.ts';
+import { extractProviderReportedModels, summarizeWorkbuddyQueryTiming } from '../src/agents/workbuddy.ts';
 
 test('summarizes SDK loading, query creation and model response timing', () => {
   const summary = summarizeWorkbuddyQueryTiming({
@@ -58,4 +58,19 @@ test('does not report negative phase durations when timestamps are inconsistent'
   assert.equal(summary.firstAssistantAfterQueryMs, null);
   assert.equal(summary.resultAfterQueryMs, null);
   assert.equal(summary.totalMs, 50);
+});
+
+
+test('extracts Provider-reported model IDs without confusing them with requested config', () => {
+  assert.deepEqual(extractProviderReportedModels({
+    type: 'assistant',
+    message: { model: 'minimax-m4' },
+  }), ['minimax-m4']);
+  assert.deepEqual(extractProviderReportedModels({
+    model: 'hy4flash',
+    message: { model: 'hy4flash' },
+    result: { model_id: 'hy4flash' },
+  }), ['hy4flash']);
+  assert.deepEqual(extractProviderReportedModels({ type: 'result', usage: {} }), []);
+  assert.deepEqual(extractProviderReportedModels(null), []);
 });

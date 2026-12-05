@@ -63,6 +63,20 @@ export interface WorkbuddyAgent {
   model: string;
 }
 
+/** Provider 报告的模型 ID；请求配置不能冒充实际执行模型。 */
+export function extractProviderReportedModels(message: unknown): string[] {
+  if (!message || typeof message !== 'object') return [];
+  const raw = message as Record<string, any>;
+  const candidates = [
+    raw.message?.model, raw.message?.model_id,
+    raw.model, raw.model_id,
+    raw.result?.model, raw.result?.model_id,
+  ];
+  return [...new Set(candidates
+    .filter((value): value is string => typeof value === 'string' && !!value.trim())
+    .map((value) => value.trim()))];
+}
+
 /**
  * 构造 CodeBuddy SDK 的调用选项：无 schema 时禁用工具、maxTurns=1；有 schema 时启用 StructuredOutput 工具
  * 并通过 json_schema 约束输出。canUseTool 仅允许 StructuredOutput，拒绝其余工具。
@@ -173,7 +187,7 @@ async function queryWorkbuddyRaw(
   timeoutMs = REQUEST_TIMEOUT_MS,
   onSessionId?: (sessionId: string) => void,
   contextWindow?: number,
-): Promise<{ text: string; structuredOutput: unknown; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention }> {
+): Promise<{ text: string; structuredOutput: unknown; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention; providerReportedModels: string[] }> {
   const startedAt = Date.now();
   const cacheRetention = resolveEnvCacheRetention(options.env);
   let effectiveOptions = options;
@@ -202,6 +216,7 @@ async function queryWorkbuddyRaw(
   let structuredOutput: unknown;
   let usage: TurnUsage | null = null;
   let sessionId: string | undefined;
+  const providerReportedModels: string[] = [];
   let messageCount = 0;
   let sdkReadyAt = 0;
   let queryCreateStartedAt = 0;
@@ -253,6 +268,9 @@ async function queryWorkbuddyRaw(
           if (next.done) break;
           const message = next.value;
           const raw: any = message && typeof message === 'object' ? message : {};
+          for (const reportedModel of extractProviderReportedModels(raw)) {
+            if (!providerReportedModels.includes(reportedModel)) providerReportedModels.push(reportedModel);
+          }
           messageCount += 1;
           if (!firstMessageAt) firstMessageAt = Date.now();
           // SDK 的 init 事件带着持久的 session_id，后续工作流阶段要靠它续聊。
@@ -298,7 +316,7 @@ async function queryWorkbuddyRaw(
 
     await Promise.race([consume, timeoutPromise]);
     if (timedOut) throw timeoutError();
-    return { text: text.trim(), structuredOutput, usage, cacheRetention, ...(sessionId ? { sessionId } : {}) };
+    return { text: text.trim(), structuredOutput, usage, cacheRetention, providerReportedModels, ...(sessionId ? { sessionId } : {}) };
   } catch (error) {
     if (timedOut) throw timeoutError();
     if (query) {
@@ -377,13 +395,13 @@ export async function runWorkbuddy(
   requestId = 'unknown',
   _sessionScope?: string,
   taskProfile?: CodeBuddyTaskProfile,
-): Promise<{ text: string; usage: TurnUsage | null }> {
+): Promise<{ text: string; usage: TurnUsage | null; providerReportedModels: string[] }> {
   const result = await queryWorkbuddyRaw(
     agent, prompt, systemPrompt, buildWorkbuddyOptions(agent, undefined, taskProfile), requestId,
     REQUEST_TIMEOUT_MS, undefined, taskProfile?.contextWindow,
   );
   if (!result.text) throw new Error('Workbuddy 已结束，但没有返回译文');
-  return { text: result.text, usage: result.usage };
+  return { text: result.text, usage: result.usage, providerReportedModels: result.providerReportedModels };
 }
 
 /**
@@ -427,7 +445,7 @@ export async function runWorkbuddyStructured(
     persistSession?: boolean;
     onSessionId?: (sessionId: string) => void;
   } = {},
-): Promise<{ parsed: Record<string, any> | any[]; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention }> {
+): Promise<{ parsed: Record<string, any> | any[]; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention; providerReportedModels: string[] }> {
   let result: { text: string; structuredOutput: unknown; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention };
   // 长任务（全书预处理）显式放宽上限；普通翻译批次沿用 REQUEST_TIMEOUT_MS。
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
@@ -448,6 +466,7 @@ export async function runWorkbuddyStructured(
     parsed: resolveWorkbuddyStructured(parsedValue, result.text, context),
     usage: result.usage,
     cacheRetention: result.cacheRetention,
+    providerReportedModels: result.providerReportedModels,
     ...(result.sessionId ? { sessionId: result.sessionId } : {}),
   };
 }
@@ -464,10 +483,10 @@ export async function runWorkbuddyJson(
   _sessionScope?: string,
   taskProfile?: CodeBuddyTaskProfile,
   options: { timeoutMs?: number } = {},
-): Promise<{ parsed: Record<string, any>; usage: TurnUsage | null }> {
+): Promise<{ parsed: Record<string, any>; usage: TurnUsage | null; providerReportedModels: string[] }> {
   const result = await runWorkbuddyStructured(agent, prompt, systemPrompt, schema, requestId, _sessionScope, taskProfile, options);
   if (!result.parsed || typeof result.parsed !== 'object' || Array.isArray(result.parsed)) {
     throw new Error('Workbuddy 返回内容不是预期 JSON 对象');
   }
-  return { parsed: result.parsed as Record<string, any>, usage: result.usage };
+  return { parsed: result.parsed as Record<string, any>, usage: result.usage, providerReportedModels: result.providerReportedModels };
 }
