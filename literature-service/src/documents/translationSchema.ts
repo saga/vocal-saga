@@ -149,7 +149,7 @@ export const LITERARY_TRANSLATION_CONTRACT = [
   '输出必须是符合结构化 Schema 的 JSON 对象，包含 translations 数组；每项包含原样 id 和 translated_text，每个输入 ID 恰好出现一次。文学模式可附带 Schema 允许的 context_delta，但它不能替代或影响译文。不得输出解释、Markdown、HTML 或 Schema 之外的字段。',
   'segments.text 中的 __VSA_TERM_数字__ 是服务端保护标记，必须逐字原样保留，不得翻译、删改、拆分或插入空格；服务端会在保存前恢复对应规范译名。',
   '普通内容不得无故漏译；作品专名、外语对白/引文、借词、术语和作者有意保留的外语表达按语境处理。混合语、造词、黑话和反复出现的借词不能仅凭词形猜义；证据不足时保留原词或采用稳定音译，不得强行解释。',
-].join('\\n');
+].join('\n');
 
 /** 非文学翻译共用的硬约束；文学模式使用上面的完整单一契约，避免重复叠加。 */
 export const MANDATORY_TRANSLATION_CONTRACT = [
@@ -161,5 +161,5 @@ export const MANDATORY_TRANSLATION_CONTRACT = [
   '每一项包含 id 和 translated_text；每个输入 ID 必须恰好出现一次，不得改写 ID、合并片段或增加不存在的 ID。',
   '只翻译 text，不翻译结构元数据。没有把握时仍应尽量忠实翻译，不要输出解释、Markdown 或 HTML。',
   '不得无故漏掉源文中需要传达的普通内容；但人名地名、作品内专名、外语对白/引文、借词、术语、代码和作者有意保留的外语表达，应按语境保留或处理，不得为了“全部翻译”而机械替换。句首大写、短词和插入语也要结合语义判断，不能因其短或位于句首就漏译。',
-].join('\\n');\n\n/** 送去翻译的单个条目，字段与 ProjectSegment 对齐，便于原样回填。 */
+].join('\n');\n\n/** 送去翻译的单个条目，字段与 ProjectSegment 对齐，便于原样回填。 */
 export type TranslationItem = { id: string; text: string; kind?: string; contextPath?: string; page?: number | null; level?: number | null; marker?: string | null };
