@@ -162,6 +162,7 @@ async function translateForModel(input: {
     diagnostics: parsed.diagnostics,
     usage: result.usage || null,
     usageSummary,
+    cacheRetention: result.cacheRetention || null,
     modelCallCount: 1,
     agentTurns: result.usage?.numTurns ?? null,
     retryCount: 0,
