@@ -9,9 +9,20 @@ test('two-model comparison remains supported and receives literary defaults', ()
     { provider: 'workbuddy', model: 'glm-5.3-flash' },
   ]);
   assert.deepEqual(choices, [
-    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', thinkingMode: 'enabled', effort: 'low' },
-    { provider: 'workbuddy', model: 'glm-5.3-flash', thinkingMode: 'enabled', effort: 'low' },
+    { provider: 'workbuddy', model: 'deepseek-v4.1-flash', thinkingMode: 'enabled', effort: 'low', systemPromptAppendix: '', userPromptTemplate: '' },
+    { provider: 'workbuddy', model: 'glm-5.3-flash', thinkingMode: 'enabled', effort: 'low', systemPromptAppendix: '', userPromptTemplate: '' },
   ]);
+});
+
+test('comparison preserves independently editable system and user prompt overrides', () => {
+  const choices = normalizeComparisonModelChoices([
+    { provider: 'workbuddy', model: 'model-a', systemPromptAppendix: '文学表达要求', userPromptTemplate: '请处理 {{CONTENT}}' },
+    { provider: 'workbuddy', model: 'model-b', systemPromptAppendix: '简洁自然', userPromptTemplate: '' },
+  ]);
+  assert.equal(choices?.[0]?.systemPromptAppendix, '文学表达要求');
+  assert.equal(choices?.[0]?.userPromptTemplate, '请处理 {{CONTENT}}');
+  assert.equal(choices?.[1]?.systemPromptAppendix, '简洁自然');
+  assert.equal(choices?.[1]?.userPromptTemplate, '');
 });
 
 test('three-model comparison preserves each model thinking mode and effort independently', () => {
@@ -63,6 +74,14 @@ test('unsupported thinking modes, effort levels and providers are rejected', () 
     { provider: 'other', model: 'a' },
     { provider: 'workbuddy', model: 'b' },
   ]), null);
+});
+
+test('comparison applies per-model prompt overrides without replacing the mandatory output contract', () => {
+  const source = readFileSync(new URL('../src/documents/documentModelComparison.ts', import.meta.url), 'utf8');
+  assert.match(source, /choice\.systemPromptAppendix\?\.trim\(\)/);
+  assert.match(source, /choice\.userPromptTemplate\?\.trim\(\) \|\| prompt\.userPromptTemplate/);
+  assert.match(source, /promptOverrides:\s*\{/);
+  assert.match(source, /LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT/);
 });
 
 test('comparison runs model calls concurrently and explicitly isolates every model session', () => {
