@@ -912,6 +912,16 @@ test('server runtime contract does not duplicate literary style guidance', () =>
 });
 
 
+test('translation audit fingerprints and sends the same task-expanded prompt snapshot', () => {
+  const batchSource = readFileSync(new URL('../src/documents/translationBatchCall.ts', import.meta.url), 'utf8');
+  const runnerSource = readFileSync(new URL('../src/agents/runner.ts', import.meta.url), 'utf8');
+  assert.match(batchSource, /applyCodeBuddyTaskPrompt\(userPrompt, systemPrompt, translationProfile\)/);
+  assert.match(batchSource, /effectivePromptFingerprint/);
+  assert.match(batchSource, /audit: \{ systemPrompt, userPrompt, schema: TRANSLATION_SCHEMA/);
+  assert.match(batchSource, /promptIsFinal: true/);
+  assert.match(runnerSource, /options\.promptIsFinal/);
+});
+
 test('translation prompt cache telemetry separates stable context from batch-varying payload without retaining text', () => {
   const context = {
     project: { title: '中文小说', format: 'epub' },
