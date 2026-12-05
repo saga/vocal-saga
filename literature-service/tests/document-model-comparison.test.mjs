@@ -17,10 +17,10 @@ test('two-model comparison remains supported and receives literary defaults', ()
 
 test('comparison preserves independently editable system and user prompt overrides', () => {
   const choices = normalizeComparisonModelChoices([
-    { provider: 'workbuddy', model: 'model-a', systemPromptAppendix: '文学表达要求', userPromptTemplate: '请处理 {{CONTENT}}' },
+    { provider: 'workbuddy', model: 'model-a', systemPromptOverride: 'A 独立完整 System Prompt', systemPromptAppendix: '文学表达要求', userPromptTemplate: '请处理 {{CONTENT}}' },
     { provider: 'workbuddy', model: 'model-b', systemPromptAppendix: '简洁自然', userPromptTemplate: '' },
   ]);
-  assert.equal(choices?.[0]?.systemPromptOverride, '');
+  assert.equal(choices?.[0]?.systemPromptOverride, 'A 独立完整 System Prompt');
   assert.equal(choices?.[0]?.systemPromptAppendix, '文学表达要求');
   assert.equal(choices?.[0]?.userPromptTemplate, '请处理 {{CONTENT}}');
   assert.equal(choices?.[1]?.systemPromptAppendix, '简洁自然');
@@ -53,6 +53,14 @@ test('the same model can be compared under different prompt instructions', () =>
   const choices = normalizeComparisonModelChoices([
     { provider: 'workbuddy', model: 'hy4flash', systemPromptAppendix: '忠实、克制' },
     { provider: 'workbuddy', model: 'hy4flash', systemPromptAppendix: '更有文学节奏' },
+  ]);
+  assert.equal(choices?.length, 2);
+});
+
+test('the same model can be compared with different complete System Prompts', () => {
+  const choices = normalizeComparisonModelChoices([
+    { provider: 'workbuddy', model: 'hy4flash', systemPromptOverride: '忠实、克制' },
+    { provider: 'workbuddy', model: 'hy4flash', systemPromptOverride: '更有文学节奏' },
   ]);
   assert.equal(choices?.length, 2);
 });
