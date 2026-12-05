@@ -52,7 +52,7 @@ function logModelStart(
 ): void {
   const cacheInput = summarizePromptCacheInput(prompt, systemPrompt);
   const effectivePromptFingerprint = createHash('sha256')
-    .update(systemPrompt).update('\\0').update(prompt).digest('hex').slice(0, 16);
+    .update(systemPrompt).update('\0').update(prompt).digest('hex').slice(0, 16);
   logInfo('model', describeTask(requestId, sessionScope) + ' · 开始 · request=' + requestId +
     ' · ' + agent.provider + '/' + (agent.model || '运行时默认模型') +
     ' · 模式=' + mode + ' · effectivePromptFingerprint=' + effectivePromptFingerprint +
