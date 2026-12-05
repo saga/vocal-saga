@@ -236,6 +236,10 @@ async function runComparison(projectId: string, comparisonId: string, choices: M
       const pending = {
         provider: choice.provider, requestedModel: choice.model,
         thinkingMode: choice.thinkingMode, effort: choice.effort,
+        promptOverrides: {
+          systemPromptAppendix: choice.systemPromptAppendix || '',
+          userPromptTemplate: choice.userPromptTemplate || '',
+        },
         status: 'running', translations: {}, error: null, startedAt: modelStartedAtIso,
         modelCallCount: 1, retryCount: 0, sessionFresh: true,
         sessionMode: choice.provider === 'workbuddy' ? 'fresh-non-persistent' : 'fresh-process',
@@ -354,6 +358,10 @@ export async function handleDocumentModelComparisonRoute(context: ComparisonCont
     const initial = (choice: ModelChoice) => ({
       provider: choice.provider, requestedModel: choice.model,
       thinkingMode: choice.thinkingMode, effort: choice.effort,
+      promptOverrides: {
+        systemPromptAppendix: choice.systemPromptAppendix || '',
+        userPromptTemplate: choice.userPromptTemplate || '',
+      },
       status: 'pending', translations: {}, error: null,
     });
     db.prepare(
