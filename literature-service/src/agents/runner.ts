@@ -80,12 +80,14 @@ function logModelSuccess(
   agent: AgentSpec, output: unknown, requestId: string, sessionScope: string | undefined,
   startedAt: number, mode: string, usage: TurnUsage | null = null,
   cacheRetention?: CodeBuddyPromptCacheRetention,
+  providerReportedModels?: string[],
 ): void {
   logInfo('model', describeTask(requestId, sessionScope) + ' · 完成 · request=' + requestId +
     ' · ' + agent.provider + '/' + (agent.model || '运行时默认模型') +
     ' · 耗时=' + ((Date.now() - startedAt) / 1000).toFixed(1) + 's · 输出=' + compactOutputSummary(output) +
     ' · ' + formatTurnUsageLog(usage) + ' · 模式=' + mode +
     (cacheRetention ? ' · cache=' + cacheRetention : '') +
+    ' · providerModel=' + (providerReportedModels?.length ? providerReportedModels.join(',') : '未回报') +
     (isWorkflowManaged(sessionScope) ? ' · 工作流' : ''));
 }
 
@@ -148,7 +150,7 @@ export async function runAgent(
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
-    logModelSuccess(effectiveAgent, output, requestId, sessionScope, startedAt, '文本', usage);
+    logModelSuccess(effectiveAgent, output, requestId, sessionScope, startedAt, '文本', usage, undefined, providerReportedModels);
     return { result: output, usage, ...(providerReportedModels.length ? { providerReportedModels } : {}) };
   } catch (error) {
     logModelFailure(effectiveAgent, error, requestId, sessionScope, startedAt, '文本');
@@ -193,7 +195,7 @@ export async function runAgentJson(
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
     validateStructuredOutput(parsed, schema, 'JSON 对象模型输出');
-    logModelSuccess(effectiveAgent, parsed, requestId, sessionScope, startedAt, 'JSON 对象', usage);
+    logModelSuccess(effectiveAgent, parsed, requestId, sessionScope, startedAt, 'JSON 对象', usage, undefined, providerReportedModels);
     return { result: parsed, usage, ...(providerReportedModels.length ? { providerReportedModels } : {}) };
   } catch (error) {
     logModelFailure(effectiveAgent, error, requestId, sessionScope, startedAt, 'JSON 对象');
@@ -257,7 +259,7 @@ export async function runAgentStructured(
       logInfo('agent', '结构化输出已按 Schema 纠正形状 · request=' + String(requestId).slice(0, 40));
     }
     validateStructuredOutput(validatedResult, schema, '结构化模型输出');
-    logModelSuccess(effectiveAgent, validatedResult, requestId, sessionScope, startedAt, '结构化 JSON', usage, cacheRetention);
+    logModelSuccess(effectiveAgent, validatedResult, requestId, sessionScope, startedAt, '结构化 JSON', usage, cacheRetention, providerReportedModels);
     return {
       result: validatedResult, usage,
       ...(cacheRetention ? { cacheRetention } : {}),

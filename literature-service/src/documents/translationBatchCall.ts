@@ -43,6 +43,29 @@ function shortSha256(value: string): string {
 }
 
 /** 一次批次请求在发出前就已确定的全部输入；后续阶段只读它，不再重新装配。 */
+function buildEffectiveRuntimeConfigSnapshot(
+  agent: ReturnType<typeof parseAgentModel>,
+  profile: ReturnType<typeof getCodeBuddyTaskProfile>,
+  effectiveModel: string,
+): { snapshot: Record<string, unknown>; fingerprint: string } {
+  const snapshot = {
+    provider: agent.provider,
+    requestedModel: effectiveModel,
+    baseAgentModel: agent.model || '<runtime-default>',
+    taskProfileModel: profile.model || '<inherit-base-agent-model>',
+    modelResolutionSource: profile.model ? 'task-profile-override' : 'base-agent-model',
+    fallbackModel: profile.fallbackModel || null,
+    thinkingMode: profile.thinkingMode,
+    effort: profile.effort,
+    contextWindow: profile.contextWindow ?? null,
+    promptCacheRetention: profile.promptCacheRetention || 'long',
+  };
+  return {
+    snapshot,
+    fingerprint: createHash('sha256').update(JSON.stringify(snapshot)).digest('hex'),
+  };
+}
+
 interface BatchRequest {
   agent: ReturnType<typeof parseAgentModel>;
   contextGraph: Record<string, unknown> | null;
@@ -170,6 +193,7 @@ function appendPromptAudit(
 ): void {
   const { agent, contextGraph, memory, termProtections, userPrompt, systemPrompt, sessionScope, translationProfile, effectiveModel, cacheSections } = request;
   const voiceContext = translationBrief?.voiceContext;
+  const runtimeConfig = buildEffectiveRuntimeConfigSnapshot(agent, translationProfile, effectiveModel);
   const count = (value: unknown) => Array.isArray(value) ? value.length : 0;
   store.appendEvent(context.project.projectId, context.run.runId, 'batch.prompt.ready', {
     stage: 'translate',
@@ -181,6 +205,8 @@ function appendPromptAudit(
     baseAgentModel: agent.model || '<runtime-default>',
     taskProfileModel: translationProfile.model || '<inherit-base-agent-model>',
     modelResolutionSource: translationProfile.model ? 'task-profile-override' : 'base-agent-model',
+    effectiveRuntimeConfig: runtimeConfig.snapshot,
+    effectiveRuntimeConfigFingerprint: runtimeConfig.fingerprint,
     thinkingMode: translationProfile.thinkingMode,
     effort: translationProfile.effort,
     fallbackModel: translationProfile.fallbackModel,
@@ -275,6 +301,7 @@ async function requestTranslation(
 ): Promise<unknown> {
   const { agent, userPrompt, systemPrompt, sessionScope, translationProfile, effectiveModel } = request;
   const isRetry = !/-a0$/.test(requestId);
+  const runtimeConfig = buildEffectiveRuntimeConfigSnapshot(agent, translationProfile, effectiveModel);
   try {
     const modelRun = await runAgentStructured(
       agent, userPrompt, systemPrompt, TRANSLATION_SCHEMA, requestId, sessionScope,
@@ -301,6 +328,8 @@ async function requestTranslation(
         modelResolutionSource: translationProfile.model ? 'task-profile-override' : 'base-agent-model',
         modelSource: modelRun.providerReportedModels?.length ? 'provider-reported' : 'configured-request-unverified',
         providerReportedModels: modelRun.providerReportedModels || [],
+        effectiveRuntimeConfig: runtimeConfig.snapshot,
+        effectiveRuntimeConfigFingerprint: runtimeConfig.fingerprint,
         providerModelResolutionStatus: modelRun.providerReportedModels?.length
           ? (modelRun.providerReportedModels.includes(effectiveModel) ? 'matches-request' : 'provider-reported-different-model')
           : 'not-reported-by-provider',
@@ -330,6 +359,8 @@ async function requestTranslation(
       baseAgentModel: agent.model || '<runtime-default>',
       taskProfileModel: translationProfile.model || '<inherit-base-agent-model>',
       modelResolutionSource: translationProfile.model ? 'task-profile-override' : 'base-agent-model',
+      effectiveRuntimeConfig: runtimeConfig.snapshot,
+      effectiveRuntimeConfigFingerprint: runtimeConfig.fingerprint,
       providerModelResolutionStatus: 'not-available-request-failed',
       thinkingMode: translationProfile.thinkingMode,
       effort: translationProfile.effort,
