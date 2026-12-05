@@ -167,7 +167,6 @@ async function translateForModel(input: {
     effort: choice.effort,
     promptOverrides: {
       systemPromptOverride: choice.systemPromptOverride || '',
-      systemPromptOverride: choice.systemPromptOverride || '',
       systemPromptAppendix: choice.systemPromptAppendix || '',
       userPromptTemplate: choice.userPromptTemplate || '',
     },
@@ -382,6 +381,7 @@ export async function handleDocumentModelComparisonRoute(context: ComparisonCont
       provider: choice.provider, requestedModel: choice.model,
       thinkingMode: choice.thinkingMode, effort: choice.effort,
       promptOverrides: {
+        systemPromptOverride: choice.systemPromptOverride || '',
         systemPromptAppendix: choice.systemPromptAppendix || '',
         userPromptTemplate: choice.userPromptTemplate || '',
       },
