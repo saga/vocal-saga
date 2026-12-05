@@ -122,7 +122,7 @@ function prepareBatchRequest(
   const systemPrompt = [
     // 项目 Prompt 是用户配置的作品级指导；运行时语言对仍是权威。
     applyRunLanguageDirection(context.prompt.systemPrompt || '', context.run),
-    // 文学模式使用一份完整契约，不再把相同的硬约束再叠加一遍。
+    // 文学质量指令由 fanyi-extension 提供并保存在项目 Prompt；服务端不再维护副本。
     context.run.translationMode === 'literary'
       ? LITERARY_TRANSLATION_CONTRACT
       : MANDATORY_TRANSLATION_CONTRACT,
