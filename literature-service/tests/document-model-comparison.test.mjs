@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeComparisonModelChoices } from '../src/documents/documentModelComparison.ts';
+import { LITERARY_TRANSLATION_CONTRACT } from '../src/documents/translationSchema.ts';
 
 test('two-model comparison remains supported and receives literary defaults', () => {
   const choices = normalizeComparisonModelChoices([
@@ -96,8 +97,8 @@ test('comparison runs model calls concurrently and explicitly isolates every mod
   assert.match(source, /concurrency = \?/);
 });
 
-test('literary comparison uses one complete translation contract, matching production translation', () => {
+test('literary quality prompt is maintained by fanyi-extension; service does not duplicate it', () => {
+  assert.equal(LITERARY_TRANSLATION_CONTRACT, '');
   const source = readFileSync(new URL('../src/documents/documentModelComparison.ts', import.meta.url), 'utf8');
   assert.match(source, /run\.translationMode === 'literary' \? LITERARY_TRANSLATION_CONTRACT : MANDATORY_TRANSLATION_CONTRACT/);
-  assert.doesNotMatch(source, /run\.translationMode === 'literary' \? LITERARY_TRANSLATION_CONTRACT : '',\s*MANDATORY_TRANSLATION_CONTRACT/);
 });
