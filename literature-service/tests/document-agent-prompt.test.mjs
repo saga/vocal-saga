@@ -847,8 +847,8 @@ test('literary translation contract treats 信达雅 as simultaneous quality goa
   assert.match(prompt.systemPrompt, /检查说话人\/听话人归属/);
   assert.doesNotMatch(prompt.systemPrompt, /准确性优先，文风其次/);
 
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /人称及单复数、指代对象、动作施事者和受事者/);
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /具体语义类型、攻击对象、文化指涉和语气力度/);
+  assert.match(LITERARY_TRANSLATION_CONTRACT, /人称、单复数、指代、施受事者/);
+  assert.match(LITERARY_TRANSLATION_CONTRACT, /原有语义类型、对象与力度/);
 
   const accuracyPrompt = buildLiteraryReviewPrompt({
     body: { target: 'zh', chapterTitle: 'Chapter 1' },
@@ -936,7 +936,7 @@ test('medium and strong literary review include short lines, dialogue and title-
 test('literary translation preserves uncertain invented slang instead of guessing from word shape', () => {
   assert.match(LITERARY_TRANSLATION_CONTRACT, /混合语、造词、黑话/);
   assert.match(LITERARY_TRANSLATION_CONTRACT, /证据不足时保留原词或采用稳定音译/);
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /不要为了消除外语残留而把未知黑话强行解释/);
+  assert.match(LITERARY_TRANSLATION_CONTRACT, /不能仅凭词形猜义/);
 });
 
 test('translation prompt cache telemetry separates stable context from batch-varying payload without retaining text', () => {
