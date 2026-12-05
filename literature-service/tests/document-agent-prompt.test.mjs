@@ -920,6 +920,7 @@ test('translation audit fingerprints and sends the same task-expanded prompt sna
   assert.match(batchSource, /audit: \{ systemPrompt, userPrompt, schema: TRANSLATION_SCHEMA/);
   assert.match(batchSource, /promptIsFinal: true/);
   assert.match(runnerSource, /options\.promptIsFinal/);
+  assert.match(runnerSource, /effectivePromptFingerprint/);
 });
 
 test('translation prompt cache telemetry separates stable context from batch-varying payload without retaining text', () => {
