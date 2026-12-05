@@ -102,6 +102,7 @@ test('comparison applies per-model prompt overrides without replacing the mandat
   assert.match(source, /LITERARY_RUNTIME_CONTRACT : MANDATORY_TRANSLATION_CONTRACT/);
   assert.match(source, /choice\.systemPromptOverride\?\.trim\(\) \|\| prompt\.systemPrompt/);
   assert.match(source, /effectivePromptSnapshot/);
+  assert.match(source, /effectivePromptSnapshot: error && typeof error === 'object'/);
   assert.match(source, /promptIsFinal: true/);
 });
 
