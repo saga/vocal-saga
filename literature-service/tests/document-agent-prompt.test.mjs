@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildBatches, buildStandaloneReviewContextGraph, buildStandaloneReviewMemory, buildStandaloneReviewVoiceContext, buildUserPrompt, chunkMissingTranslationItems, mergeConfirmedMemoryNameMappings } from '../src/documents/translationAgent.ts';
 import { buildCanonicalTermProtections, canonicalMarkerCountsMatch, maskCanonicalTermText, normalizeContextDeltaCanonicalTargets, protectCanonicalReviewSegments, restoreCanonicalMarkersDeep, restoreCanonicalTermMarkers } from '../src/documents/canonicalTermProtection.ts';
 import { normalizeDocumentTranslationStrategy } from '../src/documents/documentStrategy.ts';
