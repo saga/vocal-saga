@@ -29,14 +29,14 @@ import {
   type ContextGraphRunProgress,
 } from './contextGraphStore.ts';
 import {
+  buildCompactRetrySuffix,
   buildCompactStageSchema,
   buildContextGraphWorkflowPrompt,
   buildContextGraphWorkflowSchema,
-  CONTEXT_GRAPH_COMPACT_RETRY_SUFFIX,
-  CONTEXT_GRAPH_STAGE_SESSION_PARENT,
   CONTEXT_GRAPH_STAGE_WAVES,
   CONTEXT_GRAPH_WORKFLOW_STAGES,
   CONTEXT_GRAPH_WORKFLOW_VERSION,
+  isCompactRetryableFailure,
   isStructuredOutputCaptureFailure,
   type ContextGraphWorkflowStageId,
 } from './contextGraphWorkflow.ts';
@@ -199,18 +199,16 @@ function restoreStageCheckpoint(stage: WorkflowStage, state: StagedWorkflowState
 }
 
 /**
- * 阶段 Session 的查找顺序：本 Run 已开的槽位 → 恢复来源 Run 的槽位 → 父阶段的槽位。
- * 能续聊时复用父阶段 Session，避免重发整份样本。
+ * 阶段 Session 只在本阶段于恢复来源 Run 里真正完成过时复用。
+ * 失败阶段留下的 Session 可能包含畸形工具调用或紧凑重试的「少输出」上下文；
+ * 续聊会把这些污染带进新一轮，宁可重发样本也要开干净会话。
  */
 function resolveStageSessionId(stage: WorkflowStage, state: StagedWorkflowState): string {
   const { db, revisionId, checkpointSourceRunId, stageSessionIds } = state;
-  const parentStageId = CONTEXT_GRAPH_STAGE_SESSION_PARENT[stage.id];
-  return stageSessionIds.get(stage.id)
-    || safeText(getMeta(db, revisionId, stageSessionKey(stage.id, checkpointSourceRunId)), 500)
-    || (parentStageId
-      ? stageSessionIds.get(parentStageId)
-        || safeText(getMeta(db, revisionId, stageSessionKey(parentStageId, checkpointSourceRunId)), 500)
-      : '');
+  const inMemory = stageSessionIds.get(stage.id);
+  if (inMemory) return inMemory;
+  if (!state.completedBefore.has(stage.id)) return '';
+  return safeText(getMeta(db, revisionId, stageSessionKey(stage.id, checkpointSourceRunId)), 500);
 }
 
 /** 记住一个阶段 Session：内存、meta 与 run 级返回值三处同步，缺一处下次就无法续聊。 */
@@ -224,7 +222,7 @@ function rememberStageSession(
   if (stageId === 'style') state.workflowSessionId = sessionId;
 }
 
-/** 一次阶段模型调用：装 Prompt、发请求、校验返回字段；实体阶段额外有一次紧凑重试。 */
+/** 一次阶段模型调用：装 Prompt、发请求、校验返回字段；结构化输出失败时有一次紧凑重试。 */
 async function executeStageCall(
   stage: WorkflowStage,
   state: StagedWorkflowState,
@@ -237,7 +235,12 @@ async function executeStageCall(
   );
   const stageSchema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, stage.id);
   const stageStartedAt = Date.now();
-  const callStage = (callPrompt: string, callSchema: Record<string, unknown>, resumeSessionId: string) =>
+  const callStage = (
+    callPrompt: string,
+    callSchema: Record<string, unknown>,
+    resumeSessionId: string,
+    persistSessionId = true,
+  ) =>
     runAgentStructured(
       { provider: agent.provider, model: agent.model },
       callPrompt,
@@ -248,32 +251,45 @@ async function executeStageCall(
       taskProfile,
       {
         timeoutMs: stageTimeoutMs,
+        // hy4flash 会给嵌套对象附加 observation 等无关键；按阶段 schema 裁掉后再校验，
+        // 避免因为良性多余字段白白重跑一整轮阶段。
+        sanitizeExtras: true,
         ...(agent.provider === 'workbuddy' ? {
           persistSession: true,
           ...(resumeSessionId ? { sessionId: resumeSessionId } : {}),
-          onSessionId: (newSessionId: string) => rememberStageSession(stage.id, newSessionId, state),
+          ...(persistSessionId
+            ? { onSessionId: (newSessionId: string) => rememberStageSession(stage.id, newSessionId, state) }
+            : {}),
         } : {}),
       },
     );
 
   let stageRun;
+  let usedCompactRetry = false;
   try {
     stageRun = await callStage(stagePrompt, stageSchema, sessionId);
   } catch (error) {
     // 0.3.310 下 hy4flash 在全书规模输出上偶发把 StructuredOutput 参数写成 `{}`，
-    // CLI 耗尽重试后报 "No response received from model"。这是输出体积/格式问题，
-    // 不是 prompt/schema 语义错误：任一阶段命中都要用更小的集合上限重发一次。
-    if (!isStructuredOutputCaptureFailure(error)) throw error;
+    // CLI 耗尽重试后报 "No response received from model"；也可能捕获到结果但
+    // 字段不齐/条目超限（如 styleEvidence 漏掉 observation）。两类都是输出问题，
+    // 用更小的集合上限 + 显式 required 提醒重发一次；超时等错误不重试。
+    if (!isCompactRetryableFailure(error)) throw error;
     const message = error instanceof Error ? error.message : String(error);
-    logWarn('context-graph', '阶段 ' + stage.id + ' StructuredOutput 未捕获，启用紧凑重试 · run=' + runId.slice(0, 8) + ' · ' + message);
+    const reason = isStructuredOutputCaptureFailure(error)
+      ? 'structured-output-not-captured'
+      : 'schema-validation-failed';
+    // 紧凑重试会话带着「少输出条目」的临时上下文，不能覆盖正式阶段 Session；
+    // 否则下一轮会续聊它，产出被截断的章节/实体摘要。
+    usedCompactRetry = true;
+    logWarn('context-graph', '阶段 ' + stage.id + ' 结构化输出失败（' + reason + '），启用紧凑重试 · run=' + runId.slice(0, 8) + ' · ' + message);
     state.store.appendEvent(projectId, runId, 'context-graph.stage.retry', {
-      strategy: 'B', stage: stage.id, reason: 'structured-output-not-captured',
-      message: safeText(message, 300),
+      strategy: 'B', stage: stage.id, reason, message: safeText(message, 300),
     });
     stageRun = await callStage(
-      stagePrompt + '\n\n' + CONTEXT_GRAPH_COMPACT_RETRY_SUFFIX,
+      stagePrompt + '\n\n' + buildCompactRetrySuffix(stage.id),
       buildCompactStageSchema(ANALYSIS_SCHEMA, stage.id),
       '',
+      false,
     );
   }
   if (stageRun.usage) logInfo('context-graph', 'B 阶段 ' + stage.id + ' · ' + formatTurnUsageLog(stageRun.usage));
@@ -285,7 +301,7 @@ async function executeStageCall(
   if (missingFields.length) {
     throw new Error('Context Graph 工作流阶段 ' + stage.id + ' 缺少结构化字段：' + missingFields.join(', '));
   }
-  if (stageRun.sessionId && agent.provider === 'workbuddy') {
+  if (stageRun.sessionId && agent.provider === 'workbuddy' && !usedCompactRetry) {
     rememberStageSession(stage.id, stageRun.sessionId, state);
   }
   return { stageOutput, elapsedMs: Date.now() - stageStartedAt };

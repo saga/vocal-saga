@@ -37,12 +37,20 @@ test('context graph events record the effective task model, not the pool default
   assert.doesNotMatch(source, /model: agent\.model \|\| '<runtime-default>'/);
 });
 
-test('any workflow stage retries with a compact schema when StructuredOutput is not captured', () => {
+test('any workflow stage retries with a compact schema on capture or validation failure', () => {
   const source = readFileSync(new URL('../src/documents/contextGraphStagedRun.ts', import.meta.url), 'utf8');
-  assert.match(source, /if \(!isStructuredOutputCaptureFailure\(error\)\) throw error/);
+  assert.match(source, /if \(!isCompactRetryableFailure\(error\)\) throw error/);
   assert.match(source, /buildCompactStageSchema\(ANALYSIS_SCHEMA, stage\.id\)/);
-  assert.match(source, /CONTEXT_GRAPH_COMPACT_RETRY_SUFFIX/);
+  assert.match(source, /buildCompactRetrySuffix\(stage\.id\)/);
   assert.match(source, /context-graph\.stage\.retry/);
+  assert.match(source, /schema-validation-failed/);
+  assert.match(source, /sanitizeExtras: true/);
   // 紧凑重试必须开新会话，不能续用已经写入畸形工具调用的 Session。
-  assert.match(source, /stagePrompt \+ '\\n\\n' \+ CONTEXT_GRAPH_COMPACT_RETRY_SUFFIX/);
+  assert.match(source, /stagePrompt \+ '\\n\\n' \+ buildCompactRetrySuffix\(stage\.id\)/);
+  // 紧凑重试的临时 Session 也不能写回阶段槽位，否则下一轮会续聊并产出截断结果。
+  assert.match(source, /usedCompactRetry = true/);
+  assert.match(source, /agent\.provider === 'workbuddy' && !usedCompactRetry/);
+  // 失败阶段留下的 Session（尤其紧凑重试）不能作为下一轮的续聊起点。
+  assert.match(source, /state\.completedBefore\.has\(stage\.id\)/);
+  assert.match(source, /buildCompactRetrySuffix\(stage\.id\),\s*\n\s*buildCompactStageSchema\(ANALYSIS_SCHEMA, stage\.id\),\s*\n\s*'',\s*\n\s*false,/);
 });

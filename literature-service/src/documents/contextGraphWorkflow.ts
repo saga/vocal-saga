@@ -12,13 +12,40 @@ export const CONTEXT_GRAPH_WORKFLOW_VERSION = 'context-graph-workflow-v3-attribu
 /** 实体阶段单次输出上限；放在工作流模块避免与 schema/store 形成循环导入。 */
 export const CONTEXT_GRAPH_ENTITIES_MAX_ITEMS = 80;
 
-/** 阶段紧凑重试：首次 StructuredOutput 没捕获到结果时启用（实体/关系/章节都可能触发）。 */
+/** 阶段紧凑重试：结构化输出没捕获到，或没通过字段校验时启用。 */
 export const CONTEXT_GRAPH_ENTITIES_RETRY_MAX_ITEMS = 40;
-export const CONTEXT_GRAPH_ENTITIES_RETRY_SUFFIX = [
-  '上次结构化输出没有成功落盘，本次启用紧凑重试。',
-  '最多输出 ' + CONTEXT_GRAPH_ENTITIES_RETRY_MAX_ITEMS + ' 个最重要的条目；每条 evidence 最多 2 条，attributeEvidence 最多 2 条。',
-  '宁可少列条目，也不要输出过长或不完整的 JSON；超出上限的重要内容写入 openQuestions（如果本阶段 schema 允许）或 significance。',
-].join('\n');
+
+/** 各阶段紧凑重试的集合上限，与 buildCompactStageSchema 保持一致。 */
+const COMPACT_RETRY_CAPS: Record<ContextGraphWorkflowStageId, number> = {
+  style: 12,
+  characters: 80,
+  entities: CONTEXT_GRAPH_ENTITIES_RETRY_MAX_ITEMS,
+  relationships: CONTEXT_GRAPH_ENTITIES_RETRY_MAX_ITEMS,
+  chapters: 60,
+};
+
+/**
+ * 紧凑重试的增量指令。模型既可能漏掉 StructuredOutput 结果，也可能返回
+ * 字段不齐/条目过多的对象；两种失败都要靠更短的列表 + 显式的 required 提醒纠正。
+ */
+export function buildCompactRetrySuffix(stageId: ContextGraphWorkflowStageId): string {
+  const cap = COMPACT_RETRY_CAPS[stageId];
+  const coverage = stageId === 'chapters'
+    ? 'chapterSummaries 必须覆盖样本中可见的章节，不要返回空数组；样本确实没有可读章节时除外。'
+    : stageId === 'style'
+      ? 'styleEvidence 至少给出 1 条可核验证据；本阶段文本字段照常返回，证据少不代表字段可以留空。'
+      : '不要返回空数组；宁可少列低置信条目，也要保留样本中明确出现的主要对象。';
+  return [
+    '上次结构化输出没有成功落盘或未通过字段校验，本次启用紧凑重试。',
+    '最多输出 ' + cap + ' 个最重要的条目；每条 evidence 最多 2 条，attributeEvidence 最多 2 条。',
+    '每个对象必须包含 schema required 中的全部字段：styleEvidence 必须包含 dimension、segmentId、quote、observation，不得只给 dimension/segmentId/quote；人物/实体/关系/章节字段同样不得省略。',
+    'evidence 对象只能包含 segmentId 和 quote，不要附加 observation 等字段；openQuestions 的每一项必须是纯字符串，不能是对象。',
+    coverage,
+    '只压缩每条的论据数量，不要压缩本阶段要求的顶层字段内容；超出上限的重要内容写入 openQuestions（如果本阶段 schema 允许）或 significance。',
+  ].join('\n');
+}
+
+export const CONTEXT_GRAPH_ENTITIES_RETRY_SUFFIX = buildCompactRetrySuffix('entities');
 export const CONTEXT_GRAPH_COMPACT_RETRY_SUFFIX = CONTEXT_GRAPH_ENTITIES_RETRY_SUFFIX;
 
 /** 分阶段分析的阶段定义（id、展示名、说明）。数组顺序即波次内的默认执行顺序。 */
@@ -88,7 +115,8 @@ const STAGE_INSTRUCTIONS: Record<ContextGraphWorkflowStageId, string> = {
   style: [
     '只完成本阶段：bookSummary、narrativeStyle、styleRegister、styleRhythm、styleDialogue、styleDiction、styleRules、styleAvoid、styleEvidence。',
     '叙述声音、语域、节奏与句法、对白特征、措辞与词汇分别评估，但只填写样本中确实观察到、且对翻译有帮助的特征。某个维度证据不足、样本不具代表性或只能给出泛化描述时，允许返回空字符串；不要为了填满字段而推断作者意图、虚构风格标签或编造规则。',
-    '每个非空文风观察都应尽可能引用本次样本中可核验的 segmentId 和连续短引文。只有发现可复用、可执行且有原文证据支持的翻译规律时才输出 styleRules；没有就返回空数组。styleAvoid 同样允许为空，不得为了完整性臆造问题。',
+    '每个非空文风观察都应尽可能引用本次样本中可核验的 segmentId 和连续短引文。styleEvidence 的每一项都必须完整包含 dimension、segmentId、quote、observation 四个字段；observation 是该项证据支持的具体文风观察，不能省略，也不能只给引文。优先输出最能支撑结论的证据，最多 20 条。',
+    '只有发现可复用、可执行且有原文证据支持的翻译规律时才输出 styleRules；没有就返回空数组。styleAvoid 同样允许为空，不得为了完整性臆造问题。',
     '不要在本阶段生成人物、实体、关系或章节摘要。只返回本阶段 Schema 中定义的 JSON 字段。',
   ].join('\n'),
   characters: [
@@ -110,7 +138,7 @@ const STAGE_INSTRUCTIONS: Record<ContextGraphWorkflowStageId, string> = {
   ].join('\n'),
   chapters: [
     '只完成章节摘要和 openQuestions。chapter 必须与本次原文样本对应的章节标题完全匹配；摘要只概括可见证据，不得推测结局或使用未出现的后文信息。',
-    '章节摘要需要可核验的 evidence，且证据必须属于摘要对应章节。openQuestions 记录样本中的歧义、候选未能纳入的高频名称及需要人工确认的事项。只返回 chapterSummaries、openQuestions。',
+    '章节摘要需要可核验的 evidence，且证据必须属于摘要对应章节；每条 evidence 只允许 segmentId 和 quote，最多 8 条。openQuestions 是纯字符串数组，每一项只能是一句问题描述，不能是对象；记录样本中的歧义、候选未能纳入的高频名称及需要人工确认的事项。只返回 chapterSummaries、openQuestions。',
   ].join('\n'),
 };
 
@@ -222,10 +250,22 @@ export function buildCompactEntitiesSchema(analysisSchema: Record<string, any>):
   return buildCompactStageSchema(analysisSchema, 'entities');
 }
 
-/** 识别「CLI 没捕获到 StructuredOutput」这一类失败，用于触发紧凑重试。 */
+/** 识别「CLI 没捕获到 StructuredOutput」这一类失败。 */
 export function isStructuredOutputCaptureFailure(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /No response received from model|structured output not captured|StructuredOutput/i.test(message);
+}
+
+/**
+ * 两类失败都值得用紧凑 Schema 重试一次：
+ * 1. CLI 没捕获到 StructuredOutput；
+ * 2. 捕获到了但字段校验不过（条目超限、required 字段缺失等）。
+ * 超时/网络错误不走重试，避免翻倍等待。
+ */
+export function isCompactRetryableFailure(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return isStructuredOutputCaptureFailure(error) ||
+    /不符合 JSON Schema|must have required property|must NOT have (?:more than|additional properties)/i.test(message);
 }
 
 /** 兼容旧调用名。 */

@@ -8,6 +8,37 @@ const compiledSchemas = new Map<string, ValidateFunction>();
  * Workbuddy's structuredOutput and its text-JSON fallback must have identical guarantees;
  * OpenCode must also satisfy the contract even though its CLI path does not send json_schema.
  */
+/**
+ * Drop keys that the task schema does not declare before validation.
+ *
+ * Some providers add harmless extra keys to nested objects (observed: `observation`
+ * inside `chapterSummaries[].evidence[]`). Keeping them would fail `additionalProperties: false`
+ * and force a full stage retry. Required fields, types and bounds are still enforced by
+ * validateStructuredOutput; callers opt in explicitly so other tasks stay strict.
+ */
+export function pruneExtraProperties<T>(value: T, schema: Record<string, unknown>): T {
+  if (!value || typeof value !== 'object') return value;
+  if (schema.type === 'array' && Array.isArray(value)) {
+    const itemSchema = schema.items as Record<string, unknown> | undefined;
+    if (!itemSchema || typeof itemSchema !== 'object') return value;
+    return (value as unknown[]).map((item) => pruneExtraProperties(item, itemSchema)) as T;
+  }
+  if (schema.type === 'object' && !Array.isArray(value)) {
+    const properties = schema.properties as Record<string, unknown> | undefined;
+    if (!properties || typeof properties !== 'object') return value;
+    const pruned: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      if (!Object.prototype.hasOwnProperty.call(properties, key)) continue;
+      const childSchema = properties[key];
+      pruned[key] = childSchema && typeof childSchema === 'object'
+        ? pruneExtraProperties(child, childSchema as Record<string, unknown>)
+        : child;
+    }
+    return pruned as T;
+  }
+  return value;
+}
+
 export function validateStructuredOutput<T>(
   value: T,
   schema: Record<string, unknown>,

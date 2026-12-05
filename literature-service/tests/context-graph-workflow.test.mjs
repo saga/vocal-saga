@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 const {
   buildCompactEntitiesSchema,
+  buildCompactRetrySuffix,
   buildCompactStageSchema,
   buildContextGraphWorkflowPrompt,
   buildContextGraphWorkflowSchema,
@@ -13,6 +14,7 @@ const {
   CONTEXT_GRAPH_STAGE_WAVES,
   CONTEXT_GRAPH_WORKFLOW_STAGES,
   CONTEXT_GRAPH_WORKFLOW_VERSION,
+  isCompactRetryableFailure,
   isEntitiesStructuredOutputFailure,
 } = await import('../src/documents/contextGraphWorkflow.ts');
 const { ANALYSIS_SCHEMA, CONTEXT_GRAPH_ANALYSIS_VERSION } = await import('../src/documents/contextGraph.ts');
@@ -63,6 +65,8 @@ test('B style prompt records only evidence-backed observations and permits empty
   assert.match(prompt, /允许返回空字符串/);
   assert.match(prompt, /没有就返回空数组/);
   assert.match(prompt, /不要为了填满字段/);
+  assert.match(prompt, /styleEvidence 的每一项都必须完整包含 dimension、segmentId、quote、observation/);
+  assert.match(prompt, /不能省略/);
   assert.doesNotMatch(prompt, /必须分别填写/);
   assert.doesNotMatch(prompt, /styleRules 至少给出一条/);
 });
@@ -100,7 +104,7 @@ test('entity extraction caps output size so hy4flash can emit valid StructuredOu
   assert.match(prompt, /每条 evidence 最多 4 条/);
 });
 
-test('compact entity retry is smaller, isolated and only matches structured-output capture failures', () => {
+test('compact retry is smaller, isolated and covers capture plus schema-validation failures', () => {
   const compact = buildCompactEntitiesSchema(ANALYSIS_SCHEMA);
   assert.equal(compact.properties.entities.maxItems, 40);
   assert.equal(compact.properties.entities.items.properties.evidence.maxItems, 2);
@@ -116,9 +120,26 @@ test('compact entity retry is smaller, isolated and only matches structured-outp
   assert.equal(relationships.properties.relationships.items.properties.attributeEvidence.maxItems, 2);
   assert.equal(ANALYSIS_SCHEMA.properties.relationships.maxItems, 100);
 
+  const styleCompact = buildCompactStageSchema(ANALYSIS_SCHEMA, 'style');
+  assert.equal(styleCompact.properties.styleEvidence.maxItems, 12);
+  assert.equal(ANALYSIS_SCHEMA.properties.styleEvidence.maxItems, 40);
+  const styleSuffix = buildCompactRetrySuffix('style');
+  assert.match(styleSuffix, /最多输出 12 个最重要的条目/);
+  assert.match(styleSuffix, /styleEvidence 必须包含 dimension、segmentId、quote、observation/);
+  assert.match(styleSuffix, /evidence 对象只能包含 segmentId 和 quote/);
+  assert.match(styleSuffix, /openQuestions 的每一项必须是纯字符串/);
+  const chaptersSuffix = buildCompactRetrySuffix('chapters');
+  assert.match(chaptersSuffix, /chapterSummaries 必须覆盖样本中可见的章节，不要返回空数组/);
+  assert.doesNotMatch(chaptersSuffix, /宁可少列条目/);
+  assert.match(CONTEXT_GRAPH_ENTITIES_RETRY_SUFFIX, /最多输出 40 个最重要的条目/);
+
   assert.equal(isEntitiesStructuredOutputFailure(new Error('Workbuddy Agent SDK 调用失败：No response received from model')), true);
   assert.equal(isEntitiesStructuredOutputFailure(new Error('Structured output not captured after 4 retries')), true);
   assert.equal(isEntitiesStructuredOutputFailure(new Error('Workbuddy 调用超时（300s 内未返回）')), false);
+  assert.equal(isCompactRetryableFailure(new Error('结构化模型输出 不符合 JSON Schema：/styleEvidence must NOT have more than 40 items')), true);
+  assert.equal(isCompactRetryableFailure(new Error('结构化模型输出 不符合 JSON Schema：/styleEvidence/0 must have required property \'observation\'')), true);
+  assert.equal(isCompactRetryableFailure(new Error('结构化模型输出 不符合 JSON Schema：/evidence/0 must NOT have additional properties')), true);
+  assert.equal(isCompactRetryableFailure(new Error('Workbuddy 调用超时（300s 内未返回）')), false);
 });
 
 test('Context Graph prompts require independent evidence for every projected attribute', () => {
@@ -131,6 +152,9 @@ test('Context Graph prompts require independent evidence for every projected att
   assert.match(entities, /attributeEvidence/);
   assert.match(relationships, /description、voiceRule/);
   assert.match(relationships, /attributeEvidence/);
+  const chapters = buildContextGraphWorkflowPrompt('chapters', 'SAMPLED SOURCE TEXT', {}, false);
+  assert.match(chapters, /openQuestions 是纯字符串数组/);
+  assert.match(chapters, /每条 evidence 只允许 segmentId 和 quote，最多 8 条/);
   assert.ok(ANALYSIS_SCHEMA.properties.characters.items.properties.attributeEvidence);
   assert.ok(ANALYSIS_SCHEMA.properties.entities.items.properties.attributeEvidence);
   assert.ok(ANALYSIS_SCHEMA.properties.relationships.items.properties.attributeEvidence);

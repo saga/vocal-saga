@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { validateStructuredOutput } from '../src/agents/schemaValidation.ts';
+import { pruneExtraProperties, validateStructuredOutput } from '../src/agents/schemaValidation.ts';
 import {
   LITERARY_ANALYSIS_SCHEMA,
   buildLiteraryReviewSchema,
@@ -282,4 +282,28 @@ test('Context Graph full and staged schemas reject undeclared nested fields', ()
     ...emptyGraph,
     debug: true,
   }, ANALYSIS_SCHEMA, 'Context Graph'));
+});
+
+test('opt-in sanitizer drops provider-added nested keys but keeps required-field validation', () => {
+  const schema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'chapters');
+  const raw = {
+    chapterSummaries: [{
+      chapter: '第一章',
+      summary: '摘要',
+      evidence: [{ segmentId: 's1', quote: '原文', observation: '多余的键' }],
+    }],
+    openQuestions: ['待确认'],
+  };
+
+  const pruned = pruneExtraProperties(raw, schema);
+  assert.deepEqual(pruned.chapterSummaries[0].evidence[0], { segmentId: 's1', quote: '原文' });
+  assert.deepEqual(pruned.openQuestions, ['待确认']);
+  assert.doesNotThrow(() => validateStructuredOutput(pruned, schema, 'Context Graph chapters'));
+
+  // 仍然拒绝真正缺字段的输出；sanitizer 只删多余键，不补 required 字段。
+  const missing = pruneExtraProperties({
+    chapterSummaries: [{ chapter: '第一章', summary: '摘要', evidence: [{ segmentId: 's1' }] }],
+    openQuestions: [],
+  }, schema);
+  assert.throws(() => validateStructuredOutput(missing, schema, 'Context Graph chapters'));
 });

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { runOpenCode } from './opencode.ts';
 import { runWorkbuddy, runWorkbuddyJson, runWorkbuddyStructured } from './workbuddy.ts';
 import { parseJsonValue } from '../json.ts';
-import { validateStructuredOutput } from './schemaValidation.ts';
+import { pruneExtraProperties, validateStructuredOutput } from './schemaValidation.ts';
 import { logError, logInfo } from '../log.ts';
 import { formatTurnUsageLog, type TurnUsage } from './usage.ts';
 import { summarizePromptCacheInput } from './promptCacheTelemetry.ts';
@@ -213,6 +213,8 @@ export async function runAgentStructured(
     onSessionId?: (sessionId: string) => void;
     /** Caller already assembled and fingerprinted the exact final prompt sent to the provider. */
     promptIsFinal?: boolean;
+    /** Drop provider-added keys not declared by the schema before validation. */
+    sanitizeExtras?: boolean;
   } = {},
 ): Promise<AgentRunResult<Record<string, any> | any[]>> {
   const startedAt = Date.now();
@@ -242,10 +244,11 @@ export async function runAgentStructured(
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
-    validateStructuredOutput(result, schema, '结构化模型输出');
-    logModelSuccess(effectiveAgent, result, requestId, sessionScope, startedAt, '结构化 JSON', usage, cacheRetention);
+    const validatedResult = options.sanitizeExtras ? pruneExtraProperties(result, schema) : result;
+    validateStructuredOutput(validatedResult, schema, '结构化模型输出');
+    logModelSuccess(effectiveAgent, validatedResult, requestId, sessionScope, startedAt, '结构化 JSON', usage, cacheRetention);
     return {
-      result, usage,
+      result: validatedResult, usage,
       ...(cacheRetention ? { cacheRetention } : {}),
       ...(sessionId ? { sessionId } : {}),
     };
