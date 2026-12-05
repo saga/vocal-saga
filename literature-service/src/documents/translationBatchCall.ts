@@ -120,11 +120,13 @@ function prepareBatchRequest(
   const userPrompt = baseUserPrompt + canonicalMarkerReminder + batchOutputConstraint;
   if (!cacheSections) throw new Error('Translation prompt cache sections were not measured');
   const systemPrompt = [
-    // 项目 Prompt 是上一次生效的快照，语言行可能已经过期；运行时的语言对才是权威。
+    // 项目 Prompt 是用户配置的作品级指导；运行时语言对仍是权威。
     applyRunLanguageDirection(context.prompt.systemPrompt || '', context.run),
-    context.run.translationMode === 'literary' ? LITERARY_TRANSLATION_CONTRACT : '',
-    MANDATORY_TRANSLATION_CONTRACT,
-  ].filter(Boolean).join('\n\n');
+    // 文学模式使用一份完整契约，不再把相同的硬约束再叠加一遍。
+    context.run.translationMode === 'literary'
+      ? LITERARY_TRANSLATION_CONTRACT
+      : MANDATORY_TRANSLATION_CONTRACT,
+  ].filter(Boolean).join('\\n\\n');
   const sessionScope = buildDocumentBatchSessionScope({
     projectId: context.project.projectId,
     runId: context.run.runId,

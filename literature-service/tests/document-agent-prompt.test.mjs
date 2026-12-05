@@ -827,6 +827,11 @@ test('literary translation contract treats 信达雅 as simultaneous quality goa
   const { buildLiteraryReviewPrompt } = await import('../src/literaryPrompts.ts');
   assert.match(LITERARY_TRANSLATION_CONTRACT, /信、达、雅必须同时成立/);
   assert.doesNotMatch(LITERARY_TRANSLATION_CONTRACT, /原文含义\/事实\/叙事视角\s*>/);
+  assert.match(LITERARY_TRANSLATION_CONTRACT, /信、达、雅是同一质量目标/);
+  assert.match(LITERARY_TRANSLATION_CONTRACT, /__VSA_TERM_数字__/);
+  assert.match(LITERARY_TRANSLATION_CONTRACT, /每个输入 ID 恰好出现一次/);
+  assert.match(LITERARY_TRANSLATION_CONTRACT, /context_delta 是可选的辅助记忆观察/);
+  assert.doesNotMatch(LITERARY_TRANSLATION_CONTRACT, /准确性优先，文风其次/);
   assert.match(MANDATORY_TRANSLATION_CONTRACT, /不得无故漏掉源文/);
   assert.doesNotMatch(MANDATORY_TRANSLATION_CONTRACT, /不得原样保留源语言单词/);
 
