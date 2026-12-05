@@ -916,6 +916,7 @@ test('translation audit fingerprints and sends the same task-expanded prompt sna
   const batchSource = readFileSync(new URL('../src/documents/translationBatchCall.ts', import.meta.url), 'utf8');
   const runnerSource = readFileSync(new URL('../src/agents/runner.ts', import.meta.url), 'utf8');
   assert.match(batchSource, /applyCodeBuddyTaskPrompt\(userPrompt, systemPrompt, translationProfile\)/);
+  assert.match(batchSource, /LITERARY_RUNTIME_CONTRACT/);
   assert.match(batchSource, /effectivePromptFingerprint/);
   assert.match(batchSource, /audit: \{ systemPrompt, userPrompt, schema: TRANSLATION_SCHEMA/);
   assert.match(batchSource, /promptIsFinal: true/);
