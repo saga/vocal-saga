@@ -326,7 +326,7 @@ export function normalizeComparisonModelChoices(input: unknown): ModelChoice[] |
       userPromptTemplate,
     });
   }
-  const identities = choices.map((choice) => [choice.provider, choice.model, choice.thinkingMode, choice.effort, choice.systemPromptOverride, choice.systemPromptAppendix, choice.userPromptTemplate].join('|'));
+  const identities = choices.map((choice) => JSON.stringify([choice.provider, choice.model, choice.thinkingMode, choice.effort, choice.systemPromptOverride, choice.systemPromptAppendix, choice.userPromptTemplate]));
   return new Set(identities).size === identities.length ? choices : null;
 }
 
