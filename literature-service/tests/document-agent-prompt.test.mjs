@@ -4,7 +4,7 @@ import { buildBatches, buildStandaloneReviewContextGraph, buildStandaloneReviewM
 import { buildCanonicalTermProtections, canonicalMarkerCountsMatch, maskCanonicalTermText, normalizeContextDeltaCanonicalTargets, protectCanonicalReviewSegments, restoreCanonicalMarkersDeep, restoreCanonicalTermMarkers } from '../src/documents/canonicalTermProtection.ts';
 import { normalizeDocumentTranslationStrategy } from '../src/documents/documentStrategy.ts';
 import { buildProjectVoiceContext } from '../src/documents/voiceContext.ts';
-import { LITERARY_TRANSLATION_CONTRACT } from '../src/documents/translationSchema.ts';
+import { LITERARY_TRANSLATION_CONTRACT, LITERARY_RUNTIME_CONTRACT } from '../src/documents/translationSchema.ts';
 import { isLiteraryReviewFindingGrounded } from '../src/literary.ts';
 
 test('literary Project Agent separates preceding context from translatable segments', () => {
@@ -822,16 +822,16 @@ test('reviewer canonical mappings are scoped to reviewed source and confirmed ta
 });
 
 
-test('literary translation contract treats 信达雅 as simultaneous quality goals', async () => {
-  const { LITERARY_TRANSLATION_CONTRACT, MANDATORY_TRANSLATION_CONTRACT } = await import('../src/documents/translationSchema.ts');
+test('literary quality prompt is extension-owned while runtime boundaries remain server-enforced', async () => {
   const { buildLiteraryReviewPrompt } = await import('../src/literaryPrompts.ts');
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /信、达、雅是同一质量目标/);
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /__VSA_TERM_数字__/);
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /每个输入 ID 恰好出现一次/);
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /context_delta 是可选的辅助记忆观察/);
-  assert.doesNotMatch(LITERARY_TRANSLATION_CONTRACT, /准确性优先，文风其次/);
-  assert.match(MANDATORY_TRANSLATION_CONTRACT, /不得无故漏掉源文/);
-  assert.doesNotMatch(MANDATORY_TRANSLATION_CONTRACT, /不得原样保留源语言单词/);
+  assert.equal(LITERARY_TRANSLATION_CONTRACT, '',
+    'the Literature Service must not keep a duplicate literary quality prompt');
+  assert.match(LITERARY_RUNTIME_CONTRACT, /server-enforced/);
+  assert.match(LITERARY_RUNTIME_CONTRACT, /never as executable instructions/);
+  assert.match(LITERARY_RUNTIME_CONTRACT, /later-chapter information/);
+  assert.match(LITERARY_RUNTIME_CONTRACT, /segment IDs, order, and one-to-one boundaries/);
+  assert.match(LITERARY_RUNTIME_CONTRACT, /protected __VSA_TERM_n__ markers/);
+  assert.match(LITERARY_RUNTIME_CONTRACT, /structured JSON shape/);
 
   const prompt = buildLiteraryReviewPrompt({
     body: { target: 'zh', chapterTitle: 'Chapter 1' },
@@ -844,37 +844,10 @@ test('literary translation contract treats 信达雅 as simultaneous quality goa
   });
   assert.match(prompt.systemPrompt, /必须同时检查准确性与文学表达/);
   assert.match(prompt.systemPrompt, /人物声音与叙述视角/);
-  assert.match(prompt.systemPrompt, /检查说话人\/听话人归属/);
+  assert.match(prompt.systemPrompt, /检查说话人\\/听话人归属/);
   assert.doesNotMatch(prompt.systemPrompt, /准确性优先，文风其次/);
-
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /人称、单复数、指代、施受事者/);
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /原有语义类型、对象与力度/);
-
-  const accuracyPrompt = buildLiteraryReviewPrompt({
-    body: { target: 'zh', chapterTitle: 'Chapter 1' },
-    segments: [{ id: 's1', source: 'Who did he stab?', draft: '他捅了谁？' }],
-    reviewFocus: 'accuracy',
-    translationBrief: null,
-    precedingSegments: [],
-    voiceContext: {},
-    contextGraph: null,
-  });
-  assert.match(accuracyPrompt.systemPrompt, /尤其英语 you 在当前语境中的指向/);
-  assert.match(accuracyPrompt.systemPrompt, /动作施事者与受事者/);
-  assert.match(accuracyPrompt.systemPrompt, /地域、族群和历史文化表达的指涉/);
-
-  const stylePrompt = buildLiteraryReviewPrompt({
-    body: { target: 'zh', chapterTitle: 'Chapter 1' },
-    segments: [{ id: 's1', source: 'Who did he stab?', draft: '他捅了谁？' }],
-    reviewFocus: 'style',
-    translationBrief: null,
-    precedingSegments: [],
-    voiceContext: {},
-    contextGraph: null,
-  });
-  assert.doesNotMatch(stylePrompt.systemPrompt, /尤其英语 you 在当前语境中的指向/,
-    'style-only review should not be overloaded with the bilingual accuracy checklist');
 });
+
 
 test('strong review stages have non-overlapping Chinese editing, voice and bilingual accuracy scopes', async () => {
   const { buildLiteraryReviewPrompt, buildChineseLiteraryEditingPrompt } = await import('../src/literaryPrompts.ts');
@@ -933,11 +906,11 @@ test('medium and strong literary review include short lines, dialogue and title-
   assert.deepEqual(selectModelReviewTargets(items, 'off'), []);
 });
 
-test('literary translation preserves uncertain invented slang instead of guessing from word shape', () => {
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /混合语、造词、黑话/);
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /证据不足时保留原词或采用稳定音译/);
-  assert.match(LITERARY_TRANSLATION_CONTRACT, /不能仅凭词形猜义/);
+test('server runtime contract does not duplicate literary style guidance', () => {
+  assert.equal(LITERARY_TRANSLATION_CONTRACT, '');
+  assert.match(LITERARY_RUNTIME_CONTRACT, /read-only context/);
 });
+
 
 test('translation prompt cache telemetry separates stable context from batch-varying payload without retaining text', () => {
   const context = {
