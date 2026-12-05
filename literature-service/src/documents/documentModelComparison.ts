@@ -137,8 +137,8 @@ async function translateForModel(input: {
   const effectivePrompt = applyCodeBuddyTaskPrompt(userPrompt, systemPrompt, profile);
   const effectiveSchema = JSON.stringify(TRANSLATION_SCHEMA);
   const promptFingerprint = createHash('sha256')
-    .update(effectivePrompt.systemPrompt).update('\\0')
-    .update(effectivePrompt.prompt).update('\\0')
+    .update(effectivePrompt.systemPrompt).update('\0')
+    .update(effectivePrompt.prompt).update('\0')
     .update(effectiveSchema).digest('hex');
   const startedAt = Date.now();
   const startedAtIso = new Date(startedAt).toISOString();
