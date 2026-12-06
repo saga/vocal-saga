@@ -96,6 +96,7 @@ import {
   DS_BASE,
   NVIDIA_BASE,
   OPENROUTER_BASE,
+  GEMINI_BASE,
   DS_MODELS,
   resolveModel,
 } from './modelResolver';
@@ -1015,7 +1016,7 @@ ${pager}
       return c.json({ error: 'apiKey is required' }, 400);
     }
     const backendHint = clientKeyRoute
-      ? ['deepseek', 'openrouter', 'nvidia'].includes(clientProvider) ? clientProvider : ''
+      ? ['deepseek', 'openrouter', 'nvidia', 'gemini'].includes(clientProvider) ? clientProvider : ''
       : _backend;
     if (clientKeyRoute && !backendHint) {
       return c.json({ error: 'unsupported provider for client API key' }, 400);
@@ -1049,6 +1050,12 @@ ${pager}
       if (updated.user_id === undefined && !updated.user) {
         updated.user_id = 'vocal-saga';
       }
+    } else if (backend === 'gemini') {
+      // Gemini 的 OpenAI 兼容层不认 DeepSeek 的 thinking / xhigh 字段。
+      delete updated.thinking;
+      delete updated.user_id;
+      if (updated.reasoning_effort === 'xhigh') updated.reasoning_effort = 'high';
+      if (updated.temperature === undefined) updated.temperature = 0.2;
     }
 
     let targetUrl: string, headers: Record<string, string>;
@@ -1058,7 +1065,9 @@ ${pager}
       const clientBase = backend === 'nvidia' ? NVIDIA_BASE
         : backend === 'openrouter' ? OPENROUTER_BASE
         : DS_BASE;
-      targetUrl = `${clientBase}/v1/chat/completions`;
+      targetUrl = backend === 'gemini'
+        ? `${GEMINI_BASE}/chat/completions`
+        : `${clientBase}/v1/chat/completions`;
       headers = { Authorization: `Bearer ${clientApiKey}`, 'Content-Type': 'application/json' };
     } else if (backend === 'cloudflare') {
       if (!getCfAccountId() || !getCfApiToken()) {
@@ -1078,6 +1087,13 @@ ${pager}
       }
       targetUrl = `${OPENROUTER_BASE}/v1/chat/completions`;
       headers = { 'Authorization': `Bearer ${getOpenrouterApiKey()}`, 'Content-Type': 'application/json' };
+    } else if (backend === 'gemini') {
+      const geminiKey = getGeminiApiKey1() || getGeminiApiKey2();
+      if (!geminiKey) {
+        return c.json({ error: 'Gemini not configured' }, 500);
+      }
+      targetUrl = `${GEMINI_BASE}/chat/completions`;
+      headers = { 'Authorization': `Bearer ${geminiKey}`, 'Content-Type': 'application/json' };
     } else {
       if (!getDSApiKey()) {
         return c.json({ error: 'DeepSeek not configured' }, 500);

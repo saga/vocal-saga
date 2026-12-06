@@ -16,9 +16,11 @@ export const CF_BASE       = (): string => `https://api.cloudflare.com/client/v4
 export const DS_BASE         = 'https://api.deepseek.com';
 export const NVIDIA_BASE     = 'https://integrate.api.nvidia.com';
 export const OPENROUTER_BASE = 'https://openrouter.ai/api';
+export const GEMINI_BASE     = 'https://generativelanguage.googleapis.com/v1beta/openai';
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.1-flash-lite';
 
 export const DS_MODELS = new Set(['deepseek-v4-flash', 'deepseek-v4-pro']);
-const BACKENDS = new Set(['deepseek', 'cloudflare', 'nvidia', 'openrouter']);
+const BACKENDS = new Set(['deepseek', 'cloudflare', 'nvidia', 'openrouter', 'gemini']);
 
 /**
  * 根据 model 和 backendHint 确定后端和模型名。
@@ -33,8 +35,12 @@ export function resolveModel(model: string | undefined, backendHint: string | un
     if (backendHint === 'deepseek') {
       return { backend: 'deepseek', model: DS_MODELS.has(model ?? '') ? model! : 'deepseek-v4-flash' };
     }
+    if (backendHint === 'gemini') {
+      return { backend: 'gemini', model: model || GEMINI_DEFAULT_MODEL };
+    }
     return { backend: backendHint, model: model! };
   }
+  if (model && model.startsWith('gemini-')) return { backend: 'gemini', model };
   if (model && model.startsWith('nvidia/')) return { backend: 'nvidia', model };
   if (model && model.includes(':'))        return { backend: 'openrouter', model };
   if (model && model.includes('/'))        return { backend: 'cloudflare', model };

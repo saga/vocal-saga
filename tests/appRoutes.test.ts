@@ -222,6 +222,7 @@ describe('POST /api/v1/chat/completions backend config', () => {
     process.env.CLOUDFLARE_API_TOKEN = 'cf-token';
     process.env.NVIDIA_API_KEY = 'nv-token';
     process.env.OPENROUTER_API_KEY = 'or-token';
+    process.env.GEMINI_API_KEY = 'gm-token';
     globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
       id: 'chatcmpl-test',
       choices: [{ message: { content: 'ok' } }],
@@ -237,6 +238,7 @@ describe('POST /api/v1/chat/completions backend config', () => {
     delete process.env.CLOUDFLARE_API_TOKEN;
     delete process.env.NVIDIA_API_KEY;
     delete process.env.OPENROUTER_API_KEY;
+    delete process.env.GEMINI_API_KEY;
   });
 
   function chatReq(body: Record<string, unknown>): Request {
@@ -262,6 +264,29 @@ describe('POST /api/v1/chat/completions backend config', () => {
     const [url, init] = (globalThis.fetch as any).mock.calls[0];
     expect(url).toBe('https://integrate.api.nvidia.com/v1/chat/completions');
     expect(init.headers.Authorization).toBe('Bearer nv-token');
+  });
+
+  it('routes Gemini through the OpenAI-compatible endpoint with the server key', async () => {
+    const app = buildApp();
+    const res = await app.request(chatReq({ _backend: 'gemini', model: 'gemini-3.1-flash-lite' }));
+    expect(res.status).toBe(200);
+
+    const [url, init] = (globalThis.fetch as any).mock.calls[0];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    expect(init.headers.Authorization).toBe('Bearer gm-token');
+    const forwarded = JSON.parse(init.body);
+    expect(forwarded.thinking).toBeUndefined();
+    expect(forwarded.model).toBe('gemini-3.1-flash-lite');
+  });
+
+  it('auto-detects Gemini model names without a backend hint', async () => {
+    const app = buildApp();
+    const res = await app.request(chatReq({ model: 'gemini-3.8-flash' }));
+    expect(res.status).toBe(200);
+
+    const [url, init] = (globalThis.fetch as any).mock.calls[0];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    expect(init.headers.Authorization).toBe('Bearer gm-token');
   });
 
   it('client-key chat route uses the caller API key without AUTH_KEY', async () => {
@@ -295,6 +320,24 @@ describe('POST /api/v1/chat/completions backend config', () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'apiKey is required' });
     expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('client-key chat route supports Gemini without falling back to the server key', async () => {
+    const app = buildApp();
+    const res = await app.request(req('/api/client/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: 'hello' }],
+        model: 'gemini-3.8-flash',
+        provider: 'gemini',
+        apiKey: 'gm-client-owned',
+      }),
+    }));
+    expect(res.status).toBe(200);
+    const [url, init] = (globalThis.fetch as any).mock.calls[0];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    expect(init.headers.Authorization).toBe('Bearer gm-client-owned');
   });
 
   it('preserves JSON upstream errors and Retry-After on 429', async () => {
