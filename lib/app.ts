@@ -1002,24 +1002,30 @@ ${pager}
   });
 
   // ── POST /api/v1/chat/completions ─────────────────────
-  // 两条入口共用同一个代理处理器：
+  // 三条入口共用同一个代理处理器：
   // - /api/v1/chat/completions 由 Vocal Saga AUTH_KEY 鉴权，使用服务端 LLM Key；
   // - /api/client/chat/completions 使用调用方自带的 LLM Key（与网页翻译相同），
-  //   不发服务端 Key，也不需要 AUTH_KEY。只接受 OpenAI 兼容的 Provider。
-  const chatCompletions = async (c: Context) => {
+  //   不发服务端 Key，也不需要 AUTH_KEY。只接受 OpenAI 兼容的 Provider；
+  // - /api/chat/completions 沿用网页翻译的 provider + 服务端托管 Key，匿名但限流。
+  type ChatProxyMode = 'auth' | 'client-key' | 'translation-config';
+  const CLIENT_KEY_CHAT_PROVIDERS = ['deepseek', 'openrouter', 'nvidia', 'gemini'];
+  const TRANSLATION_CONFIG_CHAT_PROVIDERS = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'gemini'];
+  const chatCompletions = async (c: Context, mode: ChatProxyMode = 'auth') => {
     const body = await c.req.json().catch(() => ({} as any));
     const { stream, _backend } = body;
     const clientApiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
     const clientProvider = typeof body?.provider === 'string' ? body.provider.trim() : 'deepseek';
-    const clientKeyRoute = c.req.path === '/api/client/chat/completions';
+    const clientKeyRoute = mode === 'client-key';
+    const translationConfigRoute = mode === 'translation-config';
     if (clientKeyRoute && !clientApiKey) {
       return c.json({ error: 'apiKey is required' }, 400);
     }
-    const backendHint = clientKeyRoute
-      ? ['deepseek', 'openrouter', 'nvidia', 'gemini'].includes(clientProvider) ? clientProvider : ''
+    const allowedProviders = clientKeyRoute ? CLIENT_KEY_CHAT_PROVIDERS : TRANSLATION_CONFIG_CHAT_PROVIDERS;
+    const backendHint = clientKeyRoute || translationConfigRoute
+      ? allowedProviders.includes(clientProvider) ? clientProvider : ''
       : _backend;
-    if (clientKeyRoute && !backendHint) {
-      return c.json({ error: 'unsupported provider for client API key' }, 400);
+    if ((clientKeyRoute || translationConfigRoute) && !backendHint) {
+      return c.json({ error: `unsupported provider for ${clientKeyRoute ? 'client API key' : 'translation config'}` }, 400);
     }
     const resolved = resolveModel(body?.model, backendHint);
     if (resolved.error) {
@@ -1168,8 +1174,10 @@ ${pager}
       return c.json({ error: 'Upstream request failed', detail: (err as Error).message }, 502);
     }
   };
-  app.post('/api/v1/chat/completions', requireAuth, chatCompletions);
-  app.post('/api/client/chat/completions', chatCompletions);
+  app.post('/api/v1/chat/completions', requireAuth, (c) => chatCompletions(c, 'auth'));
+  app.post('/api/client/chat/completions', (c) => chatCompletions(c, 'client-key'));
+  // 与 /fanyi/page 同一套 provider 配置与服务端 Key，匿名但与公开翻译共用限流。
+  app.post('/api/chat/completions', publicTranslationRateLimit, (c) => chatCompletions(c, 'translation-config'));
 
   // ── GET /fanyi/page/check ────────────────────────────
   // 浏览器扩展代理：先查询服务端是否已有该 URL 的翻译缓存，

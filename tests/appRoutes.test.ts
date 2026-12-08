@@ -340,6 +340,38 @@ describe('POST /api/v1/chat/completions backend config', () => {
     expect(init.headers.Authorization).toBe('Bearer gm-client-owned');
   });
 
+  it('translation-config chat route uses the server key for Gemini without AUTH_KEY', async () => {
+    const app = buildApp();
+    const res = await app.request(req('/api/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: 'hello' }],
+        model: 'gemini-3.1-flash-lite',
+        provider: 'gemini',
+      }),
+    }));
+    expect(res.status).toBe(200);
+    const [url, init] = (globalThis.fetch as any).mock.calls[0];
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    expect(init.headers.Authorization).toBe('Bearer gm-token');
+  });
+
+  it('translation-config chat route rejects providers that cannot use the translation config', async () => {
+    const app = buildApp();
+    const res = await app.request(req('/api/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: 'hello' }],
+        provider: 'opencode',
+      }),
+    }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'unsupported provider for translation config' });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
   it('preserves JSON upstream errors and Retry-After on 429', async () => {
     globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
       error: { message: 'rate limited' },
