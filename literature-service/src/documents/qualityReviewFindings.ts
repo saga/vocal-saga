@@ -54,8 +54,10 @@ export function currentReviewFindings(
       ).get(revisionId, String(row.segment_id)) as { translation_text?: string } | undefined;
       if (!accepted || typeof accepted.translation_text !== 'string') return [];
       auditTranslation = accepted.translation_text;
-      // 文风建议只关联它实际审阅过的文本；后续人工改写后不再把旧建议算进当前质量门禁。
-      if (row.category === 'style' && auditTranslation !== reviewedTranslation) return [];
+      // Optional style suggestions only apply to the exact text they reviewed.
+      // A source-grounded style must-fix is different: keep it in the quality gate and
+      // re-evaluate its anchored defect against the latest accepted translation.
+      if (row.category === 'style' && row.priority !== 'must_fix' && auditTranslation !== reviewedTranslation) return [];
     }
 
     const isMustFix = row.priority === 'must_fix' &&
