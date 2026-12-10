@@ -205,9 +205,19 @@ export function collectReviewResults(
     // replace the draft. Optional style preferences and unresolved findings stay pending.
     const usesCandidate = candidateUsable &&
       (hasVerifiedMustFixFinding || hasGroundedChineseEdit || hasVerifiedStyleEdit);
-    // Finding applicationStatus was set per finding from its own quoted-repair check.
-    // Do not mark optional style preferences applied merely because another finding
-    // (for example an accuracy correction) caused the full candidate to be accepted.
+    // When another verified must-fix causes the full segment candidate to be adopted,
+    // optional style changes contained in that same accepted complete translation are
+    // also already present. Do not do this for an optional style-only candidate, which
+    // never reaches this branch, or for unresolved must-fix style findings.
+    if (usesCandidate) {
+      for (const finding of candidateFindings) {
+        if (finding.category === 'style' && finding.priority === 'optional' &&
+            finding.applicationStatus === 'pending' && finding.proposedTranslation === candidateText) {
+          finding.applicationStatus = 'applied';
+          finding.applicationMethod = 'automatic-review-adoption';
+        }
+      }
+    }
     translations[raw.id] = usesCandidate ? candidateText : original.draft;
   }
   return { translations, findings, reviewedIds };

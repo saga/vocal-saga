@@ -41,17 +41,16 @@ function styleOnlyReview(finalTranslation) {
 
 const reviewSegments = [{ id: 'ch1-p1', source: 'The door was open.', draft: '门开着。' }];
 
-test('a style-only segment records its proposal as applied once the candidate is adopted', () => {
+test('an optional style-only proposal remains pending and does not replace the draft automatically', () => {
   const { translations, findings } = collectReviewResults(
     styleOnlyReview('门敞开着。'), reviewSegments, 'style', false,
   );
 
-  assert.equal(translations['ch1-p1'], '门敞开着。', 'the grounded style revision replaces the draft');
+  assert.equal(translations['ch1-p1'], '门开着。', 'optional prose preferences must not replace the draft');
   assert.equal(findings.length, 1);
   assert.equal(findings[0].priority, 'optional');
-  assert.equal(findings[0].applicationStatus, 'applied',
-    'a proposal carried into the accepted text must not stay pending');
-  assert.equal(findings[0].applicationMethod, 'automatic-review-adoption');
+  assert.equal(findings[0].applicationStatus, 'pending');
+  assert.equal(findings[0].proposedTranslation, '门敞开着。');
 });
 
 test('a style proposal stays pending when the reviewer returned no usable candidate', () => {
@@ -287,7 +286,8 @@ test('a must-fix insertion repair remains pending without revised-excerpt eviden
     }],
   }, [{ id: 'ch1-p1', source, draft }], 'accuracy', false);
 
-  assert.equal(review.translations['ch1-p1'], '“滚出去。”他说。');
+  assert.equal(review.translations['ch1-p1'], draft,
+    'without exact insertion evidence the proposed rewrite must not be adopted');
   assert.equal(review.findings[0].applicationStatus, 'pending');
 });
 
