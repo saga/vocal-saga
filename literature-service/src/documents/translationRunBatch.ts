@@ -478,10 +478,12 @@ function reconcileDeterministicMustFixFindings(scope: RunBatchScope, state: Batc
       db.exec('ROLLBACK');
       return;
     }
-    const rows = db.prepare(
+    const batchSegmentIds = state.reviewedItems.map((item) => item.id);
+    const rows = batchSegmentIds.length ? db.prepare(
       "SELECT finding_id, segment_id, finding_json FROM review_findings " +
-      "WHERE run_id = ? AND category = 'terminology' AND priority = 'must_fix' AND status = 'pending'",
-    ).all(runId) as Array<{ finding_id: number; segment_id: string; finding_json: string }>;
+      "WHERE run_id = ? AND segment_id IN (" + batchSegmentIds.map(() => '?').join(',') + ") " +
+      "AND category = 'terminology' AND priority = 'must_fix' AND status = 'pending'",
+    ).all(runId, ...batchSegmentIds) as Array<{ finding_id: number; segment_id: string; finding_json: string }> : [];
     const update = db.prepare(
       "UPDATE review_findings SET status = 'applied', finding_json = ? WHERE finding_id = ? AND status = 'pending'",
     );
@@ -535,9 +537,12 @@ function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState)
     for (const item of state.reviewTargets) reviewMissingIds.add(item.id);
   }
   const { db } = store.getProjectContext(projectId);
-  const unresolvedMustFix = db.prepare(
-    "SELECT DISTINCT segment_id FROM review_findings WHERE run_id = ? AND priority = 'must_fix' AND status = 'pending'",
-  ).all(runId) as Array<{ segment_id: string }>;
+  const batchSegmentIds = state.reviewedItems.map((item) => item.id);
+  const unresolvedMustFix = batchSegmentIds.length ? db.prepare(
+    "SELECT DISTINCT segment_id FROM review_findings WHERE run_id = ? " +
+    "AND segment_id IN (" + batchSegmentIds.map(() => '?').join(',') + ") " +
+    "AND priority = 'must_fix' AND status = 'pending'",
+  ).all(runId, ...batchSegmentIds) as Array<{ segment_id: string }> : [];
   const unresolvedMustFixIds = unresolvedMustFix.map((row) => String(row.segment_id));
   for (const id of unresolvedMustFixIds) reviewMissingIds.add(id);
   const qualityAccepted = reviewStatus === 'completed' && unresolvedMustFixIds.length === 0;
