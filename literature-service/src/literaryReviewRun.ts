@@ -79,7 +79,7 @@ export async function runLiteraryReview(body: any, requestId: string, sessionSco
   }
   if (!Array.isArray(parsed.results)) throw new Error('Reviewer 返回格式异常；请重试，扩展端会保留初译');
 
-  const { translations, findings, reviewedIds } = collectReviewResults(parsed, segments, reviewFocus, chineseMonolingualEdit);
+  const { translations, findings, reviewedIds } = collectReviewResults(parsed, segments, reviewFocus, chineseMonolingualEdit, styleReviewScope);
   const reviewedIdSet = new Set(reviewedIds);
   const expectedIds = segments.map((item) => item.id);
   return {
@@ -169,6 +169,7 @@ export function collectReviewResults(
   segments: Array<Record<string, any>>,
   reviewFocus: ReviewFocus,
   chineseMonolingualEdit: boolean,
+  styleReviewScope: 'expression' | 'voice' | 'full' = 'expression',
 ): { translations: Record<string, string>; findings: any[]; reviewedIds: string[] } {
   const byId = new Map(segments.map((item) => [item.id, item]));
   const translations: Record<string, string> = {};
@@ -187,28 +188,26 @@ export function collectReviewResults(
     const candidateFindings = collectSegmentFindings({
       raw, original, candidateText, candidateUsable, reviewFocus, chineseMonolingualEdit,
     });
-    const hasMustFixFinding = candidateFindings.some((finding) => finding.priority === 'must_fix');
+    // A must-fix finding is not sufficient by itself: the exact quoted defect must
+    // be demonstrably removed or repaired in the proposed complete translation.
+    const hasVerifiedMustFixFinding = candidateFindings.some((finding) =>
+      finding.priority === 'must_fix' && finding.applicationStatus === 'applied');
     findings.push(...candidateFindings);
     // 已通过原文/译文证据校验的 Reviewer 文风修订默认应用；机器建议不是用户确认，
     // 用户仍可在译文中事后修改。中文单语编辑同样先产出候选，随后由双语审校验证。
     const hasGroundedChineseEdit = chineseMonolingualEdit && candidateUsable &&
       candidateText !== original.draft && candidateFindings.length > 0;
-    const hasGroundedStyleEdit = reviewFocus !== 'accuracy' && candidateUsable &&
-      candidateText !== original.draft && candidateFindings.some((finding) => finding.category === 'style');
-    // 有 must_fix 时采用候选译文；否则仅在有 grounded 文风/中文编辑时才替换，避免无依据改写。
-    const usesCandidate = (hasMustFixFinding && candidateUsable) ||
-      hasGroundedChineseEdit || hasGroundedStyleEdit;
-    // 候选译文一旦被采用，随附的文风建议就已经在正文里生效，必须当场记为已应用。
-    // 否则纯文风片段（没有 must_fix 带路）落库时仍是 pending，界面会把已经写进正文的
-    // 建议重新列成待处理，用户只能再处理一遍——而二次采纳还会被「已有译文被采纳」拦下。
-    if (usesCandidate) {
-      for (const finding of candidateFindings) {
-        if (finding.category === 'style' && finding.applicationStatus === 'pending') {
-          finding.applicationStatus = 'applied';
-          finding.applicationMethod = 'automatic-review-adoption';
-        }
-      }
-    }
+    const hasVerifiedStyleEdit = reviewFocus !== 'accuracy' && candidateUsable &&
+      styleReviewScope !== 'voice' && candidateText !== original.draft &&
+      candidateFindings.some((finding) =>
+        finding.category === 'style' && finding.priority === 'must_fix' && finding.applicationStatus === 'applied');
+    // Only a verified repair or a Chinese-only edit awaiting bilingual verification may
+    // replace the draft. Optional style preferences and unresolved findings stay pending.
+    const usesCandidate = candidateUsable &&
+      (hasVerifiedMustFixFinding || hasGroundedChineseEdit || hasVerifiedStyleEdit);
+    // Finding applicationStatus was set per finding from its own quoted-repair check.
+    // Do not mark optional style preferences applied merely because another finding
+    // (for example an accuracy correction) caused the full candidate to be accepted.
     translations[raw.id] = usesCandidate ? candidateText : original.draft;
   }
   return { translations, findings, reviewedIds };
@@ -266,7 +265,14 @@ function collectSegmentFindings(input: {
     if (chineseMonolingualEdit
       ? !isChineseLiteraryFindingGrounded(original.draft, targetExcerpt)
       : !isLiteraryReviewFindingGrounded(original.source, original.draft, sourceExcerpt, draftExcerpt)) continue;
-    const priority = item.category === 'style' ? 'optional' : 'must_fix';
+    // Voice-only review is advisory. Expression/full/combined reviews may raise a
+    // style issue to must_fix only when the reviewer explicitly identifies a concrete
+    // defect; the quoted excerpt must then be repaired in the returned translation.
+    const priority = item.category !== 'style'
+      ? 'must_fix'
+      : chineseMonolingualEdit || (reviewFocus === 'style' && styleReviewScope === 'voice')
+        ? 'optional'
+        : item.priority === 'must_fix' ? 'must_fix' : 'optional';
     const revisedExcerpt = !chineseMonolingualEdit && typeof item.revisedExcerpt === 'string'
       ? item.revisedExcerpt.trim().slice(0, 240) : '';
     const mustFixResolved = priority === 'must_fix' && candidateUsable &&
@@ -282,16 +288,14 @@ function collectSegmentFindings(input: {
       ...styleDimensionFields(item, chineseMonolingualEdit),
       ...(candidateUsable ? {
         proposedTranslation: candidateText,
-        ...(item.category === 'style'
-          ? { applicationStatus: 'pending' as const }
-          : {
-              applicationStatus: mustFixResolved ? 'applied' as const : 'pending' as const,
-              ...(mustFixResolved ? {
-                applicationMethod: candidateText.includes(draftExcerpt)
-                  ? 'automatic-bilingual-review-insertion-evidence'
-                  : 'automatic-bilingual-review',
-              } : {}),
-            }),
+        ...({
+          applicationStatus: mustFixResolved ? 'applied' as const : 'pending' as const,
+          ...(mustFixResolved ? {
+            applicationMethod: candidateText.includes(draftExcerpt)
+              ? 'automatic-bilingual-review-insertion-evidence'
+              : 'automatic-bilingual-review',
+          } : {}),
+        }),
       } : item.category === 'style' ? {} : {
         applicationStatus: 'pending' as const,
       }),

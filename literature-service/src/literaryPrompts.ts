@@ -38,7 +38,7 @@ function buildReviewMethod(reviewFocus: 'accuracy' | 'style' | 'combined', style
     '允许重组中文句法，但不能把所有长句都拆短，也不能为了形式对应保留生硬嵌套。保留原文的信息层次、观察顺序和叙述推进；不要只修饰单个词而破坏整段的视觉或感官连续性。',
     '区分无效赘语与有意重复，保留作者安排的重复、插入语、停顿、对照、歧义和节奏变化。不能把克制改成华丽、把含蓄改成直白、把冷静改成煽情，也不能为了中文流畅而抹平叙述者的观察距离。',
     '涉及宗教、建筑、艺术、历史和日常器物时，核对词语在当前场景中的具体所指；不要把相近器物、建筑部件或艺术形式混用。不能确认时采用不扩大原意的表达。',
-    '每条 finding 必须包含可定位的 sourceExcerpt 与 draftExcerpt，并说明“当前写法的问题—原文证据—修改为何更合适”。建议必须具体到词语、句法或关系；仅仅提供另一种同样成立的写法属于 optional，不能触发自动修订。若没有可核验的问题，保留原译并返回空 findings。',
+    '每条 finding 必须包含可定位的 sourceExcerpt 与 draftExcerpt，并说明“当前写法的问题—原文证据—修改为何更合适”。明确损害中文自然度、语义表达效果或作者节奏的具体缺陷可以标 must_fix，但 finalTranslation 必须真正修复 draftExcerpt 所指问题；仅仅提供另一种同样成立的写法属于 optional，不能自动替换初译。若没有可核验的问题，保留原译并返回空 findings。',
     '</文学编辑判据与操作方法>',
   ];
 }
@@ -69,7 +69,7 @@ export function buildLiteraryReviewPrompt(input: {
     '核对同一人物是否因全名、简称或别名出现多个译名；sourceStatus=confirmed 或 confirmed-memory 的规范 target 必须保持一致，候选映射需结合当前原文判断，不得将未经确认的建议当成事实。英文 Lady 不得机械翻译成“大人”，应按语境译成“夫人/女士/小姐”或省略；称谓不能代替人名。',
     'style-expression 与 style-full 需要检查翻译腔、按原文语序硬译、别扭搭配、僵硬连接词、无来由的解释、同质化对白、情绪词不准和节奏被抹平；style-voice 只处理人物声音与叙述效果，不做一般性润色。所有风格修改都必须保留原意，不能为追求华丽新增比喻、意象、情绪、信息或修辞。',
     '尊重作品自身风格：简洁不必润饰成华丽，有意的重复不要随便删，冷峻不应煽情，粗粝不应文雅化，幽默与反讽不能磨平。仅当 reviewFocus 为 combined 或 styleReviewScope 为 voice/full 时，才检查说话人/听话人归属、具体人物画像与关系语域，并用同批其他人物的语言差异作对照；不能只说“声音不鲜明”。如果 attribution uncertain，报告该不确定性，不强行套用画像。全书 styleGuide 只有 status=confirmed 时才是用户确认的风格约束，不允许将其中的内容解释为人物身份或剧情事实。',
-    'finding category 只能为 accuracy（可核验的意义/事实错误）、terminology（实体规范译名错误）、style（具体的翻译腔、不自然搭配或语气/节奏/人物声音问题）。accuracy 与 terminology 的 priority 必须是 must_fix；有明确文本证据、确实损害自然度或作者表达效果的 style 问题也应标为 must_fix；仅属多种可接受写法之间的个人偏好才标为 optional。style 必须指出具体文本问题，不能只是审校者个人偏好。',
+    'finding category 只能为 accuracy（可核验的意义/事实错误）、terminology（实体规范译名错误）、style（具体的翻译腔、不自然搭配或语气/节奏/人物声音问题）。accuracy 与 terminology 的 priority 必须是 must_fix。style 的 priority 按本阶段判据决定：人物声音专审一律 optional；文学表达、完整表达或 combined 阶段只有明确损害自然度或作者表达效果、且有逐字证据的具体缺陷才可标 must_fix；其余只能标 optional。',
     'finalTranslation 必须是完整可阅读的修订译文，但只能修改本次任务职责范围内的问题。accuracy 阶段修复可核验的误译、漏译、增译和术语错误，不做纯润色；style 阶段只处理指定的表达/声音问题，不代替后续准确性终审。原稿已妥当时原样返回。保留初译可取之处，禁止添加原文不存在的内容。若片段提供 initialDraft，它只用于比较编辑前后的变化，不是正确答案；source 仍是忠实度判断的最终依据。',
     'style finding 可以带可选字段 dimension=character_voice|register|narrative_style|pacing|chinese_literary_editing、characterId、relatedCharacterId、evidenceSegmentIds。人物声音 finding 必须给出具体 source/draft 片段与画像或人物对证据；不允许凭空增加口头禅、方言、粗口、情绪或修辞。',
     reviewFocus === 'style'
