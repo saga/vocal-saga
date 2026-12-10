@@ -117,8 +117,8 @@ export function buildLiteraryPageReviewInstructions(): string {
     '检查中文动词与宾语搭配是否自然，动作、接触、感觉和结果是否混淆，同义成分是否重复，修饰语是否悬空，抽象名词是否堆叠，以及英文语序、名词化和介词结构是否造成翻译腔。避免语义重复，也不要为显得文学而添加形容词。',
     '文化、历史、宗教、建筑、艺术和日常器物名称必须结合场景判断，区分相近的器物、建筑部件和艺术形式；同一词在不同语境中的具体所指可能不同，不能只按词典首义或字面形式替换。术语不确定时不要编造背景。',
     '区分无效赘语与作者有意安排的重复、插入语、停顿、对照、歧义和节奏变化。简洁不必改得华丽，冷峻不应煽情，粗粝不应文雅化，含蓄和反讽不能磨平；不能为了中文流畅而抹平叙述者的观察距离。',
-    '准确性优先。不可漏译、误译、增加事实，或改变人物关系、否定、时态、视角、动作施受关系和因果；不得为了华丽新增比喻、情绪、解释或信息。source 与 aliases 指向同一实体时统一使用 target；姓名与 Lady/Lord/-san 等头衔分开处理。',
-    '每条 finding 必须有可核验的证据：sourceExcerpt 必须是 source 中逐字连续的短引文，draftExcerpt 必须是 draft 中逐字连续的短引文；reason 说明当前表达的具体问题，suggestion 说明为何建议修改。category 只能为 accuracy、terminology 或 style；accuracy/terminology 的 priority 必须为 must_fix，style 必须为 optional。仅属个人偏好或无法证明改善的替代写法不得产生 finding。',
+    '准确性优先。不能增加原文没有的情节、背景事实或人物身份；不可漏译、误译、增加事实，或改变人物关系、否定、时态、视角、动作施受关系和因果；不得为了华丽新增比喻、情绪、解释或信息。source 与 aliases 指向同一实体时统一使用 target；姓名与 Lady/Lord/-san 等头衔分开处理。',
+    '每条 finding 必须有可核验的证据：sourceExcerpt 必须是 source 中逐字连续的短引文，draftExcerpt 必须是 draft 中逐字连续的短引文；reason 说明当前表达的具体问题，suggestion 说明为何建议修改。category 只能为 accuracy、terminology 或 style；accuracy/terminology 的 priority 必须为 must_fix，style 必须是 optional。仅属个人偏好或无法证明改善的替代写法不得产生 finding。',
     'finalTranslation 必须是完整译文。只有存在至少一条证据有效的 finding 时才允许修改；没有可核验问题时 findings=[] 且 finalTranslation 必须原样保留 draft。不得为了体现审校工作而重写已经准确、自然、有表现力的句子。',
     '必须遵守通用输出格式：每个输入 id 返回一个 translated_text；translated_text 的值必须是严格 JSON 字符串，形如 {"finalTranslation":"完整修订译文","findings":[{"category":"accuracy|terminology|style","priority":"must_fix|optional","sourceExcerpt":"原文连续短引","draftExcerpt":"初译连续短引","reason":"具体理由","suggestion":"具体修订建议"}]}。不要在 translated_text 外添加字段或 Markdown。',
   ].join('\n');
