@@ -33,6 +33,22 @@ test('partial coverage, failure and timeout each block automatic acceptance', ()
   }
 });
 
+test('a completed review with unresolved must-fix findings still blocks automatic acceptance', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    translationCompleted(1),
+    batchCompleted(1, {
+      reviewCompleted: true,
+      reviewStatus: 'completed',
+      reviewDisposition: 'needs_review',
+      qualityAccepted: false,
+      unresolvedMustFixCount: 1,
+      unresolvedMustFixIds: ['p1'],
+    }),
+  ], { translationMode: 'literary', reviewEnabled: true });
+  assert.equal(decision.allowed, false);
+  assert.deepEqual(decision.blockedBatches, [{ batchIndex: 1, reason: 'needs-review' }]);
+});
+
 test('a missing batch review completion fails closed', () => {
   const decision = evaluateLiteraryReviewAcceptance(
     [translationCompleted(1)],

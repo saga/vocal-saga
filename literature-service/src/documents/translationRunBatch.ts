@@ -452,11 +452,72 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
   emitBatchReviewCompleted(scope, state);
 }
 
+/**
+ * Re-evaluate deterministic must-fix findings against the final candidate text.
+ * A terminology drift detected before model review must not stay pending after a
+ * verified reviewer correction; conversely, a detector that still fires remains open.
+ */
+function reconcileDeterministicMustFixFindings(scope: RunBatchScope, state: BatchReviewState): void {
+  const { store, projectId, runId } = scope;
+  const currentFindings = buildDeterministicBatchReview({
+    items: state.reviewedItems,
+    translations: state.translations,
+    memory: state.batchContext.memory && typeof state.batchContext.memory === 'object'
+      ? state.batchContext.memory : null,
+    sourceLang: String(state.batchContext.run.sourceLang || 'en'),
+    targetLang: String(state.batchContext.run.targetLang || 'zh'),
+  });
+  const activeKeys = new Set(currentFindings
+    .filter((entry) => entry.finding.priority === 'must_fix')
+    .map((entry) => entry.segmentId + ':' + String(entry.finding.detector || '')));
+  const { db } = store.getProjectContext(projectId);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const run = db.prepare('SELECT status FROM translation_runs WHERE run_id = ?').get(runId) as { status?: string } | undefined;
+    if (!run || !['queued', 'running'].includes(String(run.status))) {
+      db.exec('ROLLBACK');
+      return;
+    }
+    const rows = db.prepare(
+      "SELECT finding_id, segment_id, finding_json FROM review_findings " +
+      "WHERE run_id = ? AND category = 'terminology' AND priority = 'must_fix' AND status = 'pending'",
+    ).all(runId) as Array<{ finding_id: number; segment_id: string; finding_json: string }>;
+    const update = db.prepare(
+      "UPDATE review_findings SET status = 'applied', finding_json = ? WHERE finding_id = ? AND status = 'pending'",
+    );
+    const resolved: Array<{ findingId: number; segmentId: string; detector: string }> = [];
+    for (const row of rows) {
+      let finding: Record<string, any>;
+      try { finding = JSON.parse(row.finding_json); } catch { continue; }
+      if (finding.dimension !== 'deterministic_check') continue;
+      const detector = String(finding.detector || '');
+      if (activeKeys.has(row.segment_id + ':' + detector)) continue;
+      finding.applicationStatus = 'applied';
+      finding.applicationMethod = 'automatic-deterministic-recheck';
+      finding.resolutionEvidence = 'The same deterministic detector no longer reproduces against the final candidate translation.';
+      if (Number(update.run(JSON.stringify(finding), row.finding_id).changes || 0) === 1) {
+        resolved.push({ findingId: row.finding_id, segmentId: row.segment_id, detector });
+      }
+    }
+    db.exec('COMMIT');
+    if (resolved.length) {
+      store.appendEvent(projectId, runId, 'review.deterministic-findings.reconciled', {
+        batchIndex: state.batchIndex, resolvedCount: resolved.length, resolved,
+        policy: 'same-detector-rechecked-against-final-candidate',
+      });
+    }
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* already rolled back */ }
+    throw error;
+  }
+}
+
 /** 审校终态以最后的准确性终审为准；任何未完成子任务都会使结果降为 partial。 */
 function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState): void {
   const { store, projectId, runId, batches, reviewStrength } = scope;
   if (store.getRunStatus(projectId, runId) === 'cancelled') return;
   const accuracy = state.reviewTaskOutcomes.find((item) => item.task === 'accuracyReview');
+  reconcileDeterministicMustFixFindings(scope, state);
   let reviewStatus: 'completed' | 'partial' | 'failed' | 'timeout' = 'completed';
   if (reviewStrength !== 'weak') {
     if (!accuracy || accuracy.status === 'failed') reviewStatus = 'failed';
@@ -473,6 +534,13 @@ function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState)
   if (reviewStrength !== 'weak' && !accuracy) {
     for (const item of state.reviewTargets) reviewMissingIds.add(item.id);
   }
+  const { db } = store.getProjectContext(projectId);
+  const unresolvedMustFix = db.prepare(
+    "SELECT DISTINCT segment_id FROM review_findings WHERE run_id = ? AND priority = 'must_fix' AND status = 'pending'",
+  ).all(runId) as Array<{ segment_id: string }>;
+  const unresolvedMustFixIds = unresolvedMustFix.map((row) => String(row.segment_id));
+  for (const id of unresolvedMustFixIds) reviewMissingIds.add(id);
+  const qualityAccepted = reviewStatus === 'completed' && unresolvedMustFixIds.length === 0;
   store.appendEvent(projectId, runId, 'batch.completed', {
     batchIndex: state.batchIndex,
     batchCount: batches.length,
@@ -480,8 +548,11 @@ function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState)
     failedIds: state.failedIds,
     reviewCompleted: reviewStatus === 'completed',
     reviewStatus,
-    reviewDisposition: reviewStatus === 'completed' ? 'reviewed' : 'needs_review',
-    qualityAccepted: reviewStatus === 'completed',
+    reviewDisposition: qualityAccepted ? 'reviewed' : 'needs_review',
+    qualityAccepted,
+    unresolvedMustFixCount: unresolvedMustFixIds.length,
+    unresolvedMustFixIds,
+    ...(unresolvedMustFixIds.length ? { reviewReason: 'unresolved-must-fix-findings' } : {}),
     reviewMissingIds: Array.from(reviewMissingIds),
     reviewStages: state.reviewTaskOutcomes,
   });
@@ -631,6 +702,7 @@ async function runStyleReview(
           ...finding,
           task,
           ...(chineseEditorialMode ? { editorialMode: 'chinese-monolingual' } : {}),
+          ...(options.styleReviewScope ? { styleReviewScope: options.styleReviewScope } : {}),
           applicationStatus: 'pending',
         };
         delete staged.applicationMethod;

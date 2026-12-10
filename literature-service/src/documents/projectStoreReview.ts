@@ -36,7 +36,13 @@ export function saveCandidates(store: DocumentProjectStore, projectId: string, r
     }
     const category = ['accuracy', 'terminology', 'style'].includes(item.finding.category)
       ? item.finding.category : 'style';
-    const priority = category === 'style' ? 'optional' : 'must_fix';
+    const advisoryStyle = category === 'style' && (
+      item.finding.editorialMode === 'chinese-monolingual' ||
+      item.finding.styleReviewScope === 'voice' ||
+      item.finding.dimension === 'character_voice'
+    );
+    const priority = category !== 'style' ? 'must_fix'
+      : advisoryStyle || item.finding.priority !== 'must_fix' ? 'optional' : 'must_fix';
     const applicationStatus = item.finding.applicationStatus === 'applied' ? 'applied'
       : item.finding.applicationStatus === 'dismissed' ? 'dismissed'
         : category === 'style' ? 'pending' : 'pending';

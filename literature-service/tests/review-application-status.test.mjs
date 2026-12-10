@@ -101,6 +101,32 @@ test('a must-fix segment marks its accompanying style proposal applied too', () 
   assert.equal(accuracy?.applicationMethod, 'automatic-bilingual-review');
 });
 
+test('persistence preserves validated literary style must-fix without upgrading advisory findings', async () => {
+  await withStore((store) => {
+    const project = store.createProject({ title: 'Style priority', format: 'txt', sourceFileName: 'style-priority.txt', segments });
+    const run = store.createRun(project.projectId, { scope: { type: 'ids', ids: ['ch1-p1'] } });
+    store.saveFindings(project.projectId, run.runId, [
+      { segmentId: 'ch1-p1', finding: {
+        category: 'style', priority: 'must_fix', dimension: 'chinese_literary_editing',
+        sourceExcerpt: 'The door was open.', draftExcerpt: '门开着。',
+        reason: '具体的中文搭配错误。', suggestion: '修复该搭配。', applicationStatus: 'pending',
+      } },
+      { segmentId: 'ch1-p1', finding: {
+        category: 'style', priority: 'must_fix', styleReviewScope: 'voice', dimension: 'character_voice',
+        reason: '声音建议。', suggestion: '可选调整。', applicationStatus: 'pending',
+      } },
+      { segmentId: 'ch1-p1', finding: {
+        category: 'style', priority: 'must_fix', editorialMode: 'chinese-monolingual',
+        reason: '中文编辑。', suggestion: '可选修改。', applicationStatus: 'pending',
+      } },
+    ]);
+    const findings = store.getRun(project.projectId, run.runId).findings;
+    assert.equal(findings[0].priority, 'must_fix');
+    assert.equal(findings[1].priority, 'optional');
+    assert.equal(findings[2].priority, 'optional');
+  });
+});
+
 test('applying a proposal whose text is already in the body only records the decision', async () => {
   await withStore((store) => {
     const project = store.createProject({
