@@ -46,7 +46,8 @@ test('a completed review with unresolved must-fix findings still blocks automati
     }),
   ], { translationMode: 'literary', reviewEnabled: true });
   assert.equal(decision.allowed, false);
-  assert.deepEqual(decision.blockedBatches, [{ batchIndex: 1, reason: 'needs-review' }]);
+  assert.deepEqual(decision.blockedBatches, [{ batchIndex: 1, reason: 'completed' }],
+    'the review finished, but its unresolved quality disposition still blocks acceptance');
 });
 
 test('a missing batch review completion fails closed', () => {
