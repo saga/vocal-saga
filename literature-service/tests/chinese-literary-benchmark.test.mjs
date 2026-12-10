@@ -35,25 +35,39 @@ test('benchmark JSONL parser and dataset validator enforce rights and stable IDs
   assert.throws(() => validateBenchmarkDataset([{ ...rows[0], targetLang: 'en' }], { allowSmall: true }), /中文目标语言/);
 });
 
-test('benchmark editor summary separates changed and unchanged segments', () => {
+test('benchmark editor summary counts only explicitly reviewed segment IDs', () => {
   const summary = summarizeEditorOutput(rows, {
     translations: { p1: '而我的身体，仍记得过去。', p2: '她没有回答。' },
-    findings: [{ editingAspect: 'rhythm' }, { editingAspect: 'rhythm' }, { editingAspect: 'diction' }],
+    reviewedIds: ['p1'],
+    findings: [{ editingAspect: 'rhythm' }, { editingAspect: 'diction' }],
   });
-  assert.equal(summary.reviewedCount, 2);
+  assert.equal(summary.reviewedCount, 1);
   assert.equal(summary.editedCount, 1);
-  assert.equal(summary.unchangedCount, 1);
-  assert.equal(summary.editRatePercent, 50);
-  assert.deepEqual(summary.editingAspectCounts, { rhythm: 2, diction: 1 });
+  assert.equal(summary.unchangedCount, 0);
+  assert.equal(summary.missingCount, 1);
+  assert.deepEqual(summary.missingIds, ['p2']);
+  assert.equal(summary.editRatePercent, 100);
+  assert.deepEqual(summary.editingAspectCounts, { rhythm: 1, diction: 1 });
 });
 
-test('blind review packet hides model identity and keeps source for fidelity assessment', () => {
-  const first = { translations: { p1: '候选甲。', p2: '她并未回答。' } };
-  const second = { translations: { p1: '候选乙。', p2: '她没有回答。' } };
+test('blind review packet never substitutes the initial draft for a missing model candidate', () => {
+  const first = { translations: { p1: '候选甲。' }, reviewedIds: ['p1'] };
+  const second = { translations: { p1: '候选乙。', p2: '她没有回答。' }, reviewedIds: ['p1', 'p2'] };
+  const result = buildBlindReviewPacket(rows, first, second, false);
+  assert.equal(result.packet.items[0].candidateA, '候选甲。');
+  assert.equal(result.packet.items[0].candidateAStatus, 'reviewed');
+  assert.equal(result.packet.items[1].candidateA, null);
+  assert.equal(result.packet.items[1].candidateAStatus, 'missing');
+  assert.equal(result.packet.items[1].candidateB, '她没有回答。');
+  assert.equal(result.packet.items[0].source, rows[0].source);
+  assert.doesNotMatch(JSON.stringify(result.packet), /model-a|model-b|workbuddy|opencode/);
+});
+
+test('blind mapping swaps candidates without leaking model identities into reviewer packet', () => {
+  const first = { translations: { p1: '候选甲。', p2: '她并未回答。' }, reviewedIds: ['p1', 'p2'] };
+  const second = { translations: { p1: '候选乙。', p2: '她没有回答。' }, reviewedIds: ['p1', 'p2'] };
   const result = buildBlindReviewPacket(rows, first, second, true);
   assert.equal(result.mapping.candidateA, 'second');
   assert.equal(result.packet.items[0].candidateA, '候选乙。');
   assert.equal(result.packet.items[0].candidateB, '候选甲。');
-  assert.equal(result.packet.items[0].source, rows[0].source);
-  assert.doesNotMatch(JSON.stringify(result.packet), /model-a|model-b|workbuddy|opencode/);
 });

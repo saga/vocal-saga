@@ -37,11 +37,13 @@ No automatic LLM judge score is used to declare a winner.
 
 ## Output
 
-- blind-review-packet.json: source, initial draft and anonymized Candidate A/B.
-- human-review-template.csv: one row per segment for independent human ratings.
-- blind-mapping.json: model identity mapping. Keep this away from human reviewers until ratings are locked.
-- model-results.json: raw editor outputs, automated summaries and bilingual reviewer findings.
-- run-manifest.json: dataset hash, run ID, model/provider and execution settings.
+- `reviewer/blind-review-packet.json`: source, initial draft and anonymized Candidate A/B.
+- `reviewer/human-review-reviewer-1.csv` and `reviewer/human-review-reviewer-2.csv`: independent rating sheets.
+- `private/blind-mapping.json`: model identity mapping; keep private until ratings are locked.
+- `private/model-results.json`: raw editor outputs, coverage and bilingual reviewer findings.
+- `run-manifest.json`: dataset hash, run ID, status and per-stage coverage. It does not disclose model identities.
+
+Model A/B editing and fidelity-screen calls run concurrently with separate session scopes. A run is `complete` only when every segment was edited/reviewed by both candidate models and every available candidate passed the bilingual fidelity screen. Missing model outputs remain explicitly missing; the benchmark exits with status 2 and never substitutes the initial draft as a successful candidate.
 
 The script does not upload the dataset or results. The output directory is local to the machine running the benchmark.
 

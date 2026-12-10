@@ -5,6 +5,33 @@
  * 字段顺序即缓存前缀长度，调整顺序会直接损失前缀命中，改这里要谨慎。
  */
 
+function buildReviewMethod(reviewFocus: 'accuracy' | 'style' | 'combined', styleReviewScope: unknown): string[] {
+  if (reviewFocus === 'accuracy') {
+    return [
+      '<双语准确性审校判据>',
+      '本阶段只判断原文意义是否被准确传达，不评价中文是否优美，也不进行一般性润色。逐项核对句子主干、从属关系、修饰范围、代词指向、动作施受者，以及时间、因果、转折、让步和并列关系。',
+      '检查是否漏译、误译、增译，是否改变否定、时态、语气强度、叙述视角、人物/物体关系或原文刻意保留的歧义。长句必须按完整句意核对，不能只看局部词语。',
+      '连续隐喻和感官描写按原文对象及相互关系核对，确认颜色、形状、材质、触感、光线和动作没有错配、遗漏或被替换成新意象；不因中文措辞偏好提出 style finding。',
+      '宗教、建筑、艺术、历史和日常器物名称必须核对具体所指，区分相近的器物、建筑部件和艺术形式。专名与头衔分开处理，规范译名必须一致。',
+      '每条 finding 必须有 sourceExcerpt 与 draftExcerpt 两段逐字连续、可定位的证据，并说明原文证据、当前译文的具体偏差及准确修复方向。category 只能是 accuracy 或 terminology，priority 必须是 must_fix。没有可核验错误时返回空 findings，保留原译。',
+      '</双语准确性审校判据>',
+    ];
+  }
+  if (reviewFocus === 'style' && styleReviewScope === 'voice') {
+    return [
+      '<人物声音与叙述风格审校判据>',
+      '本阶段只判断人物声音与叙述风格，不做一般性中文润色，不清理普通翻译腔，不替代准确性审校。检查说话人/听话人归属、人物之间可观察的语言差异、关系语域、称谓、直接程度、情感距离、叙述者观察距离、反讽、幽默和作者有意安排的节奏。',
+      '每条 finding 必须指出具体人物或叙述声音差异，并以当前原文、初译和可用的已确认画像/声音锚点为证据。不得凭空添加口头禅、方言、粗口、情绪、身份或人物标签；归属不确定时报告不确定性。',
+      '只输出 category=style 的具体声音/叙述问题，priority=optional。只有多种自然准确写法之间的个人偏好时不生成 finding；原稿声音成立时原样保留。',
+      '</人物声音与叙述风格审校判据>',
+    ];
+  }
+  const combined = reviewFocus === 'combined';
+  return [
+    ...buildReviewMethod(reviewFocus, body.styleReviewScope),
+  ];
+}
+
 /**
  * 构建文学审校的系统 Prompt 与用户 Prompt。
  * 职责：按 reviewFocus 生成准确性/文风/合并审校指令，组装目标语言、glossary、voiceContext、Context Graph、
