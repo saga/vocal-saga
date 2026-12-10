@@ -186,7 +186,7 @@ export function collectReviewResults(
     if (!candidateUsable) candidateText = original.draft;
     else reviewedIds.push(raw.id);
     const candidateFindings = collectSegmentFindings({
-      raw, original, candidateText, candidateUsable, reviewFocus, chineseMonolingualEdit,
+      raw, original, candidateText, candidateUsable, reviewFocus, chineseMonolingualEdit, styleReviewScope,
     });
     // A must-fix finding is not sufficient by itself: the exact quoted defect must
     // be demonstrably removed or repaired in the proposed complete translation.
@@ -246,8 +246,9 @@ function collectSegmentFindings(input: {
   candidateUsable: boolean;
   reviewFocus: ReviewFocus;
   chineseMonolingualEdit: boolean;
+  styleReviewScope: 'expression' | 'voice' | 'full';
 }): any[] {
-  const { raw, original, candidateText, candidateUsable, reviewFocus, chineseMonolingualEdit } = input;
+  const { raw, original, candidateText, candidateUsable, reviewFocus, chineseMonolingualEdit, styleReviewScope } = input;
   const candidateFindings: any[] = [];
   if (!Array.isArray(raw.findings)) return candidateFindings;
   for (const item of raw.findings.slice(0, 12)) {
