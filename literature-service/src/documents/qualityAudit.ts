@@ -324,6 +324,7 @@ function buildAuditMetrics(input: {
     accuracyReviewOpenFindingCount: openMustFixFindings.filter((item) => item.category === 'accuracy').length,
     reviewerTerminologyFindingCount: reviewerTerminologyFindings,
     reviewerTerminologyOpenFindingCount: openMustFixFindings.filter((item) => item.category === 'terminology').length,
+    styleReviewOpenMustFixFindingCount: openMustFixFindings.filter((item) => item.category === 'style').length,
     openMustFixReviewFindingCount: openMustFixFindings.length,
     resolvedMustFixReviewFindingCount: resolvedMustFixFindings,
     waivedMustFixReviewFindingCount: waivedMustFixFindings,

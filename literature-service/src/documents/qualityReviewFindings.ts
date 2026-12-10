@@ -59,7 +59,7 @@ export function currentReviewFindings(
     }
 
     const isMustFix = row.priority === 'must_fix' &&
-      (row.category === 'accuracy' || row.category === 'terminology');
+      ['accuracy', 'terminology', 'style'].includes(String(row.category));
     const isWaived = effectiveStatus === 'dismissed' || applicationStatus === 'dismissed';
     if (isMustFix && !isWaived) {
       const before = typeof finding.draftExcerpt === 'string' ? finding.draftExcerpt.trim() : '';
