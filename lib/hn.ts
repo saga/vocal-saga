@@ -142,7 +142,7 @@ export function normalizeHnStory(item: unknown): HnStory | null {
  */
 export async function fetchHnStories(
   list: HnList,
-  options: { limit?: number; fetchImpl?: typeof fetch } = {},
+  options: { limit?: number; offset?: number; fetchImpl?: typeof fetch } = {},
 ): Promise<HnStory[]> {
   const limit = normalizeHnLimit(options.limit);
   // 调用时才取全局 fetch，便于测试注入 mock。
@@ -150,9 +150,10 @@ export async function fetchHnStories(
 
   const idsRaw = await fetchJson(`${HN_API_BASE}/${list}stories.json`, fetchImpl);
   if (!Array.isArray(idsRaw)) throw new Error('Hacker News story list is not an array');
+  const offset = Math.max(0, Math.floor(options.offset ?? 0));
   const ids = idsRaw
     .filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0)
-    .slice(0, limit);
+    .slice(offset, offset + limit);
   if (ids.length === 0) return [];
 
   const fetched = await mapWithConcurrency(ids, async (id) => {
@@ -487,12 +488,16 @@ ${detail.comments.length ? renderComments(detail.comments) : '<p class="empty">�
   .comment-children { margin-left: 20px; padding-left: 12px; border-left: 1px solid #e5e7eb; }
   .muted, .empty, .error { color: #9ca3af; }
   .error { color: #b91c1c; }
+  .pagination { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 28px 0; font-size: 14px; }
+  .pagination a { color: #2563eb; text-decoration: none; }
+  .pagination .disabled { color: #d1d5db; }
   .footer { margin-top: 32px; color: #9ca3af; font-size: 12px; }
 </style>
 </head>
 <body>
 <div class="back"><a href="/hn">← 返回 HN 列表</a></div>
 ${content}
+${paginationHtml}
 <div class="footer">数据来源：<a href="https://hn.algolia.com/api" target="_blank" rel="noopener">Algolia HN API</a> / <a href="https://github.com/hackernews/api" target="_blank" rel="noopener">Firebase HN API</a></div>
 </body>
 </html>`;
@@ -506,7 +511,11 @@ export function renderHnPage(
   stories: HnStory[],
   tab: HnList,
   errorMessage?: string,
+  pagination: { page?: number; hasNext?: boolean } = {},
 ): string {
+  const page = Math.max(1, Math.floor(pagination.page ?? 1));
+  const hasNext = pagination.hasNext ?? stories.length === 30;
+  const pageUrl = (value: number) => `/hn?tab=${tab}&page=${value}`;
   const tabs = ([
     ['top', '当前热门'],
     ['best', '算法精选高质'],
@@ -529,7 +538,7 @@ export function renderHnPage(
         story.url ? `<a href="${escapeHtml(translateHref(story.url))}">翻译</a>` : '',
       ].join('<span class="sep">·</span>');
       return `<li class="story">
-  <span class="rank">${index + 1}.</span>
+  <span class="rank">${(page - 1) * 30 + index + 1}.</span>
   <div class="body">
     <a class="title" href="/hn/item/${story.id}">${title}</a>
     <div class="meta">
@@ -547,6 +556,9 @@ export function renderHnPage(
     : rows
       ? `<ol class="stories">${rows}</ol>`
       : '<p class="empty">暂无文章</p>';
+  const paginationHtml = !errorMessage && stories.length
+    ? `<nav class="pagination" aria-label="榜单分页">${page > 1 ? `<a href="${pageUrl(page - 1)}">上一页</a>` : '<span class="disabled">上一页</span>'}<span>第 ${page} 页</span>${hasNext ? `<a href="${pageUrl(page + 1)}">下一页</a>` : '<span class="disabled">下一页</span>'}</nav>`
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
