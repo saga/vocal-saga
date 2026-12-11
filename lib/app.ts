@@ -929,9 +929,10 @@ ${pager}
     c: any,
     list: ReturnType<typeof normalizeHnList>,
     limit: number,
+    offset = 0,
   ): Promise<{ stories: Awaited<ReturnType<typeof fetchHnStories>>; fetchedAt: string }> {
     const kv = (c.env as any)?.VOCAL_SAGA_KV;
-    const key = `vocal-saga:hn:list:v1:${list}:${limit}`;
+    const key = `vocal-saga:hn:list:v1:${list}:${limit}:${offset}`;
     if (kv && typeof kv.get === 'function') {
       try {
         const cached = await kv.get(key);
@@ -946,7 +947,7 @@ ${pager}
       }
     }
 
-    const stories = await fetchHnStories(list, { limit });
+    const stories = await fetchHnStories(list, { limit, offset });
     const value = { stories, fetchedAt: new Date().toISOString() };
     if (kv && typeof kv.put === 'function') {
       try {
@@ -961,8 +962,10 @@ ${pager}
   app.get('/api/hn', async (c) => {
     const list = normalizeHnList(c.req.query('list'));
     const limit = normalizeHnLimit(c.req.query('limit'));
+    const offsetValue = Number(c.req.query('offset') ?? 0);
+    const offset = Number.isFinite(offsetValue) ? Math.min(490, Math.max(0, Math.floor(offsetValue))) : 0;
     try {
-      const cached = await getCachedHnStories(c, list, limit);
+      const cached = await getCachedHnStories(c, list, limit, offset);
       return c.json({ list, ...cached }, 200, {
         'Cache-Control': 'public, max-age=1800',
       });
@@ -988,9 +991,12 @@ ${pager}
 
   app.get('/hn', async (c) => {
     const tab = normalizeHnList(c.req.query('tab'));
+    const pageValue = Number(c.req.query('page') ?? 1);
+    const page = Number.isFinite(pageValue) ? Math.min(17, Math.max(1, Math.floor(pageValue))) : 1;
+    const offset = (page - 1) * 30;
     try {
-      const { stories } = await getCachedHnStories(c, tab, 30);
-      return new Response(renderHnPage(stories, tab), {
+      const { stories } = await getCachedHnStories(c, tab, 30, offset);
+      return new Response(renderHnPage(stories, tab, undefined, { page, hasNext: stories.length === 30 && page < 17 }), {
         status: 200,
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
@@ -1000,7 +1006,7 @@ ${pager}
       });
     } catch (error) {
       console.error('[HN] list page failed:', hnErrorDetail(error));
-      return new Response(renderHnPage([], tab, hnErrorDetail(error)), {
+      return new Response(renderHnPage([], tab, hnErrorDetail(error), { page, hasNext: false }), {
         status: 502,
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
       });
