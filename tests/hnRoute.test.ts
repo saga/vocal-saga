@@ -176,8 +176,10 @@ describe('GET /hn — 带 tab 的列表页', () => {
     ]);
     const app = createApp({ VOCAL_SAGA_KV: kv });
 
-    const first = await app.request(req('/hn'));
-    const second = await app.request(req('/hn'));
+    // Hono 的 app.request 第三参才是 c.env；createApp 的 env 只用于注入配置，
+    // 不会自动进入路由上下文，漏传会让 KV 缓存看起来完全没生效。
+    const first = await app.request(req('/hn'), undefined, { VOCAL_SAGA_KV: kv });
+    const second = await app.request(req('/hn'), undefined, { VOCAL_SAGA_KV: kv });
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);

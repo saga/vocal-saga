@@ -488,16 +488,12 @@ ${detail.comments.length ? renderComments(detail.comments) : '<p class="empty">�
   .comment-children { margin-left: 20px; padding-left: 12px; border-left: 1px solid #e5e7eb; }
   .muted, .empty, .error { color: #9ca3af; }
   .error { color: #b91c1c; }
-  .pagination { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 28px 0; font-size: 14px; }
-  .pagination a { color: #2563eb; text-decoration: none; }
-  .pagination .disabled { color: #d1d5db; }
   .footer { margin-top: 32px; color: #9ca3af; font-size: 12px; }
 </style>
 </head>
 <body>
 <div class="back"><a href="/hn">← 返回 HN 列表</a></div>
 ${content}
-${paginationHtml}
 <div class="footer">数据来源：<a href="https://hn.algolia.com/api" target="_blank" rel="noopener">Algolia HN API</a> / <a href="https://github.com/hackernews/api" target="_blank" rel="noopener">Firebase HN API</a></div>
 </body>
 </html>`;
@@ -585,6 +581,9 @@ export function renderHnPage(
   .sep { margin: 0 6px; color: #d1d5db; }
   .empty, .error { color: #9ca3af; font-size: 14px; }
   .error { color: #b91c1c; }
+  .pagination { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 28px 0; font-size: 14px; }
+  .pagination a { color: #2563eb; text-decoration: none; }
+  .pagination .disabled { color: #d1d5db; }
   .footer { margin-top: 32px; color: #9ca3af; font-size: 12px; }
 </style>
 </head>
