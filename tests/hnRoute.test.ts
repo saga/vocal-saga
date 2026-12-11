@@ -141,6 +141,25 @@ describe('GET /hn — 带 tab 的列表页', () => {
     expect(html).not.toContain('alice');
   });
 
+  it('支持按页读取榜单，并显示正确的连续序号和翻页链接', async () => {
+    const ids = Array.from({ length: 65 }, (_, index) => index + 1);
+    installFetch([
+      ['v0/topstories.json', ids],
+      ...ids.map((id) => [`v0/item/${id}.json`, story(id)] as [string, MockPayload]),
+    ]);
+
+    const res = await createApp().request(req('/hn?tab=top&page=2'));
+    const html = await res.text();
+
+    expect(res.status).toBe(200);
+    expect(html).toContain('第 2 页');
+    expect(html).toContain('href="/hn?tab=top&page=1">上一页</a>');
+    expect(html).toContain('href="/hn?tab=top&page=3">下一页</a>');
+    expect(html).toContain('<span class="rank">31.</span>');
+    expect(html).toContain('Story 31');
+    expect(html).not.toContain('Story 1</a>');
+  });
+
   it('同一榜单首页在 30 分钟内复用 KV 缓存', async () => {
     const values = new Map<string, string>();
     const putOptions: unknown[] = [];
