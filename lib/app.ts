@@ -922,13 +922,49 @@ ${pager}
     return message.split('\n')[0].slice(0, 300);
   }
 
+  // 首页榜单在 KV 中缓存 30 分钟，top/best 与 limit 独立缓存。
+  // KV 不可用时退化为直接请求上游，不影响列表功能。
+  const HN_LIST_CACHE_TTL_SECONDS = 30 * 60;
+  async function getCachedHnStories(
+    c: any,
+    list: ReturnType<typeof normalizeHnList>,
+    limit: number,
+  ): Promise<{ stories: Awaited<ReturnType<typeof fetchHnStories>>; fetchedAt: string }> {
+    const kv = (c.env as any)?.VOCAL_SAGA_KV;
+    const key = `vocal-saga:hn:list:v1:${list}:${limit}`;
+    if (kv && typeof kv.get === 'function') {
+      try {
+        const cached = await kv.get(key);
+        if (typeof cached === 'string') {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed?.stories) && typeof parsed?.fetchedAt === 'string') {
+            return parsed;
+          }
+        }
+      } catch (error) {
+        console.warn('[HN] list cache read failed:', hnErrorDetail(error));
+      }
+    }
+
+    const stories = await fetchHnStories(list, { limit });
+    const value = { stories, fetchedAt: new Date().toISOString() };
+    if (kv && typeof kv.put === 'function') {
+      try {
+        await kv.put(key, JSON.stringify(value), { expirationTtl: HN_LIST_CACHE_TTL_SECONDS });
+      } catch (error) {
+        console.warn('[HN] list cache write failed:', hnErrorDetail(error));
+      }
+    }
+    return value;
+  }
+
   app.get('/api/hn', async (c) => {
     const list = normalizeHnList(c.req.query('list'));
     const limit = normalizeHnLimit(c.req.query('limit'));
     try {
-      const stories = await fetchHnStories(list, { limit });
-      return c.json({ list, stories, fetchedAt: new Date().toISOString() }, 200, {
-        'Cache-Control': 'public, max-age=300',
+      const cached = await getCachedHnStories(c, list, limit);
+      return c.json({ list, ...cached }, 200, {
+        'Cache-Control': 'public, max-age=1800',
       });
     } catch (error) {
       console.error('[HN] list failed:', hnErrorDetail(error));
@@ -953,10 +989,14 @@ ${pager}
   app.get('/hn', async (c) => {
     const tab = normalizeHnList(c.req.query('tab'));
     try {
-      const stories = await fetchHnStories(tab, { limit: 30 });
+      const { stories } = await getCachedHnStories(c, tab, 30);
       return new Response(renderHnPage(stories, tab), {
         status: 200,
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'public, max-age=1800',
+          'X-HN-Cache-TTL': String(HN_LIST_CACHE_TTL_SECONDS),
+        },
       });
     } catch (error) {
       console.error('[HN] list page failed:', hnErrorDetail(error));
