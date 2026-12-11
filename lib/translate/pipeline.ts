@@ -27,7 +27,6 @@ import {
   processTranslationWithCheck,
 } from './translateApi';
 import { generateTranslationCacheKey } from './cacheKey';
-import { translateSingleflight } from './singleflight.js';
 import { DeepSeekTranslationService } from './service/deepseek';
 import type { Glossary } from './service/_service';
 import type { PromptStyle, TranslationMode } from './service/shared';
@@ -214,7 +213,11 @@ export async function translateChunk(
   const tApi = performance.now();
   let raw: string;
   try {
-    raw = await translateSingleflight(cacheKey, () => service.translate(chunk.jsonContent, sourceLang, targetLang, glossary));
+    // 不能在模块作用域缓存跨请求共享的 Promise：Cloudflare Workers 的
+    // handle_cross_request_promise_resolution 禁止一个请求 await 另一个请求创建的
+    // Promise，长文翻译会直接以 "Translation produced no results" 失败。
+    // 页级缓存已经挡住重复翻译，chunk 级 singleflight 没有必要，直接调用。
+    raw = await service.translate(chunk.jsonContent, sourceLang, targetLang, glossary);
   } catch (err) {
     const message = (err as Error)?.message || String(err);
     console.error(`${chunkLabel} provider call failed, treating chunk as missing:`, message);

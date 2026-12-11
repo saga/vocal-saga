@@ -4,7 +4,7 @@
  * 设计要点（参考 FluentRead 文档翻译的分层思路，独立实现，不含其源码）：
  *   1. 所有格式的解析产物统一压平成「segment 列表」，与具体格式解耦。
  *      这样翻译管线可以完全复用网页翻译已有的 chunkBuilder / cacheKey /
- *      chunkRetry / singleflight，不必为每种格式重写一遍。
+ *      chunkRetry，不必为每种格式重写一遍。
  *   2. segment.id 必须稳定 —— 译文按 id 回填，同一文件重开能命中缓存。
  *   3. kind 让导出时还原层级（标题 / 正文 / 列表 / 字幕），而不是糊成纯文本。
  *   4. 本层不依赖任何浏览器 API，便于同步到服务端（vocal-saga）。
