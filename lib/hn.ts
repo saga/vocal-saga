@@ -520,11 +520,9 @@ export function renderHnPage(
   const rows = stories
     .map((story, index) => {
       const title = escapeHtml(story.title);
-      const by = story.by ? escapeHtml(story.by) : 'unknown';
       const time = relativeTime(story.time);
       const extra = [
         `<a href="/hn/item/${story.id}">评论</a>`,
-        `<a href="${escapeHtml(story.hnUrl)}" target="_blank" rel="noopener">HN</a>`,
         story.url
           ? `<a href="${escapeHtml(story.url)}" target="_blank" rel="noopener">原文</a>`
           : '',
@@ -536,8 +534,7 @@ export function renderHnPage(
     <a class="title" href="/hn/item/${story.id}">${title}</a>
     <div class="meta">
       <span>${story.score} 点</span><span class="sep">·</span>
-      <span>${story.comments} 评论</span><span class="sep">·</span>
-      <span>${by}</span>${time ? `<span class="sep">·</span><span>${time}</span>` : ''}
+      <span>${story.comments} 评论</span>${time ? `<span class="sep">·</span><span>${time}</span>` : ''}
       <span class="sep">·</span>${extra}
     </div>
   </div>
