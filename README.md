@@ -26,6 +26,10 @@ The Cloud API also exposes `POST /api/v1/chat/completions` for authenticated rem
 | Path | 说明 |
 |------|------|
 | `/translate/<url>` | 翻译页面（浏览器直访） |
+| `/hn` | Hacker News 列表，tab 切换当前热门 / 算法精选高质 |
+| `/hn/item/<id>` | 文章 + 完整嵌套评论树（Algolia，默认；`?source=firebase` 走官方实时接口） |
+| `/api/hn?list=top` / `?list=best` | HN 榜单 JSON |
+| `/api/hn/item/<id>` | 文章 + 评论树 JSON |
 | `/force/<url>` | 强制重新翻译 |
 | `/openrt/<url>` | OpenRouter 免费模型翻译 |
 | `/nvd/<url>` | NVIDIA kimi-k2.6 翻译 |

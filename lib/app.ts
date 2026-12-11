@@ -90,6 +90,15 @@ import { stripDangerousScripts, stripNavigationScripts } from './spaGuard';
 import { devirtualizeLayout } from './devirtualize';
 import { applyGlobalNoiseFromUrl } from './translate/contentHelper';
 import { applySiteDisplayRules } from './translate/displayRules';
+import {
+  fetchHnStories,
+  fetchHnStoryDetail,
+  normalizeHnList,
+  normalizeHnLimit,
+  normalizeHnSource,
+  renderHnPage,
+  renderHnStoryPage,
+} from './hn';
 import { inlineExternalStylesheets } from './translate/cssInliner';
 import {
   CF_BASE,
@@ -900,6 +909,96 @@ ${pager}
     if (!Number.isFinite(page) || page < 1) return c.notFound();
     const { rows, total } = await fetchListPage(getD1Databases(c.env), page);
     return renderListPage(page, rows, total);
+  });
+
+  // ── Hacker News 入口 ──────────────────────────────────────
+  // 榜单走官方 Firebase API：topstories（热门）/ beststories（算法精选）。
+  // 详情评论默认走 Algolia：一次请求拿到整棵嵌套 children 树；
+  // ?source=firebase 时改用官方接口按 kids 逐层递归（严格实时，但请求多）。
+
+  /** 上游错误信息只取一行，避免把整段 HTML/堆栈回显到页面。 */
+  function hnErrorDetail(error: unknown): string {
+    const message = (error as Error)?.message || '未知错误';
+    return message.split('\n')[0].slice(0, 300);
+  }
+
+  app.get('/api/hn', async (c) => {
+    const list = normalizeHnList(c.req.query('list'));
+    const limit = normalizeHnLimit(c.req.query('limit'));
+    try {
+      const stories = await fetchHnStories(list, { limit });
+      return c.json({ list, stories, fetchedAt: new Date().toISOString() }, 200, {
+        'Cache-Control': 'public, max-age=300',
+      });
+    } catch (error) {
+      console.error('[HN] list failed:', hnErrorDetail(error));
+      return c.json({ error: hnErrorDetail(error) }, 502, { 'Cache-Control': 'no-store' });
+    }
+  });
+
+  app.get('/api/hn/item/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'invalid story id' }, 400);
+    const source = normalizeHnSource(c.req.query('source'));
+    try {
+      const detail = await fetchHnStoryDetail(id, { source });
+      if (!detail) return c.json({ error: 'story not found' }, 404);
+      return c.json(detail, 200, { 'Cache-Control': 'public, max-age=60' });
+    } catch (error) {
+      console.error('[HN] detail failed:', hnErrorDetail(error));
+      return c.json({ error: hnErrorDetail(error) }, 502, { 'Cache-Control': 'no-store' });
+    }
+  });
+
+  app.get('/hn', async (c) => {
+    const tab = normalizeHnList(c.req.query('tab'));
+    try {
+      const stories = await fetchHnStories(tab, { limit: 30 });
+      return new Response(renderHnPage(stories, tab), {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+      });
+    } catch (error) {
+      console.error('[HN] list page failed:', hnErrorDetail(error));
+      return new Response(renderHnPage([], tab, hnErrorDetail(error)), {
+        status: 502,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
+  });
+
+  app.get('/hn/item/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    const source = normalizeHnSource(c.req.query('source'));
+    if (!Number.isInteger(id) || id <= 0) {
+      return new Response(renderHnStoryPage(
+        { id: 0, title: '无效文章 ID', url: '', text: '', author: '', points: 0, createdAtI: 0, hnUrl: '', comments: [], commentCount: 0, source },
+        'invalid story id',
+      ), { status: 400, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
+    try {
+      const detail = await fetchHnStoryDetail(id, { source });
+      if (!detail) {
+        return new Response(renderHnStoryPage(
+          { id, title: '文章未找到', url: '', text: '', author: '', points: 0, createdAtI: 0, hnUrl: `https://news.ycombinator.com/item?id=${id}`, comments: [], commentCount: 0, source },
+          'story not found',
+        ), { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+      return new Response(renderHnStoryPage(detail), {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' },
+      });
+    } catch (error) {
+      console.error('[HN] detail page failed:', hnErrorDetail(error));
+      const fallback = {
+        id, title: 'Hacker News', url: '', text: '', author: '', points: 0, createdAtI: 0,
+        hnUrl: `https://news.ycombinator.com/item?id=${id}`, comments: [], commentCount: 0, source,
+      };
+      return new Response(renderHnStoryPage(fallback, hnErrorDetail(error)), {
+        status: 502,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
   });
 
   // ── GET /article/:id — 从 D1 取出第 N 次翻译结果展示 ────────
