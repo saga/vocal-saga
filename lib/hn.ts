@@ -491,9 +491,6 @@ ${detail.comments.length ? renderComments(detail.comments) : '<p class="empty">æ
   .pagination { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 28px 0; font-size: 14px; }
   .pagination a { color: #2563eb; text-decoration: none; }
   .pagination .disabled { color: #d1d5db; }
-  .pagination { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 28px 0; font-size: 14px; }
-  .pagination a { color: #2563eb; text-decoration: none; }
-  .pagination .disabled { color: #d1d5db; }
   .footer { margin-top: 32px; color: #9ca3af; font-size: 12px; }
 </style>
 </head>
