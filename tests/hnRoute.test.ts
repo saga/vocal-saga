@@ -137,6 +137,36 @@ describe('GET /hn — 带 tab 的列表页', () => {
     expect(html).toContain('/hn/item/31');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(html).not.toContain('<img src=x');
+    expect(html).not.toContain('>HN</a>');
+    expect(html).not.toContain('alice');
+  });
+
+  it('同一榜单首页在 30 分钟内复用 KV 缓存', async () => {
+    const values = new Map<string, string>();
+    const putOptions: unknown[] = [];
+    const kv = {
+      get: vi.fn(async (key: string) => values.get(key) ?? null),
+      put: vi.fn(async (key: string, value: string, options?: unknown) => {
+        values.set(key, value);
+        putOptions.push(options);
+      }),
+    };
+    const { calls } = installFetch([
+      ['v0/topstories.json', [41]],
+      ['v0/item/41.json', story(41)],
+    ]);
+    const app = createApp({ VOCAL_SAGA_KV: kv });
+
+    const first = await app.request(req('/hn'));
+    const second = await app.request(req('/hn'));
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(first.headers.get('cache-control')).toBe('public, max-age=1800');
+    expect(calls).toHaveLength(2);
+    expect(kv.get).toHaveBeenCalledTimes(2);
+    expect(kv.put).toHaveBeenCalledTimes(1);
+    expect(putOptions[0]).toEqual({ expirationTtl: 1800 });
   });
 });
 
