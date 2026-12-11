@@ -491,6 +491,9 @@ ${detail.comments.length ? renderComments(detail.comments) : '<p class="empty">�
   .pagination { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 28px 0; font-size: 14px; }
   .pagination a { color: #2563eb; text-decoration: none; }
   .pagination .disabled { color: #d1d5db; }
+  .pagination { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 28px 0; font-size: 14px; }
+  .pagination a { color: #2563eb; text-decoration: none; }
+  .pagination .disabled { color: #d1d5db; }
   .footer { margin-top: 32px; color: #9ca3af; font-size: 12px; }
 </style>
 </head>
@@ -592,6 +595,7 @@ export function renderHnPage(
 <h1>Hacker News</h1>
 <nav class="tabs">${tabs}</nav>
 ${content}
+${paginationHtml}
 <div class="footer">榜单：<a href="https://github.com/hackernews/api" target="_blank" rel="noopener">Firebase HN API</a> · 详情评论：<a href="https://hn.algolia.com/api" target="_blank" rel="noopener">Algolia HN API</a></div>
 </body>
 </html>`;
