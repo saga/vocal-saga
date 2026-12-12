@@ -194,9 +194,10 @@ export function evaluateLiteraryReviewAcceptance(
         (Array.isArray(payload.unresolvedMustFixIds) && payload.unresolvedMustFixIds.length > 0)) {
       addBlocked(batchIndex, 'review-reports-unresolved-must-fix');
     }
-    const missingCandidateIds = (Array.isArray(payload.reviewMissingIds) ? payload.reviewMissingIds : [])
-      .filter((id: unknown) => typeof id === 'string' && actualCandidateSet.has(id));
-    for (const segmentId of missingCandidateIds) addBlocked(batchIndex, 'candidate-not-reviewed:' + segmentId);
+    const reviewMissingIds = Array.isArray(payload.reviewMissingIds) ? payload.reviewMissingIds : [];
+    if (reviewMissingIds.length > 0) {
+      addBlocked(batchIndex, 'review-reports-missing-segments:' + reviewMissingIds.length);
+    }
 
     if (!Array.isArray(payload.reviewStages) || payload.reviewStages.length === 0) {
       addBlocked(batchIndex, 'review-stage-evidence-missing');
@@ -206,9 +207,13 @@ export function evaluateLiteraryReviewAcceptance(
           addBlocked(batchIndex, 'review-stage-not-completed:' + String(stage?.task || 'unknown'));
           continue;
         }
-        const missingStageIds = (Array.isArray(stage.missingIds) ? stage.missingIds : [])
-          .filter((id: unknown) => typeof id === 'string' && actualCandidateSet.has(id));
-        for (const segmentId of missingStageIds) addBlocked(batchIndex, 'review-stage-missing-candidate:' + segmentId);
+        if (Number(stage.reviewedCount) !== candidateIds.length) {
+          addBlocked(batchIndex, 'review-stage-coverage-mismatch:' + String(stage.task || 'unknown'));
+        }
+        const missingStageIds = Array.isArray(stage.missingIds) ? stage.missingIds : [];
+        if (missingStageIds.length > 0) {
+          addBlocked(batchIndex, 'review-stage-reports-missing-segments:' + String(stage.task || 'unknown'));
+        }
       }
     }
   }
