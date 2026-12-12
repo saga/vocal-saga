@@ -61,7 +61,10 @@ export function summarizeEditorOutput(rows, output) {
     ? output.reviewedIds.filter((id) => typeof id === 'string')
     : []);
   const reviewed = rows.filter((row) => reviewedIds.has(row.id) && typeof translations[row.id] === 'string');
-  const edited = reviewed.filter((row) => translations[row.id] !== row.draft);
+  const initialTranslations = output?.initialTranslations && typeof output.initialTranslations === 'object'
+    ? output.initialTranslations : {};
+  const edited = reviewed.filter((row) =>
+    translations[row.id] !== (typeof initialTranslations[row.id] === 'string' ? initialTranslations[row.id] : row.draft));
   const findings = Array.isArray(output?.findings) ? output.findings : [];
   const aspectCounts = {};
   for (const finding of findings) {
