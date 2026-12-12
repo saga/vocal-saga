@@ -73,6 +73,23 @@ test('final benchmark edit counts compare against the model initial translation,
   assert.equal(summary.editRatePercent, 50);
 });
 
+test('final benchmark edit counts compare against the model initial translation, not the supplied reference draft', () => {
+  const summary = summarizeEditorOutput(rows, {
+    initialTranslations: {
+      p1: '而我的身体，仍记得过去。',
+      p2: '她并未回答。',
+    },
+    translations: {
+      p1: '而我的身体，仍记得过去。',
+      p2: '她没有回答。',
+    },
+    reviewedIds: ['p1', 'p2'],
+  });
+  assert.equal(summary.editedCount, 1);
+  assert.equal(summary.unchangedCount, 1);
+  assert.equal(summary.editRatePercent, 50);
+});
+
 test('blind review packet never substitutes the initial draft for a missing model candidate', () => {
   const first = {
     initialTranslations: { p1: '初译甲。' },
