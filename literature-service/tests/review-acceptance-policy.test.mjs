@@ -22,12 +22,13 @@ const batchCompleted = (batchIndex, payload = {}) => ({
     reviewDisposition: 'reviewed', qualityAccepted: true,
     unresolvedMustFixCount: 0, unresolvedMustFixIds: [],
     reviewMissingIds: [],
-    reviewStages: [{ task: 'accuracyReview', status: 'completed', missingIds: [] }],
+    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
     ...payload,
   },
 });
 const candidateOptions = (...ids) => ({
   translationMode: 'literary', reviewEnabled: true, candidateSegmentIds: ids,
+  candidateIntegrityErrors: [], unresolvedMustFixSegmentIds: [],
 });
 
 test('automatic acceptance is allowed only when every persisted candidate has complete passing review evidence', () => {
