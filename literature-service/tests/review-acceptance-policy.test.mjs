@@ -186,6 +186,23 @@ test('completed review stages must each cover every persisted candidate', () => 
   assert.ok(decision.blockedBatches.some((item) => item.reason === 'review-stage-coverage-mismatch:accuracyReview'));
 });
 
+test('a review stage cannot pass with the right count but the wrong reviewed segment ID', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchStarted(1), translationCompleted(1),
+    batchCompleted(1, {
+      reviewStages: [{
+        task: 'accuracyReview',
+        status: 'completed',
+        reviewedCount: 1,
+        reviewedIds: ['different-segment'],
+        missingIds: [],
+      }],
+    }),
+  ], candidateOptions(candidateId(1)));
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'review-stage-coverage-mismatch:accuracyReview'));
+});
+
 test('any batch-reported review gap blocks acceptance even when a candidate ID is omitted from the missing list', () => {
   const decision = evaluateLiteraryReviewAcceptance([
     batchStarted(1), translationCompleted(1),
