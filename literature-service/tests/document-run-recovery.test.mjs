@@ -243,5 +243,38 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
   assert.ok(pendingFindingRestart.getEvents(project.projectId, pendingFindingRun.runId, 0, 100).some((event) =>
     event.type === 'translations.auto-acceptance.skipped',
   ));
+  pendingFindingRestart.acceptCandidates(project.projectId, pendingFindingRun.runId);
+
+  // A candidate pointer can be damaged while its result row still exists. The review
+  // events must not make the orphaned candidate eligible for automatic acceptance.
+  const corruptCandidateRun = pendingFindingRestart.createRun(project.projectId, { scope: { type: 'ids', ids: ['s4'] } });
+  assert.equal(pendingFindingRestart.saveCandidates(project.projectId, corruptCandidateRun.runId, [
+    { segmentId: 's4', text: '候选译文：候选结果关联已损坏。' },
+  ]), true);
+  db.prepare('UPDATE run_segments SET candidate_result_id = NULL WHERE run_id = ? AND segment_id = ?')
+    .run(corruptCandidateRun.runId, 's4');
+  pendingFindingRestart.appendEvent(project.projectId, corruptCandidateRun.runId, 'batch.started', {
+    batchIndex: 1, segmentIds: ['s4'],
+  });
+  pendingFindingRestart.appendEvent(project.projectId, corruptCandidateRun.runId, 'batch.translation.completed', {
+    batchIndex: 1, candidateCount: 1, candidateSegmentIds: ['s4'], reviewScheduled: true,
+  });
+  pendingFindingRestart.appendEvent(project.projectId, corruptCandidateRun.runId, 'batch.completed', {
+    batchIndex: 1, candidateCount: 1, reviewCompleted: true,
+    reviewStatus: 'completed', reviewDisposition: 'reviewed', qualityAccepted: true,
+    unresolvedMustFixCount: 0, unresolvedMustFixIds: [], reviewMissingIds: [],
+    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
+  });
+  db.prepare("UPDATE translation_runs SET status = 'awaiting_acceptance', finished_at = ? WHERE run_id = ?")
+    .run(new Date().toISOString(), corruptCandidateRun.runId);
+  const corruptCandidateRestart = new DocumentProjectStore(store.rootDir);
+  corruptCandidateRestart.initialize();
+  const corruptCandidateRecovered = corruptCandidateRestart.getRun(project.projectId, corruptCandidateRun.runId);
+  assert.equal(corruptCandidateRecovered.status, 'awaiting_acceptance');
+  assert.equal(Number(corruptCandidateRecovered.counts.candidate || 0), 1);
+  assert.equal(corruptCandidateRecovered.automaticAcceptanceBlocked, true);
+  assert.ok(corruptCandidateRestart.getEvents(project.projectId, corruptCandidateRun.runId, 0, 100).some((event) =>
+    event.type === 'translations.auto-acceptance.skipped',
+  ));
 
 });
