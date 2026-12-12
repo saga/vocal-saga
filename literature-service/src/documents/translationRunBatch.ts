@@ -56,7 +56,7 @@ interface BatchReviewState {
   pendingStyleFindings: Array<{ segmentId: string; finding: Record<string, any> }>;
   reviewTaskOutcomes: Array<{
     task: string; stage: string; status: 'completed' | 'partial' | 'failed' | 'timeout';
-    reviewedCount: number; missingIds: string[]; durationMs: number;
+    reviewedCount: number; reviewedIds: string[]; missingIds: string[]; durationMs: number;
   }>;
 }
 
@@ -388,7 +388,7 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
   if (!deterministicComplete) {
     state.reviewTaskOutcomes.push({
       task: 'deterministic', stage: 'deterministic-review', status: 'partial',
-      reviewedCount: 0, missingIds: state.reviewedItems.map((item) => item.id), durationMs: 0,
+      reviewedCount: 0, reviewedIds: [], missingIds: state.reviewedItems.map((item) => item.id), durationMs: 0,
     });
   }
   if (scope.reviewStrength === 'weak') {
@@ -422,7 +422,7 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
       const status = reviewFailureStatus(error);
       state.reviewTaskOutcomes.push({
         task: 'accuracyReview', stage: finalReviewStage, status,
-        reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
+        reviewedCount: 0, reviewedIds: [], missingIds: state.reviewTargets.map((item) => item.id),
         durationMs: Date.now() - reviewStartedAt,
       });
     }
@@ -602,7 +602,7 @@ async function runDeterministicReview(scope: RunBatchScope, state: BatchReviewSt
   });
   state.reviewTaskOutcomes.push({
     task: 'deterministic', stage: 'deterministic-review', status: 'completed',
-    reviewedCount: state.reviewedItems.length, missingIds: [], durationMs,
+    reviewedCount: state.reviewedItems.length, reviewedIds: state.reviewedItems.map((item) => item.id), missingIds: [], durationMs,
   });
   return true;
 }
@@ -740,7 +740,7 @@ async function runStyleReview(
     const status = missingIds.length || result.retryError ? 'partial' : 'completed';
     const durationMs = Date.now() - startedAt;
     state.reviewTaskOutcomes.push({
-      task, stage, status, reviewedCount: reviewedIds.length, missingIds, durationMs,
+      task, stage, status, reviewedCount: reviewedIds.length, reviewedIds, missingIds, durationMs,
     });
     recordReviewTaskUsage(scope, state, result, task, stage, runId + '-' + stage + '-' + batchIndex);
     store.appendEvent(projectId, runId, 'stage.completed', {
@@ -773,7 +773,7 @@ async function runStyleReview(
     const status = reviewFailureStatus(error);
     const durationMs = Date.now() - startedAt;
     state.reviewTaskOutcomes.push({
-      task, stage, status, reviewedCount: 0,
+      task, stage, status, reviewedCount: 0, reviewedIds: [],
       missingIds: reviewedItems.map((item) => item.id), durationMs,
     });
     if (store.getRunStatus(projectId, runId) !== 'cancelled') {
@@ -863,7 +863,7 @@ async function runBilingualReview(
   } catch (error) {
     state.reviewTaskOutcomes.push({
       task: 'accuracyReview', stage, status: reviewFailureStatus(error),
-      reviewedCount: 0, missingIds: state.reviewTargets.map((item) => item.id),
+      reviewedCount: 0, reviewedIds: [], missingIds: state.reviewTargets.map((item) => item.id),
       durationMs: Date.now() - accuracyStartedAt,
     });
     throw error;
@@ -945,7 +945,7 @@ async function runBilingualReview(
   const status = missingList.length || result.retryError ? 'partial' : 'completed';
   state.reviewTaskOutcomes.push({
     task: 'accuracyReview', stage, status,
-    reviewedCount: coveredIds.size, missingIds: missingList,
+    reviewedCount: coveredIds.size, reviewedIds: Array.from(coveredIds), missingIds: missingList,
     durationMs: Date.now() - accuracyStartedAt,
   });
   emitReviewOutcome(scope, state, result, candidates.length, accuracyStartedAt, stage, requestId, reviewFocus);
