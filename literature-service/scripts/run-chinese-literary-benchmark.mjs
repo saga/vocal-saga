@@ -250,14 +250,14 @@ async function runProductionModel(
       taskProfiles: {
         translation: {
           model: config.model,
-          fallbackModel: 'hy3',
+          fallbackModel: '',
           thinkingMode: config.translationThinking,
           effort: config.translationEffort,
           promptCacheRetention: 'long',
         },
         accuracyReview: {
           model: config.accuracyModel,
-          fallbackModel: 'hy3',
+          fallbackModel: '',
           thinkingMode: config.reviewThinking,
           effort: config.reviewEffort,
           promptCacheRetention: 'long',
@@ -486,6 +486,7 @@ async function main() {
         translationThinking, translationEffort,
         reviewThinking, reviewEffort,
         reviewStrength: 'medium',
+        modelFallback: 'disabled for translation and bilingual review to prevent mixed-model candidates',
         batchSize,
         contextPolicy: 'production selected-ID scope; lightweight context for scopes within 12 segments and 6000 source chars',
       },
@@ -525,6 +526,7 @@ async function main() {
         translationThinking, translationEffort,
         reviewThinking, reviewEffort,
         reviewStrength: 'medium',
+        modelFallback: 'disabled for translation and bilingual review to prevent mixed-model candidates',
         contextPolicy: 'production selected-ID scope; lightweight context for scopes within 12 segments and 6000 source chars',
       },
       coverage: {
