@@ -28,9 +28,9 @@
 - [x] candidate 与事件账本的片段 ID / 数量不一致、批次归属缺失或存在歧义时，一律 fail closed。
 - [x] 必须明确满足 `reviewCompleted`、`reviewStatus=completed`、`reviewDisposition=reviewed`、`qualityAccepted=true`。
 - [x] 数据库或审校事件中存在未解决的 must-fix、审校缺失片段或未完成阶段时，禁止自动采纳。
-- [x] 每个必需审校阶段都必须覆盖本批全部候选片段；不能只凭阶段状态为 completed 就放行。
+- [x] 每个必需审校阶段都必须提供实际 reviewed segment IDs，并与本批 candidate ID 集合完全相等；不能只凭数量或阶段状态为 completed 就放行。
 - [x] 审校闸门阻止自动采纳时，保留候选并向扩展 UI 暴露明确状态；用户仍可检查后手动处理。
-- [x] 增加回归：审校超时、全部事件缺失、事件与 SQLite 不一致、候选结果指针损坏、数据库仍有 pending must-fix、伪造“审校通过”事件等。
+- [x] 增加回归：审校超时、全部事件缺失、事件与 SQLite 不一致、候选结果指针损坏、结果记录指向错误 segment、数据库仍有 pending must-fix、伪造“审校通过”事件，以及审校阶段返回错误/重复 ID。
 
 ### P1 — 提升初译的语义准确性
 
@@ -47,11 +47,13 @@
 
 ### P2 — 验证与真实模型评测
 
-- [x] 本轮最新代码提交的 Literature Service 全量测试、TypeScript typecheck 与主仓库 CI 全部通过（GitHub Actions run #2966、#103）。
+- [x] 本轮最新代码提交的 Literature Service 全量测试（485 项、0 失败）、TypeScript typecheck 与主仓库 CI 全部通过（GitHub Actions run #2975、#111）。
 - [x] fanyi-extension 全量 Vitest、TypeScript 与 Chrome/Firefox 构建在此前修复提交上通过；本轮未改动扩展代码。
 - [x] Benchmark 驱动器改为调用生产 `startProjectTranslationRun`，执行真实初译、medium 双语审校和服务端自动采纳闸门。
 - [x] Benchmark 保留初译与最终译文，记录模型、thinking/effort、审校阶段、Finding、用量、覆盖和采纳结果；默认初译 thinking enabled/low，审校 adaptive/medium。
 - [x] Benchmark 使用隔离的临时 SQLite 项目，装载 Literature Service 环境配置；不会写入用户真实项目数据库。
+- [x] A/B 对照禁用翻译与审校 fallback model，避免主模型失败后混入其他模型污染候选集。
+- [x] 同步 Benchmark README 与 dataset schema，明确 `source` 是实际参与初译的原文，`draft` 仅作为人工盲评参考，并说明生产推理配置与隔离运行方式。
 - [ ] 使用固定、权利来源明确的 100–200 段长篇文学语料执行真实模型对照；初译与审校分别留存原始结果、模型/推理设置、Prompt 版本、用量、修订和最终译文。
 - [ ] 对生产链路的最终候选做匿名盲评，分别评价忠实度、中文自然度、人物声音、节奏/文体与过度编辑；不能用 Finding 数量或自动采纳率代替质量结论。
 
