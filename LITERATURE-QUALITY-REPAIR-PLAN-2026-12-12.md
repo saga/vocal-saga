@@ -24,7 +24,7 @@
 
 - [x] 正常结束与服务重启复用同一套文学审校验收规则。
 - [x] 验收时直接读取 SQLite 中真实 candidate，不再把事件日志当作唯一事实来源。
-- [x] 核验 candidate 结果记录、Run 归属、译文内容、来源 hash 与 candidate 指针完整性。
+- [x] 核验 candidate 结果记录、Run 归属、segment 归属、译文内容、来源 hash 与 candidate 指针完整性。
 - [x] candidate 与事件账本的片段 ID / 数量不一致、批次归属缺失或存在歧义时，一律 fail closed。
 - [x] 必须明确满足 `reviewCompleted`、`reviewStatus=completed`、`reviewDisposition=reviewed`、`qualityAccepted=true`。
 - [x] 数据库或审校事件中存在未解决的 must-fix、审校缺失片段或未完成阶段时，禁止自动采纳。
@@ -47,7 +47,7 @@
 
 ### P2 — 验证与真实模型评测
 
-- [ ] 本轮最新提交的 Literature Service 全量测试、TypeScript typecheck 与主仓库 CI 全部通过（等待当前 GitHub Actions 结果）。
+- [x] 本轮最新代码提交的 Literature Service 全量测试、TypeScript typecheck 与主仓库 CI 全部通过（GitHub Actions run #2966、#103）。
 - [x] fanyi-extension 全量 Vitest、TypeScript 与 Chrome/Firefox 构建在此前修复提交上通过；本轮未改动扩展代码。
 - [x] Benchmark 驱动器改为调用生产 `startProjectTranslationRun`，执行真实初译、medium 双语审校和服务端自动采纳闸门。
 - [x] Benchmark 保留初译与最终译文，记录模型、thinking/effort、审校阶段、Finding、用量、覆盖和采纳结果；默认初译 thinking enabled/low，审校 adaptive/medium。
