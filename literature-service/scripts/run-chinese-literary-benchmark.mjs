@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { runLiteraryReview } from '../src/literary.ts';
 
 const MAX_BATCH_SIZE = 32;
 
@@ -79,10 +79,14 @@ export function summarizeEditorOutput(rows, output) {
 export function buildBlindReviewPacket(rows, first, second, swap = false) {
   const firstTranslations = first?.translations || {};
   const secondTranslations = second?.translations || {};
-  const firstReviewed = new Set(Array.isArray(first?.reviewedIds) ? first.reviewedIds : Object.keys(firstTranslations));
-  const secondReviewed = new Set(Array.isArray(second?.reviewedIds) ? second.reviewedIds : Object.keys(secondTranslations));
+  const firstInitial = first?.initialTranslations || {};
+  const secondInitial = second?.initialTranslations || {};
+  const firstReviewed = new Set(Array.isArray(first?.reviewedIds) ? first.reviewedIds : []);
+  const secondReviewed = new Set(Array.isArray(second?.reviewedIds) ? second.reviewedIds : []);
   const modelA = swap ? secondTranslations : firstTranslations;
   const modelB = swap ? firstTranslations : secondTranslations;
+  const initialA = swap ? secondInitial : firstInitial;
+  const initialB = swap ? firstInitial : secondInitial;
   const reviewedA = swap ? secondReviewed : firstReviewed;
   const reviewedB = swap ? firstReviewed : secondReviewed;
   const items = rows.map((row) => {
@@ -93,7 +97,9 @@ export function buildBlindReviewPacket(rows, first, second, swap = false) {
       genre: row.genre,
       targetLang: row.targetLang,
       source: row.source,
-      initialDraft: row.draft,
+      referenceDraft: row.draft,
+      candidateAInitial: hasA && typeof initialA[row.id] === 'string' ? initialA[row.id] : null,
+      candidateBInitial: hasB && typeof initialB[row.id] === 'string' ? initialB[row.id] : null,
       candidateA: hasA ? modelA[row.id] : null,
       candidateAStatus: hasA ? 'reviewed' : 'missing',
       candidateB: hasB ? modelB[row.id] : null,
@@ -102,8 +108,9 @@ export function buildBlindReviewPacket(rows, first, second, swap = false) {
   });
   return {
     packet: {
-      version: 2,
-      instructions: '候选 A/B 的模型身份已隐藏。只有 candidateStatus=reviewed 的候选才可评分；missing 不得用初译代替或当作候选。先独立评价中文自然度、叙述声音、人物差异、文学节奏和过度编辑，再对照原文评价忠实度。不要因为改动更多就给更高分。',
+      version: 3,
+      evaluationStage: 'final output from the production literary translation + medium bilingual review pipeline',
+      instructions: '候选 A/B 的模型身份已隐藏。candidateA/B 是生产链路经过 medium 合并审校后的最终候选；candidateAInitial/BInitial 是同一链路的初译，仅作过程参考。只有 candidateStatus=reviewed 的最终候选才可评分；missing 不得用参考译文或初译代替。先独立评价中文自然度、叙述声音、人物差异、文学节奏和过度编辑，再对照原文评价忠实度。不要因为改动更多就给更高分。',
       rubric: {
         chineseNaturalness: '中文是否自然、准确、成熟；是否残留翻译腔。',
         narrativeVoice: '是否保留叙述距离、语域、语气和作者声音。',
@@ -147,121 +154,229 @@ function humanReviewCsv(rows, reviewerId) {
   ].join('\n') + '\n';
 }
 
-async function runEditorModel(rows, config, modelKey, targetLang, runId, batchSize) {
-  const translations = {};
-  const findings = [];
-  const reviewedIds = new Set();
+function splitRowsIntoBatches(rows, maxSegments, maxSourceChars) {
   const batches = [];
-  for (let offset = 0; offset < rows.length; offset += batchSize) {
-    const batch = rows.slice(offset, offset + batchSize);
-    const body = {
-      target: targetLang,
-      chapterTitle: 'Chinese literary benchmark',
-      provider: config.provider,
-      runtime: config.provider,
-      model: config.model,
-      taskProfiles: {
-        styleReview: { model: config.model, thinkingMode: 'disabled', effort: 'low' },
-        accuracyReview: { model: config.accuracyModel, thinkingMode: 'disabled', effort: 'low' },
-      },
-      reviewFocus: 'style',
-      chineseMonolingualEdit: true,
-      voiceContext: {},
-      translationBrief: null,
-      precedingSegments: [],
-      segments: batch.map((row) => ({
-        id: row.id, source: row.source, draft: row.draft, kind: 'paragraph', contextPath: row.genre,
-      })),
-    };
-    const result = await runLiteraryReview(body, runId + ':' + modelKey + ':style:' + Math.floor(offset / batchSize),
-      'document:chinese-literary-benchmark:' + runId + ':' + modelKey);
-    const batchReviewed = new Set(Array.isArray(result.reviewedIds) ? result.reviewedIds : []);
-    for (const row of batch) {
-      if (!batchReviewed.has(row.id) || typeof result.translations?.[row.id] !== 'string') continue;
-      reviewedIds.add(row.id);
-      translations[row.id] = result.translations[row.id];
+  let current = [];
+  let currentChars = 0;
+  for (const row of rows) {
+    const chars = row.source.length;
+    if (current.length && (current.length >= maxSegments || currentChars + chars > maxSourceChars)) {
+      batches.push(current);
+      current = [];
+      currentChars = 0;
     }
-    findings.push(...(result.findings || []));
-    batches.push({
-      batchIndex: Math.floor(offset / batchSize),
-      expectedIds: batch.map((row) => row.id),
-      reviewedIds: batch.filter((row) => batchReviewed.has(row.id)).map((row) => row.id),
-      missingIds: batch.filter((row) => !batchReviewed.has(row.id)).map((row) => row.id),
-      reviewedCount: batchReviewed.size,
-      missingCount: batch.length - batchReviewed.size,
-      findingCount: (result.findings || []).length,
-      promptChars: result.promptChars,
-      contextChars: result.contextChars,
-    });
+    current.push(row);
+    currentChars += chars;
   }
-  const output = {
-    translations,
-    findings,
-    batches,
-    reviewedIds: Array.from(reviewedIds),
-    missingIds: rows.filter((row) => !reviewedIds.has(row.id)).map((row) => row.id),
-  };
-  return { ...output, metrics: summarizeEditorOutput(rows, output) };
+  if (current.length) batches.push(current);
+  return batches;
 }
 
-async function runAccuracyScreen(rows, editorOutput, config, candidateKey, targetLang, runId, batchSize) {
-  const candidateIds = new Set(Array.isArray(editorOutput.reviewedIds) ? editorOutput.reviewedIds : []);
-  const candidateRows = rows.filter((row) => candidateIds.has(row.id) && typeof editorOutput.translations?.[row.id] === 'string');
-  const results = [];
-  for (let offset = 0; offset < candidateRows.length; offset += batchSize) {
-    const batch = candidateRows.slice(offset, offset + batchSize);
-    const body = {
-      target: targetLang,
-      chapterTitle: 'Chinese literary benchmark fidelity review',
+async function waitForRun(store, projectId, runId) {
+  const deadline = Date.now() + 60 * 60 * 1000;
+  const terminal = new Set(['completed', 'partial', 'failed', 'cancelled', 'paused', 'awaiting_acceptance']);
+  while (Date.now() < deadline) {
+    const status = store.getRunStatus(projectId, runId);
+    if (terminal.has(String(status))) return store.getRun(projectId, runId);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  throw new Error('Benchmark Run 超过 60 分钟仍未结束：' + runId);
+}
+
+async function readAllRunEvents(store, projectId, runId) {
+  const events = [];
+  let afterEventId = 0;
+  for (let pageIndex = 0; pageIndex < 100; pageIndex++) {
+    const page = store.getEvents(projectId, runId, afterEventId, 1_000, false);
+    if (!page.length) break;
+    events.push(...page);
+    const lastId = Number(page[page.length - 1]?.eventId || 0);
+    if (!lastId || lastId <= afterEventId) throw new Error('Benchmark Run event pagination did not advance');
+    afterEventId = lastId;
+    if (page.length < 1_000) break;
+    if (pageIndex === 99) throw new Error('Benchmark Run event history exceeds safe read limit');
+  }
+  return events;
+}
+
+/**
+ * Run the same production document workflow used by the application:
+ * create project -> create scoped Run -> startProjectTranslationRun -> translation ->
+ * configured medium bilingual review -> server acceptance gate.
+ */
+async function runProductionModel(
+  rows, config, modelKey, targetLang, benchmarkRunId, batchSize, dependencies,
+) {
+  const { store, startProjectTranslationRun, buildLiterarySystemContent } = dependencies;
+  const project = store.createProject({
+    title: 'Chinese literary production benchmark ' + modelKey,
+    format: 'txt',
+    sourceFileName: 'literary-benchmark-' + modelKey + '.txt',
+    segments: rows.map((row) => ({
+      id: row.id,
+      text: row.source,
+      kind: 'paragraph',
+      contextPath: row.genre,
+    })),
+    prompt: {
+      name: 'Production literary benchmark',
+      systemPrompt: buildLiterarySystemContent('en', targetLang),
+      userPromptTemplate: '',
+      sourceLang: 'en',
+      targetLang,
       provider: config.provider,
-      runtime: config.provider,
-      model: config.accuracyModel,
-      taskProfiles: {
-        accuracyReview: { model: config.accuracyModel, thinkingMode: 'disabled', effort: 'medium' },
+      model: config.model,
+      translationMode: 'literary',
+      literaryReview: true,
+      translationStrategy: {
+        maxBatchSegments: batchSize,
+        maxBatchSourceChars: 6_000,
+        translationConcurrency: 1,
+        reviewConcurrency: 1,
+        reviewStrength: 'medium',
+        precedingContextSegments: 2,
+        contextBudgetChars: 8_000,
+        maxModelAttempts: 2,
       },
-      reviewFocus: 'accuracy',
-      chineseMonolingualEdit: false,
-      voiceContext: {},
-      translationBrief: null,
-      precedingSegments: [],
-      segments: batch.map((row) => ({
-        id: row.id,
-        source: row.source,
-        draft: editorOutput.translations[row.id],
-        initialDraft: row.draft,
-        kind: 'paragraph',
-        contextPath: row.genre,
-      })),
-    };
-    const result = await runLiteraryReview(body, runId + ':' + candidateKey + ':accuracy:' + Math.floor(offset / batchSize),
-      'document:chinese-literary-benchmark:' + runId + ':' + candidateKey + ':accuracy');
-    const batchReviewed = new Set(Array.isArray(result.reviewedIds) ? result.reviewedIds : []);
-    results.push({
-      batchIndex: Math.floor(offset / batchSize),
-      expectedIds: batch.map((row) => row.id),
-      reviewedIds: batch.filter((row) => batchReviewed.has(row.id)).map((row) => row.id),
-      missingIds: batch.filter((row) => !batchReviewed.has(row.id)).map((row) => row.id),
-      reviewedCount: batch.filter((row) => batchReviewed.has(row.id)).length,
-      missingCount: batch.filter((row) => !batchReviewed.has(row.id)).length,
-      findings: result.findings || [],
+      taskProfiles: {
+        translation: {
+          model: config.model,
+          fallbackModel: 'hy3',
+          thinkingMode: config.translationThinking,
+          effort: config.translationEffort,
+          promptCacheRetention: 'long',
+        },
+        accuracyReview: {
+          model: config.accuracyModel,
+          fallbackModel: 'hy3',
+          thinkingMode: config.reviewThinking,
+          effort: config.reviewEffort,
+          promptCacheRetention: 'long',
+        },
+      },
+    },
+  });
+
+  const translations = {};
+  const initialTranslations = {};
+  const reviewedIds = new Set();
+  const acceptedIds = new Set();
+  const findings = [];
+  const batches = [];
+  const runSummaries = [];
+  const requestedBatches = splitRowsIntoBatches(rows, batchSize, 6_000);
+
+  for (let batchOffset = 0; batchOffset < requestedBatches.length; batchOffset++) {
+    const batch = requestedBatches[batchOffset];
+    const run = store.createRun(project.projectId, {
+      scope: { type: 'ids', ids: batch.map((row) => row.id) },
+    });
+    const started = startProjectTranslationRun(project.projectId, run.runId);
+    if (!started?.accepted) throw new Error('生产 Run 未能启动：' + run.runId);
+    const finalRun = await waitForRun(store, project.projectId, run.runId);
+    const { db } = store.getProjectContext(project.projectId);
+    const resultRows = db.prepare(
+      'SELECT segment_id, translation_text, accepted FROM translation_results WHERE run_id = ? ORDER BY rowid',
+    ).all(run.runId);
+
+    // First record is the raw production translation; latest record is the post-review candidate.
+    for (const row of resultRows) {
+      const id = String(row.segment_id);
+      const text = String(row.translation_text || '');
+      if (!Object.prototype.hasOwnProperty.call(initialTranslations, id)) initialTranslations[id] = text;
+      translations[id] = text;
+      if (Number(row.accepted) === 1) acceptedIds.add(id);
+    }
+
+    const events = await readAllRunEvents(store, project.projectId, run.runId);
+    const translationEvents = new Map();
+    const completionEvents = new Map();
+    for (const event of events) {
+      const index = Number(event.payload?.batchIndex);
+      if (!Number.isSafeInteger(index) || index < 1) continue;
+      if (event.type === 'batch.translation.completed') translationEvents.set(index, event.payload);
+      if (event.type === 'batch.completed') completionEvents.set(index, event.payload);
+    }
+    for (const [index, translated] of translationEvents) {
+      const completed = completionEvents.get(index);
+      const stagesPass = Array.isArray(completed?.reviewStages) &&
+        completed.reviewStages.length > 0 &&
+        completed.reviewStages.every((stage) => stage?.status === 'completed');
+      if (completed?.reviewCompleted === true &&
+          completed?.reviewStatus === 'completed' &&
+          completed?.reviewDisposition === 'reviewed' &&
+          completed?.qualityAccepted === true &&
+          Number(completed?.unresolvedMustFixCount || 0) === 0 &&
+          stagesPass) {
+        for (const id of Array.isArray(translated.candidateSegmentIds) ? translated.candidateSegmentIds : []) {
+          if (typeof id === 'string') reviewedIds.add(id);
+        }
+      }
+      batches.push({
+        runId: run.runId,
+        batchIndex: index,
+        candidateSegmentIds: Array.isArray(translated.candidateSegmentIds) ? translated.candidateSegmentIds : [],
+        reviewScheduled: translated.reviewScheduled === true,
+        reviewStatus: completed?.reviewStatus || 'missing',
+        qualityAccepted: completed?.qualityAccepted === true,
+        unresolvedMustFixCount: Number(completed?.unresolvedMustFixCount || 0),
+        reviewStages: Array.isArray(completed?.reviewStages) ? completed.reviewStages : [],
+      });
+    }
+
+    const detail = store.getRun(project.projectId, run.runId);
+    for (const item of detail.findings || []) {
+      findings.push({
+        ...(item.finding && typeof item.finding === 'object' ? item.finding : {}),
+        findingId: item.findingId,
+        segmentId: item.segmentId,
+        category: item.category,
+        priority: item.priority,
+        persistenceStatus: item.status,
+        runId: run.runId,
+      });
+    }
+
+    runSummaries.push({
+      runId: run.runId,
+      scopeSegmentIds: batch.map((row) => row.id),
+      status: finalRun.status,
+      counts: finalRun.counts,
+      automaticAcceptanceBlocked: finalRun.automaticAcceptanceBlocked === true,
+      translationModelEvents: events.filter((event) =>
+        event.type === 'batch.prompt.ready' && event.payload?.stage === 'translate')
+        .map((event) => ({
+          model: event.payload.model,
+          thinkingMode: event.payload.thinkingMode,
+          effort: event.payload.effort,
+        })),
+      reviewUsage: events.filter((event) =>
+        event.type === 'model.usage' && String(event.payload?.stage || '').includes('review')),
+      modelUsage: events.filter((event) => event.type === 'model.usage'),
     });
   }
-  const findings = results.flatMap((item) => item.findings);
-  const reviewedIds = Array.from(new Set(results.flatMap((item) => item.reviewedIds)));
-  const reviewedSet = new Set(reviewedIds);
-  const missingIds = candidateRows.filter((row) => !reviewedSet.has(row.id)).map((row) => row.id);
-  return {
-    candidateCount: candidateRows.length,
-    skippedCandidateCount: rows.length - candidateRows.length,
-    batchCount: results.length,
-    reviewedCount: reviewedIds.length,
-    missingCount: missingIds.length,
-    reviewedIds,
-    missingIds,
-    accuracyFindingCount: findings.filter((item) => item.category === 'accuracy').length,
-    terminologyFindingCount: findings.filter((item) => item.category === 'terminology').length,
+
+  const output = {
+    translations,
+    initialTranslations,
     findings,
-    batches: results,
+    batches,
+    runSummaries,
+    reviewedIds: Array.from(reviewedIds),
+    acceptedIds: Array.from(acceptedIds),
+    missingIds: rows.filter((row) => typeof translations[row.id] !== 'string').map((row) => row.id),
+  };
+  return {
+    ...output,
+    metrics: {
+      ...summarizeEditorOutput(rows, output),
+      acceptedCount: acceptedIds.size,
+      unacceptedCandidateCount: Object.keys(translations).length - acceptedIds.size,
+      reviewedCount: reviewedIds.size,
+      reviewFindingCount: findings.length,
+      unresolvedMustFixFindingCount: findings.filter((item) =>
+        item.priority === 'must_fix' && item.persistenceStatus === 'pending').length,
+    },
   };
 }
 
@@ -279,7 +394,9 @@ function parseArgs(argv) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  if (!args.dataset) throw new Error('用法：npm run benchmark:chinese-literary -- --dataset <dataset.jsonl> --model-a <model> --model-b <model> --accuracy-model <model> --provider <workbuddy|opencode> --output <dir>');
+  if (!args.dataset) {
+    throw new Error('用法：npm run benchmark:chinese-literary -- --dataset <dataset.jsonl> --model-a <model> --model-b <model> --accuracy-model <model> --provider workbuddy --output <dir>');
+  }
   const datasetPath = path.resolve(args.dataset);
   const rows = validateBenchmarkDataset(parseJsonl(await readFile(datasetPath, 'utf8')), { allowSmall: !!args['allow-small'] });
   const datasetHash = sha256(JSON.stringify(rows));
@@ -287,90 +404,135 @@ async function main() {
     process.stdout.write(JSON.stringify({ valid: true, segmentCount: rows.length, targetLang: rows[0].targetLang, datasetHash }, null, 2) + '\n');
     return;
   }
+
   const provider = String(args.provider || process.env.CHINESE_LITERARY_BENCHMARK_PROVIDER || 'workbuddy');
   const modelA = String(args['model-a'] || process.env.CHINESE_LITERARY_BENCHMARK_MODEL_A || '');
   const modelB = String(args['model-b'] || process.env.CHINESE_LITERARY_BENCHMARK_MODEL_B || '');
   const accuracyModel = String(args['accuracy-model'] || process.env.CHINESE_LITERARY_BENCHMARK_ACCURACY_MODEL || '');
-  if (!['workbuddy', 'opencode'].includes(provider) || !modelA || !modelB || !accuracyModel || modelA === modelB) {
-    throw new Error('必须提供不同的 model-a/model-b、accuracy-model 和有效 provider；不会静默回退到未验证模型。');
+  const translationThinking = String(args['translation-thinking'] || 'enabled');
+  const translationEffort = String(args['translation-effort'] || 'low');
+  const reviewThinking = String(args['review-thinking'] || 'adaptive');
+  const reviewEffort = String(args['review-effort'] || 'medium');
+  const validThinking = ['disabled', 'adaptive', 'enabled'];
+  const validEffort = ['low', 'medium', 'high', 'xhigh'];
+  if (provider !== 'workbuddy' || !modelA || !modelB || !accuracyModel || modelA === modelB) {
+    throw new Error('生产 Benchmark 当前要求 provider=workbuddy，并显式提供不同的 model-a/model-b 与 accuracy-model；不会静默回退到未验证配置。');
   }
-  const batchSize = Math.max(1, Math.min(MAX_BATCH_SIZE, Number(args['batch-size']) || 16));
+  if (!validThinking.includes(translationThinking) || !validThinking.includes(reviewThinking) ||
+      !validEffort.includes(translationEffort) || !validEffort.includes(reviewEffort)) {
+    throw new Error('thinking 参数必须是 disabled/adaptive/enabled；effort 参数必须是 low/medium/high/xhigh。');
+  }
+  const batchSize = Math.max(1, Math.min(12, Number(args['batch-size']) || 12));
   const runId = randomUUID();
   const outputDir = path.resolve(args.output || path.join('benchmarks', 'results', new Date().toISOString().replace(/[:.]/gu, '-')));
   await mkdir(outputDir, { recursive: true });
-  const config = { provider, accuracyModel };
-  process.stdout.write('Running model A and model B candidate generation concurrently...\n');
-  const [first, second] = await Promise.all([
-    runEditorModel(rows, { ...config, model: modelA }, 'first', rows[0].targetLang, runId, batchSize),
-    runEditorModel(rows, { ...config, model: modelB }, 'second', rows[0].targetLang, runId, batchSize),
-  ]);
-  process.stdout.write('Running the same bilingual fidelity reviewer against both candidate sets concurrently...\n');
-  const [fidelityFirst, fidelitySecond] = await Promise.all([
-    runAccuracyScreen(rows, first, config, 'first', rows[0].targetLang, runId, batchSize),
-    runAccuracyScreen(rows, second, config, 'second', rows[0].targetLang, runId, batchSize),
-  ]);
 
-  const swap = randomInt(0, 2) === 1;
-  const blind = buildBlindReviewPacket(rows, first, second, swap);
-  const modelResults = {
-    runId, datasetHash, segmentCount: rows.length, targetLang: rows[0].targetLang,
-    provider,
-    models: {
-      first: { model: modelA, editorMetrics: first.metrics, fidelity: fidelityFirst },
-      second: { model: modelB, editorMetrics: second.metrics, fidelity: fidelitySecond },
-    },
-    outputs: { first, second },
-  };
-  const mapping = {
-    runId, datasetHash,
-    candidateA: swap ? { provider, model: modelB } : { provider, model: modelA },
-    candidateB: swap ? { provider, model: modelA } : { provider, model: modelB },
-  };
-  const complete = first.metrics.missingCount === 0 &&
-    second.metrics.missingCount === 0 &&
-    fidelityFirst.missingCount === 0 &&
-    fidelitySecond.missingCount === 0;
-  const status = complete ? 'complete' : 'incomplete';
-  const reviewerDir = path.join(outputDir, 'reviewer');
-  const privateDir = path.join(outputDir, 'private');
-  await Promise.all([
-    mkdir(reviewerDir, { recursive: true }),
-    mkdir(privateDir, { recursive: true }),
-  ]);
-  const manifest = {
-    version: 2, runId, createdAt: new Date().toISOString(), datasetPath,
-    datasetHash, segmentCount: rows.length, targetLang: rows[0].targetLang,
-    provider, batchSize, status,
-    coverage: {
-      modelA: { reviewed: first.metrics.reviewedCount, missing: first.metrics.missingCount },
-      modelB: { reviewed: second.metrics.reviewedCount, missing: second.metrics.missingCount },
-      fidelityA: { reviewed: fidelityFirst.reviewedCount, missing: fidelityFirst.missingCount, skipped: fidelityFirst.skippedCandidateCount },
-      fidelityB: { reviewed: fidelitySecond.reviewedCount, missing: fidelitySecond.missingCount, skipped: fidelitySecond.skippedCandidateCount },
-    },
-    note: 'Share only reviewer/. Keep private/ separate until all independent ratings are locked.',
-  };
-  const reviewerFiles = [
-    'reviewer/blind-review-packet.json',
-    'reviewer/human-review-reviewer-1.csv',
-    'reviewer/human-review-reviewer-2.csv',
-  ];
-  const privateFiles = ['private/blind-mapping.json', 'private/model-results.json'];
-  await Promise.all([
-    writeFile(path.join(reviewerDir, 'blind-review-packet.json'), JSON.stringify(blind.packet, null, 2) + '\n', 'utf8'),
-    writeFile(path.join(privateDir, 'blind-mapping.json'), JSON.stringify(mapping, null, 2) + '\n', 'utf8'),
-    writeFile(path.join(privateDir, 'model-results.json'), JSON.stringify(modelResults, null, 2) + '\n', 'utf8'),
-    writeFile(path.join(outputDir, 'run-manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8'),
-    writeFile(path.join(reviewerDir, 'human-review-reviewer-1.csv'), humanReviewCsv(blind.packet.items, 'reviewer-1'), 'utf8'),
-    writeFile(path.join(reviewerDir, 'human-review-reviewer-2.csv'), humanReviewCsv(blind.packet.items, 'reviewer-2'), 'utf8'),
-  ]);
-  process.stdout.write(JSON.stringify({
-    completed: complete, status, runId, segmentCount: rows.length, outputDir,
-    reviewerDir, privateDir, reviewerFiles, privateFiles,
-    modelA: first.metrics, modelB: second.metrics,
-    fidelityA: { reviewedCount: fidelityFirst.reviewedCount, missingCount: fidelityFirst.missingCount, skippedCandidateCount: fidelityFirst.skippedCandidateCount },
-    fidelityB: { reviewedCount: fidelitySecond.reviewedCount, missingCount: fidelitySecond.missingCount, skippedCandidateCount: fidelitySecond.skippedCandidateCount },
-  }, null, 2) + '\n');
-  if (!complete) process.exitCode = 2;
+  // Isolate benchmark SQLite projects from the user's real Literature Service data.
+  const isolatedDataDir = await mkdtemp(path.join(os.tmpdir(), 'vocal-saga-literary-benchmark-'));
+  process.env.LOCAL_AGENT_DATA_DIR = isolatedDataDir;
+  process.env.LOCAL_AGENT_DATABASE = path.join(isolatedDataDir, 'local-agent.sqlite');
+  process.env.LOCAL_AGENT_WORKDIR ||= process.cwd();
+  process.env.LOCAL_AGENT_LOG_FILE = path.join(isolatedDataDir, 'benchmark.log');
+
+  try {
+    const [{ getDocumentProjectStore }, { startProjectTranslationRun }, { buildLiterarySystemContent }] = await Promise.all([
+      import('../src/documents/projectStore.ts'),
+      import('../src/documents/translationRun.ts'),
+      import('../../lib/translate/service/prompt-style.ts'),
+    ]);
+    const store = getDocumentProjectStore();
+    store.initialize();
+    const config = {
+      provider, accuracyModel,
+      translationThinking, translationEffort, reviewThinking, reviewEffort,
+    };
+    process.stdout.write('Running the production Literature Service pipeline for model A and model B concurrently...\n');
+    const dependencies = { store, startProjectTranslationRun, buildLiterarySystemContent };
+    const [first, second] = await Promise.all([
+      runProductionModel(rows, { ...config, model: modelA }, 'first', rows[0].targetLang, runId, batchSize, dependencies),
+      runProductionModel(rows, { ...config, model: modelB }, 'second', rows[0].targetLang, runId, batchSize, dependencies),
+    ]);
+
+    const swap = randomInt(0, 2) === 1;
+    const blind = buildBlindReviewPacket(rows, first, second, swap);
+    const modelResults = {
+      runId, datasetHash, segmentCount: rows.length, targetLang: rows[0].targetLang,
+      workflow: 'production-translation-and-medium-bilingual-review',
+      provider,
+      settings: {
+        translationThinking, translationEffort,
+        reviewThinking, reviewEffort,
+        reviewStrength: 'medium',
+        batchSize,
+        contextPolicy: 'production selected-ID scope; lightweight context for scopes within 12 segments and 6000 source chars',
+      },
+      models: {
+        first: { model: modelA, metrics: first.metrics, runs: first.runSummaries, findings: first.findings },
+        second: { model: modelB, metrics: second.metrics, runs: second.runSummaries, findings: second.findings },
+      },
+      outputs: {
+        first: { initialTranslations: first.initialTranslations, translations: first.translations },
+        second: { initialTranslations: second.initialTranslations, translations: second.translations },
+      },
+    };
+    const mapping = {
+      runId, datasetHash,
+      candidateA: swap ? { provider, model: modelB } : { provider, model: modelA },
+      candidateB: swap ? { provider, model: modelA } : { provider, model: modelB },
+    };
+    const complete = first.metrics.missingCount === 0 &&
+      second.metrics.missingCount === 0 &&
+      first.metrics.reviewedCount === rows.length &&
+      second.metrics.reviewedCount === rows.length &&
+      first.metrics.acceptedCount === rows.length &&
+      second.metrics.acceptedCount === rows.length;
+    const status = complete ? 'complete' : 'incomplete';
+    const reviewerDir = path.join(outputDir, 'reviewer');
+    const privateDir = path.join(outputDir, 'private');
+    await Promise.all([
+      mkdir(reviewerDir, { recursive: true }),
+      mkdir(privateDir, { recursive: true }),
+    ]);
+    const manifest = {
+      version: 3, runId, createdAt: new Date().toISOString(), datasetPath,
+      datasetHash, segmentCount: rows.length, targetLang: rows[0].targetLang,
+      workflow: 'production-translation-and-medium-bilingual-review',
+      provider, batchSize, status,
+      settings: {
+        translationThinking, translationEffort,
+        reviewThinking, reviewEffort,
+        reviewStrength: 'medium',
+        contextPolicy: 'production selected-ID scope; lightweight context for scopes within 12 segments and 6000 source chars',
+      },
+      coverage: {
+        modelA: { translated: Object.keys(first.translations).length, reviewed: first.metrics.reviewedCount, accepted: first.metrics.acceptedCount, missing: first.metrics.missingCount },
+        modelB: { translated: Object.keys(second.translations).length, reviewed: second.metrics.reviewedCount, accepted: second.metrics.acceptedCount, missing: second.metrics.missingCount },
+      },
+      note: 'Share only reviewer/. The private/ directory contains model identities, original texts, raw outputs and execution records; keep it separate until all independent ratings are locked.',
+    };
+    const reviewerFiles = [
+      'reviewer/blind-review-packet.json',
+      'reviewer/human-review-reviewer-1.csv',
+      'reviewer/human-review-reviewer-2.csv',
+    ];
+    const privateFiles = ['private/blind-mapping.json', 'private/model-results.json'];
+    await Promise.all([
+      writeFile(path.join(reviewerDir, 'blind-review-packet.json'), JSON.stringify(blind.packet, null, 2) + '\n', 'utf8'),
+      writeFile(path.join(privateDir, 'blind-mapping.json'), JSON.stringify(mapping, null, 2) + '\n', 'utf8'),
+      writeFile(path.join(privateDir, 'model-results.json'), JSON.stringify(modelResults, null, 2) + '\n', 'utf8'),
+      writeFile(path.join(outputDir, 'run-manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8'),
+      writeFile(path.join(reviewerDir, 'human-review-reviewer-1.csv'), humanReviewCsv(blind.packet.items, 'reviewer-1'), 'utf8'),
+      writeFile(path.join(reviewerDir, 'human-review-reviewer-2.csv'), humanReviewCsv(blind.packet.items, 'reviewer-2'), 'utf8'),
+    ]);
+    process.stdout.write(JSON.stringify({
+      completed: complete, status, runId, segmentCount: rows.length, outputDir,
+      reviewerDir, privateDir, reviewerFiles, privateFiles,
+      modelA: first.metrics, modelB: second.metrics,
+    }, null, 2) + '\n');
+    if (!complete) process.exitCode = 2;
+  } finally {
+    await rm(isolatedDataDir, { recursive: true, force: true });
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
