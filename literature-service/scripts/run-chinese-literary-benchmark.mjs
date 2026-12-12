@@ -409,7 +409,15 @@ async function main() {
   }
   const datasetPath = path.resolve(args.dataset);
   const rows = validateBenchmarkDataset(parseJsonl(await readFile(datasetPath, 'utf8')), { allowSmall: !!args['allow-small'] });
+  // Load the same service .env before importing config-dependent modules, then isolate all benchmark data.
+  const serviceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const envPath = process.env.LOCAL_AGENT_ENV_FILE?.trim()
+    ? path.resolve(process.env.LOCAL_AGENT_ENV_FILE)
+    : path.join(serviceDir, '.env');
+  if (existsSync(envPath)) process.loadEnvFile(envPath);
+
   const sourceLang = String(args['source-lang'] || rows[0].sourceLang);
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/iu.test(sourceLang)) throw new Error('source-lang 必须是明确的语言代码；不支持 auto。');
   const datasetHash = sha256(JSON.stringify({ sourceLang, rows }));
   if (args['validate-only']) {
     process.stdout.write(JSON.stringify({ valid: true, segmentCount: rows.length, sourceLang, targetLang: rows[0].targetLang, datasetHash }, null, 2) + '\n');
@@ -437,13 +445,6 @@ async function main() {
   const runId = randomUUID();
   const outputDir = path.resolve(args.output || path.join('benchmarks', 'results', new Date().toISOString().replace(/[:.]/gu, '-')));
   await mkdir(outputDir, { recursive: true });
-
-  // Load the same service .env before importing config-dependent modules, then isolate all benchmark data.
-  const serviceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const envPath = process.env.LOCAL_AGENT_ENV_FILE?.trim()
-    ? path.resolve(process.env.LOCAL_AGENT_ENV_FILE)
-    : path.join(serviceDir, '.env');
-  if (existsSync(envPath)) process.loadEnvFile(envPath);
 
   const isolatedDataDir = await mkdtemp(path.join(os.tmpdir(), 'vocal-saga-literary-benchmark-'));
   process.env.LOCAL_AGENT_DATA_DIR = isolatedDataDir;
