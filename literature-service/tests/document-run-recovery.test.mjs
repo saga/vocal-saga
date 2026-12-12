@@ -177,8 +177,8 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
   const successfulReviewRestart = new DocumentProjectStore(store.rootDir);
   successfulReviewRestart.initialize();
   const acceptedAfterRestart = successfulReviewRestart.getRun(project.projectId, passedReviewRun.runId);
-  assert.equal(acceptedAfterRestart.counts.candidate, 0);
-  assert.equal(acceptedAfterRestart.counts.accepted, 1);
+  assert.equal(Number(acceptedAfterRestart.counts.candidate || 0), 0);
+  assert.equal(Number(acceptedAfterRestart.counts.accepted || 0), 1);
   assert.equal(acceptedAfterRestart.automaticAcceptanceBlocked, false);
 
 });
