@@ -188,11 +188,13 @@ export function evaluateLiteraryReviewAcceptance(
       addBlocked(batchIndex, 'batch-candidate-count-or-membership-mismatch');
     }
     const status = typeof payload.reviewStatus === 'string' ? payload.reviewStatus : '';
-    if (payload.reviewCompleted !== true || status !== 'completed' ||
-        payload.reviewDisposition !== 'reviewed' || payload.qualityAccepted !== true ||
-        Number(payload.unresolvedMustFixCount || 0) !== 0 ||
+    if (payload.reviewCompleted !== true) addBlocked(batchIndex, 'review-not-completed');
+    if (status !== 'completed') addBlocked(batchIndex, status || 'review-status-missing');
+    if (payload.reviewDisposition !== 'reviewed') addBlocked(batchIndex, 'review-disposition-not-accepted');
+    if (payload.qualityAccepted !== true) addBlocked(batchIndex, 'quality-not-accepted');
+    if (Number(payload.unresolvedMustFixCount || 0) !== 0 ||
         (Array.isArray(payload.unresolvedMustFixIds) && payload.unresolvedMustFixIds.length > 0)) {
-      addBlocked(batchIndex, status || 'quality-acceptance-not-explicitly-passed');
+      addBlocked(batchIndex, 'review-reports-unresolved-must-fix');
     }
     const missingCandidateIds = (Array.isArray(payload.reviewMissingIds) ? payload.reviewMissingIds : [])
       .filter((id: unknown) => typeof id === 'string' && actualCandidateSet.has(id));
