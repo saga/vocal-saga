@@ -181,6 +181,7 @@ export async function processBatch(
     batchIndex,
     batchCount: batches.length,
     candidateCount: translations.size,
+    candidateSegmentIds: Array.from(translations.keys()),
     failedIds,
     reviewScheduled: shouldReview,
   });
