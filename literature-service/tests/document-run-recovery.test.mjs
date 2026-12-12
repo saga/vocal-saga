@@ -136,8 +136,11 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
   assert.equal(restartedStore.saveCandidates(project.projectId, blockedReviewRun.runId, [
     { segmentId: 's1', text: '候选译文：审校尚未通过。' },
   ]), true);
+  restartedStore.appendEvent(project.projectId, blockedReviewRun.runId, 'batch.started', {
+    batchIndex: 1, segmentIds: ['s1'],
+  });
   restartedStore.appendEvent(project.projectId, blockedReviewRun.runId, 'batch.translation.completed', {
-    batchIndex: 1, candidateCount: 1, reviewScheduled: true,
+    batchIndex: 1, candidateCount: 1, candidateSegmentIds: ['s1'], reviewScheduled: true,
   });
   restartedStore.appendEvent(project.projectId, blockedReviewRun.runId, 'batch.completed', {
     batchIndex: 1, candidateCount: 1, reviewCompleted: false,
@@ -164,13 +167,17 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
   assert.equal(reviewGateRestart.saveCandidates(project.projectId, passedReviewRun.runId, [
     { segmentId: 's2', text: '候选译文：审校完整通过。' },
   ]), true);
+  reviewGateRestart.appendEvent(project.projectId, passedReviewRun.runId, 'batch.started', {
+    batchIndex: 1, segmentIds: ['s2'],
+  });
   reviewGateRestart.appendEvent(project.projectId, passedReviewRun.runId, 'batch.translation.completed', {
-    batchIndex: 1, candidateCount: 1, reviewScheduled: true,
+    batchIndex: 1, candidateCount: 1, candidateSegmentIds: ['s2'], reviewScheduled: true,
   });
   reviewGateRestart.appendEvent(project.projectId, passedReviewRun.runId, 'batch.completed', {
     batchIndex: 1, candidateCount: 1, reviewCompleted: true,
     reviewStatus: 'completed', reviewDisposition: 'reviewed', qualityAccepted: true,
-    unresolvedMustFixCount: 0,
+    unresolvedMustFixCount: 0, unresolvedMustFixIds: [], reviewMissingIds: [],
+    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
   });
   db.prepare("UPDATE translation_runs SET status = 'awaiting_acceptance', finished_at = ? WHERE run_id = ?")
     .run(new Date().toISOString(), passedReviewRun.runId);
@@ -180,5 +187,61 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
   assert.equal(Number(acceptedAfterRestart.counts.candidate || 0), 0);
   assert.equal(Number(acceptedAfterRestart.counts.accepted || 0), 1);
   assert.equal(acceptedAfterRestart.automaticAcceptanceBlocked, false);
+
+  // A candidate transaction can survive even when every subsequent project event is missing.
+  // Recovery must consult SQLite rather than interpreting an empty event history as success.
+  const noEventsRun = successfulReviewRestart.createRun(project.projectId, { scope: { type: 'ids', ids: ['s3'] } });
+  assert.equal(successfulReviewRestart.saveCandidates(project.projectId, noEventsRun.runId, [
+    { segmentId: 's3', text: '候选译文：审校事件全部缺失。' },
+  ]), true);
+  db.prepare("UPDATE translation_runs SET status = 'awaiting_acceptance', finished_at = ? WHERE run_id = ?")
+    .run(new Date().toISOString(), noEventsRun.runId);
+  const noEventsRestart = new DocumentProjectStore(store.rootDir);
+  noEventsRestart.initialize();
+  const noEventsRecovered = noEventsRestart.getRun(project.projectId, noEventsRun.runId);
+  assert.equal(noEventsRecovered.status, 'awaiting_acceptance');
+  assert.equal(Number(noEventsRecovered.counts.candidate || 0), 1);
+  assert.equal(noEventsRecovered.automaticAcceptanceBlocked, true);
+  assert.ok(noEventsRestart.getEvents(project.projectId, noEventsRun.runId, 0, 100).some((event) =>
+    event.type === 'translations.auto-acceptance.skipped',
+  ));
+  noEventsRestart.acceptCandidates(project.projectId, noEventsRun.runId);
+
+  // Even forged/contradictory "passed" events cannot override a pending must-fix finding in SQLite.
+  const pendingFindingRun = noEventsRestart.createRun(project.projectId, { scope: { type: 'ids', ids: ['s4'] } });
+  assert.equal(noEventsRestart.saveCandidates(project.projectId, pendingFindingRun.runId, [
+    { segmentId: 's4', text: '候选译文：数据库仍有未解决问题。' },
+  ]), true);
+  assert.equal(noEventsRestart.saveFindings(project.projectId, pendingFindingRun.runId, [{
+    segmentId: 's4',
+    finding: {
+      category: 'accuracy', priority: 'must_fix',
+      sourceExcerpt: 'source evidence', draftExcerpt: 'draft evidence',
+      reason: '未解决的准确性问题', suggestion: '修正该问题',
+    },
+  }]), true);
+  noEventsRestart.appendEvent(project.projectId, pendingFindingRun.runId, 'batch.started', {
+    batchIndex: 1, segmentIds: ['s4'],
+  });
+  noEventsRestart.appendEvent(project.projectId, pendingFindingRun.runId, 'batch.translation.completed', {
+    batchIndex: 1, candidateCount: 1, candidateSegmentIds: ['s4'], reviewScheduled: true,
+  });
+  noEventsRestart.appendEvent(project.projectId, pendingFindingRun.runId, 'batch.completed', {
+    batchIndex: 1, candidateCount: 1, reviewCompleted: true,
+    reviewStatus: 'completed', reviewDisposition: 'reviewed', qualityAccepted: true,
+    unresolvedMustFixCount: 0, unresolvedMustFixIds: [], reviewMissingIds: [],
+    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
+  });
+  db.prepare("UPDATE translation_runs SET status = 'awaiting_acceptance', finished_at = ? WHERE run_id = ?")
+    .run(new Date().toISOString(), pendingFindingRun.runId);
+  const pendingFindingRestart = new DocumentProjectStore(store.rootDir);
+  pendingFindingRestart.initialize();
+  const pendingFindingRecovered = pendingFindingRestart.getRun(project.projectId, pendingFindingRun.runId);
+  assert.equal(pendingFindingRecovered.status, 'awaiting_acceptance');
+  assert.equal(Number(pendingFindingRecovered.counts.candidate || 0), 1);
+  assert.equal(pendingFindingRecovered.automaticAcceptanceBlocked, true);
+  assert.ok(pendingFindingRestart.getEvents(project.projectId, pendingFindingRun.runId, 0, 100).some((event) =>
+    event.type === 'translations.auto-acceptance.skipped',
+  ));
 
 });
