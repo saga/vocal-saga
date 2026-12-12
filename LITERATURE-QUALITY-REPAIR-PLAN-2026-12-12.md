@@ -42,9 +42,9 @@
 
 ### P2 — 验证
 
-- [ ] Literature Service 全量测试与 TypeScript typecheck 通过。
-- [ ] fanyi-extension 全量 Vitest 与 compile 检查通过。
-- [ ] 两仓库 GitHub Actions 在本次提交上通过。
+- [x] Literature Service 全量测试与 TypeScript typecheck 通过。
+- [x] fanyi-extension 全量 Vitest 与 compile 检查通过。
+- [x] 两仓库 GitHub Actions 在修复提交上通过。
 - [ ] 用固定同一组长篇文学片段做模型实测；初译与审校分别留存原始结果、模型/推理设置、Prompt 版本、用量、修订和最终译文。
 - [ ] 对模型候选做匿名盲评，分别评价忠实度、中文自然度、人物声音/节奏/文体；不能用“Finding 数量”或“自动采纳率”代替质量结论。
 
