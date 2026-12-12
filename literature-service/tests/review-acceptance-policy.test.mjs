@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateLiteraryReviewAcceptance } from '../src/documents/translationReviewAcceptance.ts';
+import { evaluateLiteraryReviewAcceptance, readPersistedLiteraryReviewEvidence } from '../src/documents/translationReviewAcceptance.ts';
 
 const candidateId = (batchIndex) => 'candidate-' + batchIndex;
 const batchStarted = (batchIndex) => ({
@@ -29,6 +29,32 @@ const batchCompleted = (batchIndex, payload = {}) => ({
 const candidateOptions = (...ids) => ({
   translationMode: 'literary', reviewEnabled: true, candidateSegmentIds: ids,
   candidateIntegrityErrors: [], unresolvedMustFixSegmentIds: [],
+});
+
+test('persisted candidate evidence rejects a result pointer to a different segment', () => {
+  const responses = [
+    [{
+      segment_id: 's1',
+      candidate_result_id: 'result-1',
+      source_hash: 'source-hash',
+      persisted_result_id: 'result-1',
+      result_run_id: 'run-1',
+      result_segment_id: 's2',
+      accepted: 0,
+      translation_text: 'candidate text',
+      result_source_hash: 'source-hash',
+    }],
+    [],
+  ];
+  const db = {
+    prepare() {
+      return { all() { return responses.shift() || []; } };
+    },
+  };
+  const evidence = readPersistedLiteraryReviewEvidence(db, 'run-1');
+  assert.deepEqual(evidence.candidateSegmentIds, ['s1']);
+  assert.deepEqual(evidence.candidateIntegrityErrors, ['s1:candidate-segment-mismatch']);
+  assert.deepEqual(evidence.unresolvedMustFixSegmentIds, []);
 });
 
 test('automatic acceptance is allowed only when every persisted candidate has complete passing review evidence', () => {
