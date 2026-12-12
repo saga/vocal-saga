@@ -26,7 +26,7 @@ export interface PersistedLiteraryReviewEvidence {
  * exists, because a crash can happen between the candidate transaction and event append.
  */
 export function readPersistedLiteraryReviewEvidence(
-  db: { prepare: (sql: string) => { all: (...args: unknown[]) => any[] } },
+  db: { prepare: (sql: string) => { all: (...args: any[]) => any[] } },
   runId: string,
 ): PersistedLiteraryReviewEvidence {
   const rows = db.prepare(
