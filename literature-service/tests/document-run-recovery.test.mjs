@@ -177,7 +177,7 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
     batchIndex: 1, candidateCount: 1, reviewCompleted: true,
     reviewStatus: 'completed', reviewDisposition: 'reviewed', qualityAccepted: true,
     unresolvedMustFixCount: 0, unresolvedMustFixIds: [], reviewMissingIds: [],
-    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
+    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, reviewedIds: ['s2'], missingIds: [] }],
   });
   db.prepare("UPDATE translation_runs SET status = 'awaiting_acceptance', finished_at = ? WHERE run_id = ?")
     .run(new Date().toISOString(), passedReviewRun.runId);
@@ -230,7 +230,7 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
     batchIndex: 1, candidateCount: 1, reviewCompleted: true,
     reviewStatus: 'completed', reviewDisposition: 'reviewed', qualityAccepted: true,
     unresolvedMustFixCount: 0, unresolvedMustFixIds: [], reviewMissingIds: [],
-    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
+    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, reviewedIds: ['s4'], missingIds: [] }],
   });
   db.prepare("UPDATE translation_runs SET status = 'awaiting_acceptance', finished_at = ? WHERE run_id = ?")
     .run(new Date().toISOString(), pendingFindingRun.runId);
