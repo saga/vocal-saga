@@ -2,11 +2,11 @@ export interface LiteraryReviewAcceptanceOptions {
   translationMode: string;
   reviewEnabled: boolean;
   /** Candidate rows read from SQLite, not inferred from the event log. */
-  candidateSegmentIds?: readonly string[];
+  candidateSegmentIds: readonly string[];
   /** Candidate rows whose persisted result record is missing or inconsistent. */
-  candidateIntegrityErrors?: readonly string[];
+  candidateIntegrityErrors: readonly string[];
   /** Pending must-fix findings attached to persisted candidates. */
-  unresolvedMustFixSegmentIds?: readonly string[];
+  unresolvedMustFixSegmentIds: readonly string[];
 }
 
 export interface LiteraryReviewAcceptanceDecision {
@@ -89,10 +89,10 @@ export function evaluateLiteraryReviewAcceptance(
       blockedBatches.push({ batchIndex, reason });
     }
   };
-  for (const issue of options.candidateIntegrityErrors || []) {
+  for (const issue of options.candidateIntegrityErrors) {
     addBlocked(0, 'candidate-integrity-failed:' + issue);
   }
-  for (const segmentId of options.unresolvedMustFixSegmentIds || []) {
+  for (const segmentId of options.unresolvedMustFixSegmentIds) {
     addBlocked(0, 'database-unresolved-must-fix:' + segmentId);
   }
 
@@ -125,9 +125,7 @@ export function evaluateLiteraryReviewAcceptance(
     }
   }
 
-  const actualCandidates = options.candidateSegmentIds === undefined
-    ? Array.from(eventCandidateIds)
-    : Array.from(new Set(options.candidateSegmentIds));
+  const actualCandidates = Array.from(new Set(options.candidateSegmentIds));
   const actualCandidateSet = new Set(actualCandidates);
 
   // A persisted candidate with no corresponding event evidence is the important crash window:
