@@ -185,8 +185,16 @@ export async function fetchPage(
       }
     };
     const redirectSummary = redirectChain.map(diagnosticUrl).join(' -> ');
+    // DataDome / Cloudflare JS 挑战会返回 401 + 一段要求启用 JS 的 HTML。
+    // 服务端 fetch 永远过不了，必须给出明确指引，而不是让用户以为链接写错了。
+    const body = await response.text().catch(() => '');
+    const botChallenge = /captcha-delivery\.com|datadome|please enable js and disable any ad blocker/i
+      .test(body.slice(0, 4096));
+    const hint = botChallenge
+      ? ' (站点反爬 JS 验证拦截，服务端无法抓取；请在浏览器打开原文后用扩展翻译当前页)'
+      : '';
     throw new Error(
-      `fetch ${diagnosticUrl(url)} failed: HTTP ${response.status}; ` +
+      `fetch ${diagnosticUrl(url)} failed: HTTP ${response.status}${hint}; ` +
       `finalUrl=${diagnosticUrl(finalUrl)}; redirectChain=${redirectSummary}`,
     );
   }

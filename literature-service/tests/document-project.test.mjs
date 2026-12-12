@@ -53,6 +53,47 @@ test('same-timestamp Prompt revisions consistently use the most recently inserte
   });
 });
 
+test('re-applying an older Prompt config creates a new current revision', async () => {
+  await withStore((store) => {
+    const project = store.createProject({
+      title: 'Prompt reapply',
+      format: 'txt',
+      sourceFileName: 'prompt-reapply.txt',
+      segments,
+    });
+    const base = {
+      systemPrompt: 'Translate faithfully.', userPromptTemplate: '',
+      sourceLang: 'en', targetLang: 'zh', provider: 'workbuddy', model: 'auto',
+      translationMode: 'literary', literaryReview: false,
+    };
+    const first = store.savePrompt(project.projectId, {
+      ...base, taskProfiles: { translation: { model: 'minimax-m4' } },
+    });
+    const second = store.savePrompt(project.projectId, {
+      ...base, taskProfiles: { translation: { model: 'hy4flash' } },
+    });
+    const reapplied = store.savePrompt(project.projectId, {
+      ...base, taskProfiles: { translation: { model: 'minimax-m4' } },
+    });
+
+    assert.notEqual(reapplied.promptRevisionId, second.promptRevisionId);
+    assert.equal(store.listPrompts(project.projectId)[0].promptRevisionId, reapplied.promptRevisionId);
+    assert.equal(
+      store.listPrompts(project.projectId)[0].config.taskProfiles.translation.model,
+      'minimax-m4',
+    );
+    const run = store.createRun(project.projectId, { scope: { type: 'all' } });
+    assert.equal(run.promptRevisionId, reapplied.promptRevisionId);
+
+    // 当前配置重复保存仍走幂等复用，不产生无意义的新修订。
+    const repeated = store.savePrompt(project.projectId, {
+      ...base, taskProfiles: { translation: { model: 'minimax-m4' } },
+    });
+    assert.equal(repeated.promptRevisionId, reapplied.promptRevisionId);
+    assert.ok(first.promptRevisionId);
+  });
+});
+
 test('document projects persist each source segment, Prompt revision and run independently', async () => {
   await withStore((store) => {
     const project = store.createProject({
@@ -1215,6 +1256,30 @@ test('service restart automatically finalizes a Run left awaiting acceptance', a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('candidate acceptance keeps an interrupted failed Run open for resume', async () => {
+  await withStore((store) => {
+    const project = store.createProject({ title: 'Interrupted Accept', format: 'epub', segments });
+    const run = store.createRun(project.projectId, { scope: { type: 'all' } });
+    const restartError = '服务重启中断了这次运行；可在 Agent 面板恢复或放弃';
+    store.saveCandidate(project.projectId, run.runId, 'ch1-p1', '门仍然开着。');
+    store.setRunStatus(project.projectId, run.runId, 'failed', restartError);
+
+    const result = store.acceptCandidates(project.projectId, run.runId);
+    assert.equal(result.status, 'failed', 'accepting one candidate must not finish a Run with pending segments');
+    assert.equal(result.error, restartError);
+    assert.equal(result.counts.candidate || 0, 0);
+    assert.equal(result.counts.pending, 1);
+    assert.equal(result.counts.accepted, 1);
+    assert.equal(
+      store.getSegments(project.projectId, { limit: 10, runId: run.runId }).find((item) => item.id === 'ch1-p1')?.acceptedTranslation,
+      '门仍然开着。',
+      'completed candidates from an interrupted Run must become usable translations',
+    );
+    assert.equal(store.getRunStatus(project.projectId, run.runId), 'failed');
+  });
+});
+
 
 test('Run recovery after store re-open preserves candidate revisions and never reopens a terminal Run', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'vocal-doc-restart-'));

@@ -499,12 +499,13 @@ export function acceptCandidates(store: DocumentProjectStore, projectId: string,
     const failures = Number(values.failed || 0);
     const acceptedCount = Number(values.accepted || 0);
     if (pending > 0) {
-      if (run.status !== 'paused') {
+      // 服务重启会把正在跑的 Run 标成 failed，但已完成的候选仍然有效。
+      // 这些非活跃状态允许采纳部分候选；这次采纳不能把未跑完的 Run
+      // 变成 completed / awaiting_acceptance，因此必须保留原状态与错误。
+      if (!['paused', 'failed', 'partial'].includes(String(run.status))) {
         throw Object.assign(new Error('运行仍包含待处理或执行中的片段，拒绝结束采纳事务。'), { status: 409 });
       }
-      // 用户可以在 Run 暂停期间采纳已完成的候选，但这绝不能
-      // 把这个只做了一半的 Run 变成 completed 或 awaiting_acceptance。
-      finalStatus = 'paused';
+      finalStatus = run.status as RunStatus;
       terminalError = run.error ?? null;
     } else if (candidates > 0) {
       finalStatus = acceptedCount > 0 && failures > 0 ? 'partial' : 'awaiting_acceptance';

@@ -342,7 +342,9 @@ export async function storeSourceFile(store: DocumentProjectStore, projectId: st
 }
 
 /**
- * 保存 Prompt 修订。相同 fingerprint 的修订会复用已有记录，避免重复写入。
+ * 保存 Prompt 修订。只有与「当前生效修订」完全相同时才复用；
+ * 旧修订即使 fingerprint 相同也不能复用，否则把旧配置重新应用后它仍排在真正当前修订之后，
+ * 下次读取 Prompt 列表又会拿到被覆盖的配置（界面反复提示配置不一致）。
  * 文学记忆不参与 Prompt fingerprint，必须通过独立接口更新。
  */
 export function savePromptRevision(store: DocumentProjectStore, projectId: string, prompt: ProjectPrompt & { name?: string }): any {
@@ -369,8 +371,10 @@ export function savePromptRevision(store: DocumentProjectStore, projectId: strin
   const systemPrompt = String(prompt.systemPrompt || DEFAULT_SYSTEM_PROMPT).slice(0, 50000);
   const userPromptTemplate = String(prompt.userPromptTemplate || '').slice(0, 30000);
   const fingerprint = hash(JSON.stringify({ systemPrompt, userPromptTemplate, config }));
-  const existing = db.prepare('SELECT * FROM prompt_revisions WHERE fingerprint = ? ORDER BY created_at DESC LIMIT 1').get(fingerprint);
-  if (existing) return existing;
+  // 当前修订由 created_at + rowid 决定（见 listPrompts）。只有当前修订的 fingerprint 相同才算重复保存；
+  // 命中历史修订时不能复用：重新应用旧配置必须生成新的当前修订，否则界面重新读取时仍拿到后保存的配置。
+  const current = db.prepare('SELECT * FROM prompt_revisions ORDER BY created_at DESC, rowid DESC LIMIT 1').get() as any;
+  if (current?.fingerprint === fingerprint) return current;
   const id = randomUUID();
   const createdAt = isoNow();
   db.prepare('INSERT INTO prompt_revisions(prompt_revision_id, name, system_prompt, user_prompt_template, config_json, fingerprint, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')

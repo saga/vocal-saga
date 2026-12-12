@@ -81,6 +81,13 @@ beforeAll(async () => {
       return;
     }
 
+    if (url.pathname === '/bot') {
+      res.writeHead(401, { 'Content-Type': 'text/html' });
+      res.end('<html><body><p id="cmsg">Please enable JS and disable any ad blocker</p>' +
+        '<script src="https://ct.captcha-delivery.com/i.js"></script></body></html>');
+      return;
+    }
+
     if (url.pathname === '/slow') {
       // 不响应，让 fetchPage 撞 timeout
       return;
@@ -112,6 +119,12 @@ describe('fetchPage', () => {
 
   it('throws on 4xx', async () => {
     await expect(fetchLocal(`${baseUrl}/404`)).rejects.toThrow(/HTTP 404/);
+  });
+
+  it('DataDome 挑战给出可操作指引', async () => {
+    await expect(fetchLocal(`${baseUrl}/bot`)).rejects.toThrow(
+      /反爬 JS 验证拦截.*浏览器打开原文后用扩展翻译当前页/,
+    );
   });
 
 
