@@ -31,7 +31,7 @@ export function readPersistedLiteraryReviewEvidence(
 ): PersistedLiteraryReviewEvidence {
   const rows = db.prepare(
     'SELECT rs.segment_id, rs.candidate_result_id, rs.source_hash, ' +
-    'tr.result_id AS persisted_result_id, tr.run_id AS result_run_id, tr.accepted, ' +
+    'tr.result_id AS persisted_result_id, tr.run_id AS result_run_id, tr.segment_id AS result_segment_id, tr.accepted, ' +
     'tr.translation_text, tr.source_hash AS result_source_hash ' +
     'FROM run_segments rs LEFT JOIN translation_results tr ' +
     'ON tr.result_id = rs.candidate_result_id AND tr.run_id = rs.run_id ' +
@@ -42,6 +42,7 @@ export function readPersistedLiteraryReviewEvidence(
     source_hash?: string | null;
     persisted_result_id?: string | null;
     result_run_id?: string | null;
+    result_segment_id?: string | null;
     accepted?: number | null;
     translation_text?: string | null;
     result_source_hash?: string | null;
@@ -50,6 +51,7 @@ export function readPersistedLiteraryReviewEvidence(
   const candidateIntegrityErrors = rows.flatMap((row) => {
     if (!row.candidate_result_id || !row.persisted_result_id) return [String(row.segment_id) + ':candidate-result-missing'];
     if (row.result_run_id !== runId) return [String(row.segment_id) + ':candidate-run-mismatch'];
+    if (row.result_segment_id !== row.segment_id) return [String(row.segment_id) + ':candidate-segment-mismatch'];
     if (Number(row.accepted) !== 0) return [String(row.segment_id) + ':candidate-already-accepted'];
     if (typeof row.translation_text !== 'string' || !row.translation_text.trim()) return [String(row.segment_id) + ':candidate-text-missing'];
     if (!row.source_hash || row.result_source_hash !== row.source_hash) return [String(row.segment_id) + ':candidate-source-hash-mismatch'];
