@@ -2,77 +2,155 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateLiteraryReviewAcceptance } from '../src/documents/translationReviewAcceptance.ts';
 
-const translationCompleted = (batchIndex) => ({
+const candidateId = (batchIndex) => 'candidate-' + batchIndex;
+const batchStarted = (batchIndex) => ({
+  type: 'batch.started',
+  payload: { batchIndex, segmentIds: [candidateId(batchIndex)] },
+});
+const translationCompleted = (batchIndex, overrides = {}) => ({
   type: 'batch.translation.completed',
-  payload: { batchIndex, reviewScheduled: true },
+  payload: {
+    batchIndex, candidateCount: 1, candidateSegmentIds: [candidateId(batchIndex)],
+    reviewScheduled: true, ...overrides,
+  },
 });
 const batchCompleted = (batchIndex, payload = {}) => ({
   type: 'batch.completed',
-  payload: { batchIndex, reviewCompleted: true, reviewStatus: 'completed', ...payload },
+  payload: {
+    batchIndex, candidateCount: 1,
+    reviewCompleted: true, reviewStatus: 'completed',
+    reviewDisposition: 'reviewed', qualityAccepted: true,
+    unresolvedMustFixCount: 0, unresolvedMustFixIds: [],
+    reviewMissingIds: [],
+    reviewStages: [{ task: 'accuracyReview', status: 'completed', missingIds: [] }],
+    ...payload,
+  },
+});
+const candidateOptions = (...ids) => ({
+  translationMode: 'literary', reviewEnabled: true, candidateSegmentIds: ids,
 });
 
-test('automatic acceptance is allowed only when every reviewed literary batch passed', () => {
+test('automatic acceptance is allowed only when every persisted candidate has complete passing review evidence', () => {
   const decision = evaluateLiteraryReviewAcceptance([
-    translationCompleted(1), batchCompleted(1),
-    translationCompleted(2), batchCompleted(2),
-  ], { translationMode: 'literary', reviewEnabled: true });
+    batchStarted(1), translationCompleted(1), batchCompleted(1),
+    batchStarted(2), translationCompleted(2), batchCompleted(2),
+  ], candidateOptions(candidateId(1), candidateId(2)));
   assert.deepEqual(decision, { allowed: true, blockedBatches: [] });
 });
 
 test('partial coverage, failure and timeout each block automatic acceptance', () => {
   for (const payload of [
-    { reviewStatus: 'partial', reviewCompleted: false, reviewDisposition: 'needs_review' },
-    { reviewStatus: 'failed', reviewCompleted: false, reviewDisposition: 'needs_review' },
-    { reviewStatus: 'timeout', reviewCompleted: false, reviewDisposition: 'needs_review' },
+    { reviewStatus: 'partial', reviewCompleted: false, reviewDisposition: 'needs_review', qualityAccepted: false },
+    { reviewStatus: 'failed', reviewCompleted: false, reviewDisposition: 'needs_review', qualityAccepted: false },
+    { reviewStatus: 'timeout', reviewCompleted: false, reviewDisposition: 'needs_review', qualityAccepted: false },
   ]) {
     const decision = evaluateLiteraryReviewAcceptance([
-      translationCompleted(1), batchCompleted(1, payload),
-    ], { translationMode: 'literary', reviewEnabled: true });
+      batchStarted(1), translationCompleted(1), batchCompleted(1, payload),
+    ], candidateOptions(candidateId(1)));
     assert.equal(decision.allowed, false);
     assert.equal(decision.blockedBatches[0].batchIndex, 1);
   }
 });
 
-test('a completed review with unresolved must-fix findings still blocks automatic acceptance', () => {
+test('a completed review with unresolved must-fix findings blocks automatic acceptance', () => {
   const decision = evaluateLiteraryReviewAcceptance([
-    translationCompleted(1),
+    batchStarted(1), translationCompleted(1),
     batchCompleted(1, {
-      reviewCompleted: true,
-      reviewStatus: 'completed',
       reviewDisposition: 'needs_review',
       qualityAccepted: false,
       unresolvedMustFixCount: 1,
       unresolvedMustFixIds: ['p1'],
     }),
-  ], { translationMode: 'literary', reviewEnabled: true });
+  ], candidateOptions(candidateId(1)));
   assert.equal(decision.allowed, false);
-  assert.deepEqual(decision.blockedBatches, [{ batchIndex: 1, reason: 'completed' }],
-    'the review finished, but its unresolved quality disposition still blocks acceptance');
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'review-disposition-not-accepted'));
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'quality-not-accepted'));
 });
 
-test('a missing batch review completion fails closed', () => {
+test('missing review completion fails closed for persisted candidates', () => {
   const decision = evaluateLiteraryReviewAcceptance(
-    [translationCompleted(1)],
-    { translationMode: 'literary', reviewEnabled: true },
+    [batchStarted(1), translationCompleted(1)],
+    candidateOptions(candidateId(1)),
   );
   assert.equal(decision.allowed, false);
-  assert.equal(decision.blockedBatches[0].reason, 'review-completion-event-missing');
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'review-completion-event-missing'));
+});
+
+test('an entirely missing event history cannot make a persisted candidate auto-acceptable', () => {
+  const decision = evaluateLiteraryReviewAcceptance([], candidateOptions('candidate-with-no-events'));
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'candidate-review-evidence-missing'));
+  assert.ok(decision.blockedBatches.some((item) => item.reason.startsWith('candidate-batch-start-evidence-missing:')));
+});
+
+test('event-only candidate records cannot exceed or replace the persisted SQLite candidate set', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchStarted(1), translationCompleted(1), batchCompleted(1),
+  ], candidateOptions());
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'event-candidate-not-persisted:candidate-1'));
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'database-event-candidate-count-mismatch'));
+});
+
+test('qualityAccepted=false blocks even when disposition and review status claim success', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchStarted(1), translationCompleted(1),
+    batchCompleted(1, { qualityAccepted: false }),
+  ], candidateOptions(candidateId(1)));
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'quality-not-accepted'));
+});
+
+test('unresolved must-fix findings read from SQLite independently block acceptance', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchStarted(1), translationCompleted(1), batchCompleted(1),
+  ], {
+    ...candidateOptions(candidateId(1)),
+    unresolvedMustFixSegmentIds: [candidateId(1)],
+  });
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'database-unresolved-must-fix:candidate-1'));
+});
+
+test('candidate integrity errors block acceptance even when all review events claim success', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchStarted(1), translationCompleted(1), batchCompleted(1),
+  ], {
+    ...candidateOptions(candidateId(1)),
+    candidateIntegrityErrors: ['candidate-1:candidate-result-missing'],
+  });
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'candidate-integrity-failed:candidate-1:candidate-result-missing'));
+});
+
+test('a candidate-producing batch without explicit review scheduling is blocked', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchStarted(1),
+    translationCompleted(1, { reviewScheduled: false }),
+    batchCompleted(1),
+  ], candidateOptions(candidateId(1)));
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'literary-review-not-scheduled'));
+});
+
+test('missing, partial or incomplete review-stage evidence blocks candidate acceptance', () => {
+  for (const payload of [
+    { reviewStages: undefined },
+    { reviewStages: [{ task: 'accuracyReview', status: 'partial', missingIds: [] }] },
+    { reviewStages: [{ task: 'accuracyReview', status: 'completed', missingIds: [candidateId(1)] }] },
+  ]) {
+    const decision = evaluateLiteraryReviewAcceptance([
+      batchStarted(1), translationCompleted(1), batchCompleted(1, payload),
+    ], candidateOptions(candidateId(1)));
+    assert.equal(decision.allowed, false);
+  }
 });
 
 test('non-literary or explicitly disabled review keeps the existing automatic acceptance path', () => {
   assert.equal(evaluateLiteraryReviewAcceptance(
-    [translationCompleted(1)], { translationMode: 'technical', reviewEnabled: true },
+    [], { translationMode: 'technical', reviewEnabled: true, candidateSegmentIds: ['candidate'] },
   ).allowed, true);
   assert.equal(evaluateLiteraryReviewAcceptance(
-    [translationCompleted(1)], { translationMode: 'literary', reviewEnabled: false },
+    [], { translationMode: 'literary', reviewEnabled: false, candidateSegmentIds: ['candidate'] },
   ).allowed, true);
-});
-test('a candidate-producing batch without review-scheduling evidence fails closed', () => {
-  const decision = evaluateLiteraryReviewAcceptance([
-    batchCompleted(1, { candidateCount: 2, reviewCompleted: true, reviewStatus: 'completed' }),
-  ], { translationMode: 'literary', reviewEnabled: true });
-  assert.equal(decision.allowed, false);
-  assert.deepEqual(decision.blockedBatches, [
-    { batchIndex: 1, reason: 'review-schedule-event-missing' },
-  ]);
 });
