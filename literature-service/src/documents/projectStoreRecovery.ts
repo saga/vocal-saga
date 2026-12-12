@@ -242,7 +242,10 @@ export function recoverAwaitingAcceptanceRun(store: DocumentProjectStore, projec
       type: event.event_type,
       payload: parseJson<Record<string, any>>(event.payload_json, {}),
     }));
-    const readiness = evaluateLiteraryReviewAcceptance(events, { translationMode, reviewEnabled });
+    const persistedEvidence = readPersistedLiteraryReviewEvidence(db, runId);
+    const readiness = evaluateLiteraryReviewAcceptance(events, {
+      translationMode, reviewEnabled, ...persistedEvidence,
+    });
     if (!readiness.allowed) {
       const alreadyRecorded = db.prepare(
         "SELECT 1 FROM project_events WHERE run_id = ? AND event_type = 'translations.auto-acceptance.skipped' LIMIT 1"
