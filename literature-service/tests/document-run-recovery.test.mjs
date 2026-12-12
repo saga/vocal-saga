@@ -17,7 +17,7 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
     title: 'Run recovery regression',
     format: 'txt',
     sourceFileName: 'run-recovery.txt',
-    prompt: { translationMode: 'literary' },
+    prompt: { translationMode: 'literary', literaryReview: true },
     segments: [
       { id: 's1', text: 'Alice entered the room.', kind: 'paragraph', contextPath: 'Chapter 1' },
       { id: 's2', text: 'She closed the door.', kind: 'paragraph', contextPath: 'Chapter 1' },
@@ -130,4 +130,55 @@ test('startup recovery marks orphaned runs failed and appends terminal events at
     { segment_id: 's3', status: 'failed' },
     { segment_id: 's4', status: 'pending' },
   ]);
+  // Restart finalization must not bypass a literary review that timed out or remained partial.
+  const blockedReviewRun = restartedStore.createRun(project.projectId, { scope: { type: 'ids', ids: ['s1'] } });
+  assert.equal(blockedReviewRun.reviewEnabled, true);
+  assert.equal(restartedStore.saveCandidates(project.projectId, blockedReviewRun.runId, [
+    { segmentId: 's1', text: '候选译文：审校尚未通过。' },
+  ]), true);
+  restartedStore.appendEvent(project.projectId, blockedReviewRun.runId, 'batch.translation.completed', {
+    batchIndex: 1, candidateCount: 1, reviewScheduled: true,
+  });
+  restartedStore.appendEvent(project.projectId, blockedReviewRun.runId, 'batch.completed', {
+    batchIndex: 1, candidateCount: 1, reviewCompleted: false,
+    reviewStatus: 'timeout', reviewDisposition: 'needs_review', qualityAccepted: false,
+  });
+  db.prepare("UPDATE translation_runs SET status = 'awaiting_acceptance', finished_at = ? WHERE run_id = ?")
+    .run(new Date().toISOString(), blockedReviewRun.runId);
+
+  const reviewGateRestart = new DocumentProjectStore(store.rootDir);
+  reviewGateRestart.initialize();
+  const blockedRecovered = reviewGateRestart.getRun(project.projectId, blockedReviewRun.runId);
+  assert.equal(blockedRecovered.status, 'awaiting_acceptance');
+  assert.equal(blockedRecovered.counts.candidate, 1,
+    'a candidate whose literary review timed out must remain available, not be auto-accepted');
+  assert.equal(blockedRecovered.automaticAcceptanceBlocked, true);
+  assert.ok(reviewGateRestart.getEvents(project.projectId, blockedReviewRun.runId, 0, 100).some((event) =>
+    event.type === 'translations.auto-acceptance.skipped' &&
+    event.payload.recovery === 'service-restart-review-gate',
+  ));
+
+  // A later run with explicit successful review evidence may still be finalized automatically.
+  reviewGateRestart.acceptCandidates(project.projectId, blockedReviewRun.runId);
+  const passedReviewRun = reviewGateRestart.createRun(project.projectId, { scope: { type: 'ids', ids: ['s2'] } });
+  assert.equal(reviewGateRestart.saveCandidates(project.projectId, passedReviewRun.runId, [
+    { segmentId: 's2', text: '候选译文：审校完整通过。' },
+  ]), true);
+  reviewGateRestart.appendEvent(project.projectId, passedReviewRun.runId, 'batch.translation.completed', {
+    batchIndex: 1, candidateCount: 1, reviewScheduled: true,
+  });
+  reviewGateRestart.appendEvent(project.projectId, passedReviewRun.runId, 'batch.completed', {
+    batchIndex: 1, candidateCount: 1, reviewCompleted: true,
+    reviewStatus: 'completed', reviewDisposition: 'reviewed', qualityAccepted: true,
+    unresolvedMustFixCount: 0,
+  });
+  db.prepare("UPDATE translation_runs SET status = 'awaiting_acceptance', finished_at = ? WHERE run_id = ?")
+    .run(new Date().toISOString(), passedReviewRun.runId);
+  const successfulReviewRestart = new DocumentProjectStore(store.rootDir);
+  successfulReviewRestart.initialize();
+  const acceptedAfterRestart = successfulReviewRestart.getRun(project.projectId, passedReviewRun.runId);
+  assert.equal(acceptedAfterRestart.counts.candidate, 0);
+  assert.equal(acceptedAfterRestart.counts.accepted, 1);
+  assert.equal(acceptedAfterRestart.automaticAcceptanceBlocked, false);
+
 });

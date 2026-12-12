@@ -92,6 +92,8 @@ export function buildLiteraryReviewPrompt(input: {
     ] : []),
     ...(reviewFocus === 'style' ? [] : [
       '双语准确性审校应特别核对人称及单复数（尤其英语 you 在当前语境中的指向）、代词和称谓所指、动作施事者与受事者，以及推测、否定和刻意保留的歧义；同时核对粗口/辱骂/讽刺的具体语义类型、攻击对象与力度，习语/隐喻在上下文中的实际含义，以及地域、族群和历史文化表达的指涉。不能因为译文流畅就默认语义准确，也不能只按粗俗程度替换辱骂词、用带有额外感情色彩的成语替换习语，或擅自消除原文的不确定性。',
+      '高风险语义结构必须先按完整语境拆解，再决定中文表达：例如 not above doing 常表示“不以做某事为耻/愿意做”，不能误读成“不屑于”；not without、far from、anything but 等结构要核对否定的实际作用。对 part of A and B、each/either/neither、one or other 等并列、量词与部分结构，必须明确限定范围究竟落在 A、B 还是整个并列项，不能因中文语序调整而把“部分”错挂到另一个名词。',
+      '遇到宗教礼仪、教会职务、建筑构件、服饰头巾、布草与日用品等文化专门词，必须结合场景确认具体所指；不要只按词典首义、字面构词或形近词决定译法。长句应核对整句主干、插入语、让步/因果关系与修饰范围，不能只修局部词语而漏掉整句逻辑。',
     ]),
     ...buildReviewMethod(reviewFocus, body.styleReviewScope),
     'sourceExcerpt 必须是当前原文片段中的逐字连续引文，draftExcerpt 必须是本次传入初译中的逐字连续引文；两者缺失或不能核验时，该 finding 会被丢弃且不会触发自动修订。若 accuracy/terminology 修订后仍保留 draftExcerpt（例如补前引号、标点或局部漏译），必须额外提供 revisedExcerpt：从 finalTranslation 中逐字截取一段包含新增/修订内容、且比 draftExcerpt 更完整的连续短引文；不能提供可定位的 revisedExcerpt 时，该项保持 pending。若问题文本已被替换或删除，则无需 revisedExcerpt。',

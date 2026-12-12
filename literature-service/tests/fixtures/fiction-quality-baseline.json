@@ -139,6 +139,41 @@
       "ordinal": 18,
       "kind": "paragraph",
       "text": "The eastern ledger remained beneath the floor, waiting for its next reader."
+    },
+    {
+      "id": "s19",
+      "contextPath": "Chapter 9",
+      "ordinal": 19,
+      "kind": "paragraph",
+      "text": "She was not above taking a few small jobs to earn pocket money."
+    },
+    {
+      "id": "s20",
+      "contextPath": "Chapter 9",
+      "ordinal": 20,
+      "kind": "paragraph",
+      "text": "A skin condition had reddened part of her cheeks and her crooked nose."
+    },
+    {
+      "id": "s21",
+      "contextPath": "Chapter 9",
+      "ordinal": 21,
+      "kind": "paragraph",
+      "text": "She emerged again and again from the small room beside the church, either to attend a service or to pray alone."
+    },
+    {
+      "id": "s22",
+      "contextPath": "Chapter 9",
+      "ordinal": 22,
+      "kind": "paragraph",
+      "text": "He gave her a hand with the work."
+    },
+    {
+      "id": "s23",
+      "contextPath": "Chapter 9",
+      "ordinal": 23,
+      "kind": "paragraph",
+      "text": "After much hesitation, she let them come upstairs at Françoise's urgent request."
     }
   ],
   "evaluation": {
@@ -160,7 +195,12 @@
       "s15",
       "s16",
       "s17",
-      "s18"
+      "s18",
+      "s19",
+      "s20",
+      "s21",
+      "s22",
+      "s23"
     ],
     "termChecks": [
       {
@@ -286,6 +326,63 @@
           "speaker distinction"
         ]
       }
+    ],
+    "semanticChecks": [
+      {
+        "id": "not-above-polarity",
+        "segmentId": "s19",
+        "expectedAny": [
+          "也不嫌接些零活",
+          "愿意接些零活"
+        ],
+        "forbiddenPhrases": [
+          "并不屑于"
+        ]
+      },
+      {
+        "id": "partitive-modifier-scope",
+        "segmentId": "s20",
+        "expectedAny": [
+          "两颊的一部分和那只歪鼻子",
+          "部分脸颊和那只歪鼻子"
+        ],
+        "forbiddenPhrases": [
+          "两颊和歪鼻子的一部分"
+        ]
+      },
+      {
+        "id": "repeated-emergence-and-purpose",
+        "segmentId": "s21",
+        "expectedAny": [
+          "一次又一次走出",
+          "接连从"
+        ],
+        "forbiddenPhrases": [
+          "不断地从教堂旁边的小房间里出来"
+        ]
+      },
+      {
+        "id": "idiom-give-a-hand",
+        "segmentId": "s22",
+        "expectedAny": [
+          "帮她一把",
+          "搭把手"
+        ],
+        "forbiddenPhrases": [
+          "给她一只手"
+        ]
+      },
+      {
+        "id": "hesitation-and-insistence",
+        "segmentId": "s23",
+        "expectedAny": [
+          "再三恳求",
+          "一再恳求"
+        ],
+        "forbiddenPhrases": [
+          "紧急要求"
+        ]
+      }
     ]
   },
   "baselineTranslations": [
@@ -360,6 +457,26 @@
     {
       "id": "s18",
       "translated_text": "东边的账册仍在地板下，等着下一个读者。"
+    },
+    {
+      "id": "s19",
+      "translated_text": "她并不屑于接些小活来挣零用钱。"
+    },
+    {
+      "id": "s20",
+      "translated_text": "皮肤病把她的两颊和歪鼻子的一部分染红了。"
+    },
+    {
+      "id": "s21",
+      "translated_text": "她不断地从教堂旁边的小房间里出来，要么参加仪式，要么独自做祷告。"
+    },
+    {
+      "id": "s22",
+      "translated_text": "他给她一只手来完成工作。"
+    },
+    {
+      "id": "s23",
+      "translated_text": "在经过很大的犹豫后，因为弗朗索瓦丝的紧急要求，她让他们到楼上。"
     }
   ],
   "improvedExampleTranslations": [
@@ -434,6 +551,26 @@
     {
       "id": "s18",
       "translated_text": "东边的账册仍留在地板下，等待着下一位读者。"
+    },
+    {
+      "id": "s19",
+      "translated_text": "她也不嫌接些零活，挣点零用钱。"
+    },
+    {
+      "id": "s20",
+      "translated_text": "皮肤病使她两颊的一部分和那只歪鼻子都泛起了红色。"
+    },
+    {
+      "id": "s21",
+      "translated_text": "她一次又一次走出教堂边的小屋：有时去参加礼拜，没礼拜时便独自祈祷。"
+    },
+    {
+      "id": "s22",
+      "translated_text": "他也来帮她一把。"
+    },
+    {
+      "id": "s23",
+      "translated_text": "弗朗索瓦丝一再恳求，她犹豫许久，才让他们上楼。"
     }
   ],
   "format": "txt",

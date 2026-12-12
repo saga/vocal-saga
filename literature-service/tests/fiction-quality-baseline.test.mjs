@@ -15,6 +15,7 @@ test('synthetic failure-control corpus reproduces known quality regressions', ()
   assert.ok(baseline.counts.termFailures > 0, 'baseline intentionally includes name/alias drift');
   assert.ok(baseline.counts.repeatedExpressionFailures > 0, 'baseline intentionally translates a repeated line inconsistently');
   assert.ok(baseline.counts.spoilerFailures > 0, 'baseline intentionally leaks a later-chapter revelation');
+  assert.ok(baseline.counts.semanticFailures > 0, 'baseline intentionally includes polarity, scope and idiom errors');
 });
 
 test('improved example clears deterministic checks and scores above the failure control', () => {
@@ -24,6 +25,7 @@ test('improved example clears deterministic checks and scores above the failure 
   assert.equal(improved.counts.termFailures, 0);
   assert.equal(improved.counts.repeatedExpressionFailures, 0);
   assert.equal(improved.counts.spoilerFailures, 0);
+  assert.equal(improved.counts.semanticFailures, 0);
   assert.ok(improved.score > baseline.score);
   assert.equal(improved.score, 100);
 });

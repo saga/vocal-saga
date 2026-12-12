@@ -55,6 +55,7 @@ export function evaluateTranslations(fixtureInput, translationsInput) {
   const repeatedExpressions = data.repeatedExpressions || [];
   const spoilerChecks = data.spoilerChecks || [];
   const numericChecks = data.numericChecks || [];
+  const semanticChecks = data.semanticChecks || [];
   const voicePairs = data.voicePairs || [];
 
   const missingIds = requiredIds.filter((id) => !String(translations.get(id) || '').trim());
@@ -100,6 +101,20 @@ export function evaluateTranslations(fixtureInput, translationsInput) {
     }];
   });
 
+  // Narrow, hand-curated checks for known semantic traps; not a general-purpose MT metric.
+  const semanticFailures = semanticChecks.flatMap((check) => {
+    const value = String(translations.get(check.segmentId) || '');
+    const normalized = normalize(value);
+    const expectedAny = Array.isArray(check.expectedAny) ? check.expectedAny : [];
+    const expectedMatched = expectedAny.some((phrase) => normalized.includes(normalize(phrase)));
+    const forbiddenHits = (Array.isArray(check.forbiddenPhrases) ? check.forbiddenPhrases : [])
+      .filter((phrase) => normalized.includes(normalize(phrase)));
+    return expectedMatched && forbiddenHits.length === 0 ? [] : [{
+      id: check.id, segmentId: check.segmentId, expectedAny,
+      forbiddenPhraseHits: forbiddenHits, actual: value,
+    }];
+  });
+
   const spoilerTotal = spoilerChecks.reduce((sum, check) => sum + check.beforeSegmentIds.length, 0);
   const scores = {
     coverage: percentage(coveragePassed, requiredIds.length),
@@ -135,8 +150,10 @@ export function evaluateTranslations(fixtureInput, translationsInput) {
       spoilerFailures: spoilerFailures.length,
       numericChecks: numericChecks.length,
       numericFailures: numericFailures.length,
+      semanticChecks: semanticChecks.length,
+      semanticFailures: semanticFailures.length,
     },
-    findings: { missingIds, termFailures, repeatedPhraseFailures, spoilerFailures, numericFailures },
+    findings: { missingIds, termFailures, repeatedPhraseFailures, spoilerFailures, numericFailures, semanticFailures },
     manualReview: voicePairs.map((pair) => ({
       ids: pair.ids,
       focus: pair.label,
@@ -168,6 +185,7 @@ function delta(candidate, baseline) {
       repeatedExpressionFailures: baseline.counts.repeatedExpressionFailures - candidate.counts.repeatedExpressionFailures,
       spoilerFailures: baseline.counts.spoilerFailures - candidate.counts.spoilerFailures,
       numericFailures: baseline.counts.numericFailures - candidate.counts.numericFailures,
+      semanticFailures: baseline.counts.semanticFailures - candidate.counts.semanticFailures,
     },
   };
 }

@@ -9,6 +9,7 @@ import { logWarn } from '../log.ts';
 import { isoNow, parseJson } from './documentStoreUtils.ts';
 import { type DocumentProjectStore } from './projectStore.ts';
 import { mergeTranslationContextDeltasIntoMemory } from './translationContextDelta.ts';
+import { evaluateLiteraryReviewAcceptance } from './translationReviewAcceptance.ts';
 
 /**
  * 服务启动时恢复被中断的运行。
@@ -220,17 +221,59 @@ export function recoverInterruptedRuns(store: DocumentProjectStore): void {
  */
 export function recoverAwaitingAcceptanceRun(store: DocumentProjectStore, projectId: string, runId: string): void {
   const db = store.openProjectDb(projectId);
+  const run = db.prepare(
+    "SELECT source_revision_id, translation_mode, review_enabled FROM translation_runs WHERE run_id = ? AND status = 'awaiting_acceptance'"
+  ).get(runId) as {
+    source_revision_id?: string;
+    translation_mode?: string;
+    review_enabled?: number;
+  } | undefined;
+  if (!run) return;
+
+  // A restart is not permission to bypass a review gate. The foreground finalizer and
+  // recovery path must use the same persisted batch evidence before accepting text or memory.
+  const translationMode = String(run.translation_mode || '');
+  const reviewEnabled = Boolean(run.review_enabled);
+  if (translationMode === 'literary' && reviewEnabled) {
+    const eventRows = db.prepare(
+      'SELECT event_type, payload_json FROM project_events WHERE run_id = ? ORDER BY event_id'
+    ).all(runId) as Array<{ event_type: string; payload_json?: string | null }>;
+    const events = eventRows.map((event) => ({
+      type: event.event_type,
+      payload: parseJson<Record<string, any>>(event.payload_json, {}),
+    }));
+    const readiness = evaluateLiteraryReviewAcceptance(events, { translationMode, reviewEnabled });
+    if (!readiness.allowed) {
+      const alreadyRecorded = db.prepare(
+        "SELECT 1 FROM project_events WHERE run_id = ? AND event_type = 'translations.auto-acceptance.skipped' LIMIT 1"
+      ).get(runId);
+      if (!alreadyRecorded) {
+        store.appendEvent(projectId, runId, 'translations.auto-acceptance.skipped', {
+          reason: 'literary-review-incomplete',
+          blockedBatches: readiness.blockedBatches,
+          candidateCount: Number(store.getRun(projectId, runId).counts?.candidate || 0),
+          manualAcceptanceAvailable: true,
+          recovery: 'service-restart-review-gate',
+          message: '服务重启后重新检查文学审校记录；审校未完整通过，候选译文继续保留，不自动采纳。',
+        });
+      }
+      logWarn('document-projects', 'recovery kept candidates pending literary review · project=' + projectId +
+        ' · run=' + runId + ' · blockedBatches=' + JSON.stringify(readiness.blockedBatches));
+      return;
+    }
+  }
+
   db.exec('BEGIN IMMEDIATE');
   try {
-    const run = db.prepare(
+    const currentRun = db.prepare(
       "SELECT source_revision_id, translation_mode FROM translation_runs WHERE run_id = ? AND status = 'awaiting_acceptance'"
     ).get(runId) as { source_revision_id?: string; translation_mode?: string } | undefined;
-    if (!run) {
+    if (!currentRun) {
       db.exec('COMMIT');
       return;
     }
     const currentSource = db.prepare("SELECT value FROM project_meta WHERE key = 'current_source_revision_id'").get() as { value?: string } | undefined;
-    if (run.source_revision_id === currentSource?.value && run.translation_mode === 'literary') {
+    if (currentRun.source_revision_id === currentSource?.value && currentRun.translation_mode === 'literary') {
       const deltas = store.listTranslationContextDeltas(projectId, runId)
         .map((item: any) => item.delta);
       const currentMemory = store.getCurrentLiteraryMemory(projectId);
@@ -240,16 +283,16 @@ export function recoverAwaitingAcceptanceRun(store: DocumentProjectStore, projec
         store.appendEvent(projectId, runId, 'translation.context-memory.persisted', {
           memoryRevisionId: saved.memoryRevisionId,
           fingerprint: saved.fingerprint,
-          sourceRevisionId: run.source_revision_id,
+          sourceRevisionId: currentRun.source_revision_id,
           deltaBatchCount: deltas.length,
           ...merged.summary,
           recovery: 'service-restart-finalization',
         });
       }
-    } else if (run.source_revision_id !== currentSource?.value) {
+    } else if (currentRun.source_revision_id !== currentSource?.value) {
       store.appendEvent(projectId, runId, 'translation.context-memory.skipped', {
         reason: 'source-revision-changed-during-recovery',
-        runSourceRevisionId: run.source_revision_id,
+        runSourceRevisionId: currentRun.source_revision_id,
         currentSourceRevisionId: currentSource?.value || null,
         recovery: 'service-restart-finalization',
       });

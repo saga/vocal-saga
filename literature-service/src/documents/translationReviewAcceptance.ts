@@ -20,6 +20,7 @@ export function evaluateLiteraryReviewAcceptance(
     return { allowed: true, blockedBatches: [] };
   }
   const expected = new Set<number>();
+  const candidateBatches = new Set<number>();
   const completed = new Map<number, Record<string, any>>();
   for (const event of events) {
     const payload = event?.payload && typeof event.payload === 'object' ? event.payload : {};
@@ -29,9 +30,15 @@ export function evaluateLiteraryReviewAcceptance(
       expected.add(batchIndex);
     } else if (event.type === 'batch.completed') {
       completed.set(batchIndex, payload);
+      if (Number(payload.candidateCount || 0) > 0) candidateBatches.add(batchIndex);
     }
   }
   const blockedBatches: Array<{ batchIndex: number; reason: string }> = [];
+  // A candidate-producing batch with no explicit review-scheduled event is not evidence
+  // that review was intentionally skipped. Treat missing orchestration history as unsafe.
+  for (const batchIndex of candidateBatches) {
+    if (!expected.has(batchIndex)) blockedBatches.push({ batchIndex, reason: 'review-schedule-event-missing' });
+  }
   for (const batchIndex of expected) {
     const payload = completed.get(batchIndex);
     if (!payload) {

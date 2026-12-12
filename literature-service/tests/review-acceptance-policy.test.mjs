@@ -67,3 +67,12 @@ test('non-literary or explicitly disabled review keeps the existing automatic ac
     [translationCompleted(1)], { translationMode: 'literary', reviewEnabled: false },
   ).allowed, true);
 });
+test('a candidate-producing batch without review-scheduling evidence fails closed', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchCompleted(1, { candidateCount: 2, reviewCompleted: true, reviewStatus: 'completed' }),
+  ], { translationMode: 'literary', reviewEnabled: true });
+  assert.equal(decision.allowed, false);
+  assert.deepEqual(decision.blockedBatches, [
+    { batchIndex: 1, reason: 'review-schedule-event-missing' },
+  ]);
+});

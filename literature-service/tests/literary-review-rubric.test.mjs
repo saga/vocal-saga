@@ -48,3 +48,19 @@ test('expression review includes practical literary editing criteria', () => {
   assert.match(prompt, /动词与宾语搭配是否自然/);
   assert.match(prompt, /意象连续性/);
 });
+
+test('bilingual review explicitly checks idiom polarity and modifier scope', () => {
+  const prompt = input('combined').systemPrompt;
+  assert.match(prompt, /not above doing/);
+  assert.match(prompt, /不能误读成“不屑于”/);
+  assert.match(prompt, /part of A and B/);
+  assert.match(prompt, /限定范围/);
+  assert.match(prompt, /教会职务、建筑构件/);
+});
+
+test('accuracy-only review retains high-risk semantic checks without generic copyediting', () => {
+  const prompt = input('accuracy').systemPrompt;
+  assert.match(prompt, /not above doing/);
+  assert.match(prompt, /part of A and B/);
+  assert.doesNotMatch(prompt, /<文学编辑判据与操作方法>/);
+});

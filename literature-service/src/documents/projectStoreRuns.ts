@@ -413,11 +413,16 @@ export function getRunContext(store: DocumentProjectStore, projectId: string, ru
 export function runSummary(store: DocumentProjectStore, db: DatabaseSync, row: any, includeSegments = false): any {
   const counts = db.prepare('SELECT status, COUNT(*) AS count FROM run_segments WHERE run_id = ? GROUP BY status').all(row.run_id) as Array<{ status: string; count: number }>;
   const byStatus = Object.fromEntries(counts.map((entry) => [entry.status, Number(entry.count)]));
+  const automaticAcceptanceBlocked = Boolean(db.prepare(
+    "SELECT 1 FROM project_events WHERE run_id = ? AND event_type = 'translations.auto-acceptance.skipped' LIMIT 1",
+  ).get(row.run_id));
   const summary = {
     runId: row.run_id, sourceRevisionId: row.source_revision_id, promptRevisionId: row.prompt_revision_id, literaryMemoryRevisionId: row.literary_memory_revision_id || null,
     status: row.status as RunStatus, scope: parseJson(row.scope_json, {}), runFingerprint: row.run_fingerprint,
     provider: row.provider, model: row.model, sourceLang: row.source_lang, targetLang: row.target_lang,
-    translationMode: row.translation_mode, reviewEnabled: Boolean(row.review_enabled), parentRunId: row.parent_run_id,
+    translationMode: row.translation_mode, reviewEnabled: Boolean(row.review_enabled),
+    automaticAcceptanceBlocked,
+    parentRunId: row.parent_run_id,
     counts: { total: counts.reduce((sum, item) => sum + Number(item.count), 0), ...byStatus },
     createdAt: row.created_at, startedAt: row.started_at, finishedAt: row.finished_at, error: row.error,
   };
