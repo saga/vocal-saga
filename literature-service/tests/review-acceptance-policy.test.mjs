@@ -146,6 +146,31 @@ test('missing, partial or incomplete review-stage evidence blocks candidate acce
   }
 });
 
+test('completed review stages must each cover every persisted candidate', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchStarted(1), translationCompleted(1), batchCompleted(1, {
+      reviewStages: [
+        { task: 'deterministic', status: 'completed', reviewedCount: 1, missingIds: [] },
+        { task: 'accuracyReview', status: 'completed', reviewedCount: 0, missingIds: [] },
+      ],
+    }),
+  ], candidateOptions(candidateId(1)));
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'review-stage-coverage-mismatch:accuracyReview'));
+});
+
+test('any batch-reported review gap blocks acceptance even when a candidate ID is omitted from the missing list', () => {
+  const decision = evaluateLiteraryReviewAcceptance([
+    batchStarted(1), translationCompleted(1),
+    batchCompleted(1, {
+      reviewMissingIds: ['some-other-id'],
+      reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
+    }),
+  ], candidateOptions(candidateId(1)));
+  assert.equal(decision.allowed, false);
+  assert.ok(decision.blockedBatches.some((item) => item.reason === 'review-reports-missing-segments:1'));
+});
+
 test('non-literary or explicitly disabled review keeps the existing automatic acceptance path', () => {
   assert.equal(evaluateLiteraryReviewAcceptance(
     [], { translationMode: 'technical', reviewEnabled: true, candidateSegmentIds: ['candidate'] },
