@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const MAX_BATCH_SIZE = 32;
 
@@ -24,6 +25,7 @@ export function validateBenchmarkDataset(rows, { allowSmall = false } = {}) {
   }
   const seen = new Set();
   let targetLang = '';
+  let sourceLang = '';
   return rows.map((row, index) => {
     if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('第 ' + (index + 1) + ' 条必须是对象。');
     const id = typeof row.id === 'string' ? row.id.trim() : '';
@@ -31,19 +33,23 @@ export function validateBenchmarkDataset(rows, { allowSmall = false } = {}) {
     const draft = typeof row.draft === 'string' ? row.draft.trim() : '';
     const genre = typeof row.genre === 'string' ? row.genre.trim() : '';
     const lang = typeof row.targetLang === 'string' && row.targetLang.trim() ? row.targetLang.trim() : 'zh-CN';
+    const sourceLanguage = typeof row.sourceLang === 'string' && row.sourceLang.trim() ? row.sourceLang.trim() : 'en';
     if (!id || !source || !draft || !genre) throw new Error('第 ' + (index + 1) + ' 条缺少 id/source/draft/genre。');
     if (seen.has(id)) throw new Error('Benchmark segment ID 重复：' + id);
     seen.add(id);
     if (!/^zh(?:-CN|-TW)?$/iu.test(lang)) throw new Error('只支持中文目标语言，segment=' + id + ' targetLang=' + lang);
     if (targetLang && targetLang !== lang) throw new Error('同一 Benchmark 不允许混合目标语言。');
+    if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/iu.test(sourceLanguage)) throw new Error('源语言必须是明确的语言代码；不支持 auto。segment=' + id);
+    if (sourceLang && sourceLang !== sourceLanguage) throw new Error('同一 Benchmark 不允许混合源语言。');
     targetLang = lang;
+    sourceLang = sourceLanguage;
     const rights = row.rights && typeof row.rights === 'object' ? row.rights : {};
     if (!['public-domain', 'user-owned', 'licensed'].includes(String(rights.basis || '')) ||
         typeof rights.reference !== 'string' || !rights.reference.trim()) {
       throw new Error('segment=' + id + ' 必须声明 rights.basis（public-domain/user-owned/licensed）和 rights.reference。');
     }
     return {
-      id, source, draft, genre, targetLang: lang,
+      id, source, draft, genre, sourceLang: sourceLanguage, targetLang: lang,
       rights: { basis: rights.basis, reference: rights.reference.trim(), notes: typeof rights.notes === 'string' ? rights.notes.trim() : '' },
     };
   });
@@ -205,7 +211,7 @@ async function readAllRunEvents(store, projectId, runId) {
  * configured medium bilingual review -> server acceptance gate.
  */
 async function runProductionModel(
-  rows, config, modelKey, targetLang, benchmarkRunId, batchSize, dependencies,
+  rows, config, modelKey, sourceLang, targetLang, batchSize, dependencies,
 ) {
   const { store, startProjectTranslationRun, buildLiterarySystemContent } = dependencies;
   const project = store.createProject({
@@ -220,9 +226,9 @@ async function runProductionModel(
     })),
     prompt: {
       name: 'Production literary benchmark',
-      systemPrompt: buildLiterarySystemContent('en', targetLang),
+      systemPrompt: buildLiterarySystemContent(sourceLang, targetLang),
       userPromptTemplate: '',
-      sourceLang: 'en',
+      sourceLang,
       targetLang,
       provider: config.provider,
       model: config.model,
@@ -354,6 +360,10 @@ async function runProductionModel(
         event.type === 'model.usage' && String(event.payload?.stage || '').includes('review')),
       modelUsage: events.filter((event) => event.type === 'model.usage'),
     });
+
+    // An unresolved review gate is an expected benchmark outcome, not permission to
+    // start another Run against the same project while candidates are still pending.
+    if (!['completed', 'partial'].includes(String(finalRun.status))) break;
   }
 
   const output = {
@@ -399,9 +409,10 @@ async function main() {
   }
   const datasetPath = path.resolve(args.dataset);
   const rows = validateBenchmarkDataset(parseJsonl(await readFile(datasetPath, 'utf8')), { allowSmall: !!args['allow-small'] });
-  const datasetHash = sha256(JSON.stringify(rows));
+  const sourceLang = String(args['source-lang'] || rows[0].sourceLang);
+  const datasetHash = sha256(JSON.stringify({ sourceLang, rows }));
   if (args['validate-only']) {
-    process.stdout.write(JSON.stringify({ valid: true, segmentCount: rows.length, targetLang: rows[0].targetLang, datasetHash }, null, 2) + '\n');
+    process.stdout.write(JSON.stringify({ valid: true, segmentCount: rows.length, sourceLang, targetLang: rows[0].targetLang, datasetHash }, null, 2) + '\n');
     return;
   }
 
@@ -427,13 +438,20 @@ async function main() {
   const outputDir = path.resolve(args.output || path.join('benchmarks', 'results', new Date().toISOString().replace(/[:.]/gu, '-')));
   await mkdir(outputDir, { recursive: true });
 
-  // Isolate benchmark SQLite projects from the user's real Literature Service data.
+  // Load the same service .env before importing config-dependent modules, then isolate all benchmark data.
+  const serviceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const envPath = process.env.LOCAL_AGENT_ENV_FILE?.trim()
+    ? path.resolve(process.env.LOCAL_AGENT_ENV_FILE)
+    : path.join(serviceDir, '.env');
+  if (existsSync(envPath)) process.loadEnvFile(envPath);
+
   const isolatedDataDir = await mkdtemp(path.join(os.tmpdir(), 'vocal-saga-literary-benchmark-'));
   process.env.LOCAL_AGENT_DATA_DIR = isolatedDataDir;
   process.env.LOCAL_AGENT_DATABASE = path.join(isolatedDataDir, 'local-agent.sqlite');
   process.env.LOCAL_AGENT_WORKDIR ||= process.cwd();
   process.env.LOCAL_AGENT_LOG_FILE = path.join(isolatedDataDir, 'benchmark.log');
 
+  let storeForCleanup;
   try {
     const [{ getDocumentProjectStore }, { startProjectTranslationRun }, { buildLiterarySystemContent }] = await Promise.all([
       import('../src/documents/projectStore.ts'),
@@ -441,6 +459,7 @@ async function main() {
       import('../../lib/translate/service/prompt-style.ts'),
     ]);
     const store = getDocumentProjectStore();
+    storeForCleanup = store;
     store.initialize();
     const config = {
       provider, accuracyModel,
@@ -449,14 +468,14 @@ async function main() {
     process.stdout.write('Running the production Literature Service pipeline for model A and model B concurrently...\n');
     const dependencies = { store, startProjectTranslationRun, buildLiterarySystemContent };
     const [first, second] = await Promise.all([
-      runProductionModel(rows, { ...config, model: modelA }, 'first', rows[0].targetLang, runId, batchSize, dependencies),
-      runProductionModel(rows, { ...config, model: modelB }, 'second', rows[0].targetLang, runId, batchSize, dependencies),
+      runProductionModel(rows, { ...config, model: modelA }, 'first', sourceLang, rows[0].targetLang, batchSize, dependencies),
+      runProductionModel(rows, { ...config, model: modelB }, 'second', sourceLang, rows[0].targetLang, batchSize, dependencies),
     ]);
 
     const swap = randomInt(0, 2) === 1;
     const blind = buildBlindReviewPacket(rows, first, second, swap);
     const modelResults = {
-      runId, datasetHash, segmentCount: rows.length, targetLang: rows[0].targetLang,
+      runId, datasetHash, segmentCount: rows.length, sourceLang, targetLang: rows[0].targetLang,
       workflow: 'production-translation-and-medium-bilingual-review',
       provider,
       settings: {
@@ -495,7 +514,7 @@ async function main() {
     ]);
     const manifest = {
       version: 3, runId, createdAt: new Date().toISOString(), datasetPath,
-      datasetHash, segmentCount: rows.length, targetLang: rows[0].targetLang,
+      datasetHash, segmentCount: rows.length, sourceLang, targetLang: rows[0].targetLang,
       workflow: 'production-translation-and-medium-bilingual-review',
       provider, batchSize, status,
       settings: {
@@ -531,6 +550,12 @@ async function main() {
     }, null, 2) + '\n');
     if (!complete) process.exitCode = 2;
   } finally {
+    if (storeForCleanup) {
+      for (const db of storeForCleanup.projectDbs.values()) {
+        try { db.close(); } catch { /* best-effort close before removing the isolated database directory */ }
+      }
+      try { storeForCleanup.catalog?.close(); } catch { /* best-effort close before cleanup */ }
+    }
     await rm(isolatedDataDir, { recursive: true, force: true });
   }
 }
