@@ -32,7 +32,7 @@ import {
 import { type TranslationItem } from './translationSchema.ts';
 import { buildBatches } from './translationBatchPlan.ts';
 import { takeRunCallStats, takeRunUsage } from './translationRunUsage.ts';
-import { evaluateLiteraryReviewAcceptance } from './translationReviewAcceptance.ts';
+import { evaluateLiteraryReviewAcceptance, readPersistedLiteraryReviewEvidence } from './translationReviewAcceptance.ts';
 import { processBatch, type RunBatchScope } from './translationRunBatch.ts';
 import {
   buildRunNameDependencyWaves,
