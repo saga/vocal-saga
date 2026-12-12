@@ -9,7 +9,7 @@ import { logWarn } from '../log.ts';
 import { isoNow, parseJson } from './documentStoreUtils.ts';
 import { type DocumentProjectStore } from './projectStore.ts';
 import { mergeTranslationContextDeltasIntoMemory } from './translationContextDelta.ts';
-import { evaluateLiteraryReviewAcceptance } from './translationReviewAcceptance.ts';
+import { evaluateLiteraryReviewAcceptance, readPersistedLiteraryReviewEvidence } from './translationReviewAcceptance.ts';
 
 /**
  * 服务启动时恢复被中断的运行。
