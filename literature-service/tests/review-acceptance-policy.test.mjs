@@ -22,7 +22,7 @@ const batchCompleted = (batchIndex, payload = {}) => ({
     reviewDisposition: 'reviewed', qualityAccepted: true,
     unresolvedMustFixCount: 0, unresolvedMustFixIds: [],
     reviewMissingIds: [],
-    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
+    reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, reviewedIds: [candidateId(batchIndex)], missingIds: [] }],
     ...payload,
   },
 });
@@ -177,8 +177,8 @@ test('completed review stages must each cover every persisted candidate', () => 
   const decision = evaluateLiteraryReviewAcceptance([
     batchStarted(1), translationCompleted(1), batchCompleted(1, {
       reviewStages: [
-        { task: 'deterministic', status: 'completed', reviewedCount: 1, missingIds: [] },
-        { task: 'accuracyReview', status: 'completed', reviewedCount: 0, missingIds: [] },
+        { task: 'deterministic', status: 'completed', reviewedCount: 1, reviewedIds: [candidateId(1)], missingIds: [] },
+        { task: 'accuracyReview', status: 'completed', reviewedCount: 0, reviewedIds: [], missingIds: [] },
       ],
     }),
   ], candidateOptions(candidateId(1)));
@@ -191,7 +191,7 @@ test('any batch-reported review gap blocks acceptance even when a candidate ID i
     batchStarted(1), translationCompleted(1),
     batchCompleted(1, {
       reviewMissingIds: ['some-other-id'],
-      reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, missingIds: [] }],
+      reviewStages: [{ task: 'accuracyReview', status: 'completed', reviewedCount: 1, reviewedIds: [candidateId(1)], missingIds: [] }],
     }),
   ], candidateOptions(candidateId(1)));
   assert.equal(decision.allowed, false);
