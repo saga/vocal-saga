@@ -526,7 +526,11 @@ export function finalizeRunExecution(
           if (page.length < 1_000) break;
           if (pageIndex === 99) throw new Error('Run event history exceeded the safe acceptance-check limit');
         }
-        readiness = evaluateLiteraryReviewAcceptance(events, { translationMode: 'literary', reviewEnabled: true });
+        const { db } = store.getProjectContext(projectId);
+        const persistedEvidence = readPersistedLiteraryReviewEvidence(db, runId);
+        readiness = evaluateLiteraryReviewAcceptance(events, {
+          translationMode: 'literary', reviewEnabled: true, ...persistedEvidence,
+        });
       } catch (gateError) {
         readiness = {
           allowed: false,
