@@ -209,7 +209,15 @@ export function evaluateLiteraryReviewAcceptance(
           addBlocked(batchIndex, 'review-stage-not-completed:' + String(stage?.task || 'unknown'));
           continue;
         }
-        if (Number(stage.reviewedCount) !== candidateIds.length) {
+        const reviewedStageIds = Array.isArray(stage.reviewedIds)
+          ? stage.reviewedIds.filter((id: unknown): id is string => typeof id === 'string')
+          : [];
+        const reviewedStageSet = new Set(reviewedStageIds);
+        if (Number(stage.reviewedCount) !== candidateIds.length ||
+            reviewedStageIds.length !== candidateIds.length ||
+            reviewedStageSet.size !== candidateIds.length ||
+            candidateIds.some((id) => !reviewedStageSet.has(id)) ||
+            reviewedStageIds.some((id) => !actualCandidateSet.has(id))) {
           addBlocked(batchIndex, 'review-stage-coverage-mismatch:' + String(stage.task || 'unknown'));
         }
         const missingStageIds = Array.isArray(stage.missingIds) ? stage.missingIds : [];
