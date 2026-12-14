@@ -30,6 +30,9 @@ The Cloud API also exposes `POST /api/v1/chat/completions` for authenticated rem
 | `/hn/item/<id>` | 文章 + 完整嵌套评论树（Algolia，默认；`?source=firebase` 走官方实时接口） |
 | `/api/hn?list=top` / `?list=best` | HN 榜单 JSON |
 | `/api/hn/item/<id>` | 文章 + 评论树 JSON |
+| `/` | 首页：Markdown 笔记输入框 + 笔记列表 + 翻译记录列表 |
+| `/note/<id>` | 笔记详情（Markdown 渲染） |
+| `/api/notes` | 笔记列表 JSON（读公开，创建需 AUTH_KEY） |
 | `/force/<url>` | 强制重新翻译 |
 | `/openrt/<url>` | OpenRouter 免费模型翻译 |
 | `/nvd/<url>` | NVIDIA kimi-k2.6 翻译 |

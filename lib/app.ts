@@ -99,6 +99,16 @@ import {
   renderHnPage,
   renderHnStoryPage,
 } from './hn';
+import {
+  createNote,
+  deleteNote,
+  getNote,
+  listNotes,
+  notePreview,
+  noteTitle,
+  renderNotePage,
+  type Note,
+} from './notes';
 import { inlineExternalStylesheets } from './translate/cssInliner';
 import {
   CF_BASE,
@@ -719,9 +729,21 @@ export function createApp(env?: Record<string, unknown>, storage?: StorageAdapte
    * @param rows 当前页的记录数组
    * @param total 总记录数（用于计算总页数）
    */
-  function renderListPage(page: number, rows: any[], total: number): Response {
+  function renderListPage(page: number, rows: any[], total: number, notes: Note[] = []): Response {
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const safePage = Math.min(Math.max(1, page), totalPages);
+
+    // 构建笔记列表：标题/摘要从 Markdown 提取，所有文本都走 HTML 转义。
+    // 删除按钮用独立的 data-note-delete-id，避免和翻译记录的删除事件串台。
+    const noteItems = notes.map((note) => {
+      const title = noteTitle(note.markdown);
+      const preview = notePreview(note.markdown);
+      return `<li>
+        <a href="/note/${encodeURIComponent(note.id)}">${escapeHtml(title)}</a>
+        <div class="note-preview">${escapeHtml(preview)}</div>
+        <button type="button" class="del" data-note-delete-id="${escapeHtml(note.id)}" data-note-delete-title="${escapeHtml(title)}">del</button>
+      </li>`;
+    }).join('\n');
 
     // 构建 HTML 列表页
     const items = rows.map((r: any) => {
@@ -768,9 +790,32 @@ export function createApp(env?: Record<string, unknown>, storage?: StorageAdapte
   .del:disabled { opacity:.5; cursor:default; }
   .tools { margin-top:32px; font-size:12px; }
   .tools button { color:#9ca3af; background:none; border:none; padding:0; cursor:pointer; text-decoration:underline; }
+  .notes { margin:0 0 36px; padding:18px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; }
+  .notes h2 { font-size:18px; margin:0 0 12px; }
+  .notes textarea { width:100%; min-height:120px; box-sizing:border-box; padding:10px; font:14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; border:1px solid #d1d5db; border-radius:6px; resize:vertical; }
+  .notes .note-toolbar { margin-top:8px; display:flex; align-items:center; gap:12px; }
+  .notes button.note-submit { background:#2563eb; color:#fff; border:none; border-radius:6px; padding:7px 16px; cursor:pointer; }
+  .notes button.note-submit:disabled { opacity:.5; cursor:default; }
+  .note-status { font-size:12px; color:#6b7280; }
+  .note-list { list-style:none; padding:0; margin:16px 0 0; }
+  .note-list li { padding:10px 0; border-top:1px solid #e5e7eb; position:relative; }
+  .note-list a { color:#2563eb; font-size:15px; font-weight:500; text-decoration:none; }
+  .note-preview { color:#6b7280; font-size:13px; margin-top:4px; padding-right:44px; overflow-wrap:anywhere; }
+  .note-list .del { position:absolute; right:0; top:10px; margin:0; }
 </style>
 </head>
 <body>
+<section class="notes">
+  <h2>笔记（Markdown）</h2>
+  <form id="note-form">
+    <textarea id="note-markdown" name="markdown" placeholder="# 标题&#10;&#10;正文支持 **粗体**、*斜体*、列表、链接和代码块。" required></textarea>
+    <div class="note-toolbar">
+      <button type="submit" class="note-submit">submit</button>
+      <span class="note-status" id="note-status"></span>
+    </div>
+  </form>
+  ${noteItems ? `<ul class="note-list">${noteItems}</ul>` : '<p class="empty">暂无笔记</p>'}
+</section>
 <h1>翻译记录</h1>
 ${items ? `<ul>${items}</ul>` : '<p class="empty">暂无翻译记录</p>'}
 ${pager}
@@ -790,6 +835,66 @@ ${pager}
   }
   function removeKey() {
     try { sessionStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
+  function submitNote(form) {
+    var textarea = document.getElementById('note-markdown');
+    var status = document.getElementById('note-status');
+    var button = form.querySelector('.note-submit');
+    if (!textarea || !status) return;
+    var markdown = textarea.value || '';
+    if (!markdown.trim()) {
+      status.textContent = '请输入 Markdown 内容';
+      return;
+    }
+    var key = readKey();
+    if (!key) return;
+    button.disabled = true;
+    status.textContent = '提交中…';
+    fetch('/api/notes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({ markdown: markdown })
+    }).then(function (res) {
+      if (res.status === 401) {
+        removeKey();
+        throw new Error('管理密钥不正确，已清除，请重试。');
+      }
+      return res.json().then(function (body) {
+        if (!res.ok) throw new Error(body && body.error ? body.error : ('提交失败（HTTP ' + res.status + '）'));
+        return body;
+      });
+    }).then(function () {
+      window.location.reload();
+    }).catch(function (err) {
+      status.textContent = err && err.message ? err.message : String(err);
+      button.disabled = false;
+    });
+  }
+  function deleteNoteRow(button) {
+    var id = button.getAttribute('data-note-delete-id');
+    var title = button.getAttribute('data-note-delete-title') || '这条笔记';
+    if (!window.confirm('确定删除「' + title + '」这条笔记吗？删除后无法恢复。')) return;
+    var key = readKey();
+    if (!key) return;
+    button.disabled = true;
+    fetch('/api/notes/' + encodeURIComponent(id), {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + key }
+    }).then(function (res) {
+      if (res.status === 401) {
+        removeKey();
+        throw new Error('管理密钥不正确，已清除，请重试。');
+      }
+      return res.json().then(function (body) {
+        if (!res.ok) throw new Error(body && body.error ? body.error : ('删除失败（HTTP ' + res.status + '）'));
+        return body;
+      });
+    }).then(function () {
+      window.location.reload();
+    }).catch(function (err) {
+      window.alert(err && err.message ? err.message : String(err));
+      button.disabled = false;
+    });
   }
   function deleteRow(button) {
     var id = button.getAttribute('data-delete-id');
@@ -818,9 +923,17 @@ ${pager}
       button.disabled = false;
     });
   }
+  var noteForm = document.getElementById('note-form');
+  if (noteForm) noteForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    submitNote(noteForm);
+  });
+
   document.addEventListener('click', function (event) {
     var target = event.target;
     if (!target || typeof target.closest !== 'function') return;
+    var noteButton = target.closest('button[data-note-delete-id]');
+    if (noteButton) { deleteNoteRow(noteButton); return; }
     var button = target.closest('button[data-delete-id]');
     if (button) { deleteRow(button); return; }
     if (target.closest('#set-admin-key')) {
@@ -897,8 +1010,11 @@ ${pager}
 
   // ── GET / — 首页，渲染第 1 页 ────────────────────────
   app.get('/', async (c) => {
-    const { rows, total } = await fetchListPage(getD1Databases(c.env), 1);
-    return renderListPage(1, rows, total);
+    const [{ rows, total }, notes] = await Promise.all([
+      fetchListPage(getD1Databases(c.env), 1),
+      listNotes(),
+    ]);
+    return renderListPage(1, rows, total, notes);
   });
 
   // ── GET /page/:page — 分页列表 ──────────────────────
@@ -907,8 +1023,62 @@ ${pager}
     const pageStr = c.req.param('page');
     const page = parseInt(pageStr, 10);
     if (!Number.isFinite(page) || page < 1) return c.notFound();
-    const { rows, total } = await fetchListPage(getD1Databases(c.env), page);
-    return renderListPage(page, rows, total);
+    const [{ rows, total }, notes] = await Promise.all([
+      fetchListPage(getD1Databases(c.env), page),
+      listNotes(),
+    ]);
+    return renderListPage(page, rows, total, notes);
+  });
+
+  // ── 笔记：首页提交 Markdown，列表查看/删除，详情页渲染 ──
+  // 读公开、写需 AUTH_KEY；避免任何访问者都能往首页塞内容。
+
+  app.get('/api/notes', async (c) => {
+    return c.json({ notes: await listNotes() }, 200, { 'Cache-Control': 'no-store' });
+  });
+
+  app.post('/api/notes', requireAuth, async (c) => {
+    const origin = c.req.header('origin');
+    if (origin && origin !== new URL(c.req.url).origin) {
+      return c.json({ error: 'cross-origin note creation denied' }, 403);
+    }
+    const body = await c.req.json().catch(() => ({} as any));
+    try {
+      const note = await createNote(body?.markdown);
+      return c.json({ ok: true, note }, 201, { 'Cache-Control': 'no-store' });
+    } catch (error) {
+      return c.json({ error: (error as Error).message }, 400);
+    }
+  });
+
+  app.get('/note/:id', async (c) => {
+    const id = c.req.param('id');
+    const note = await getNote(id);
+    if (!note) return c.notFound();
+    return new Response(renderNotePage(note), {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  });
+
+  app.delete('/api/notes/:id', requireAuth, async (c) => {
+    const origin = c.req.header('origin');
+    if (origin && origin !== new URL(c.req.url).origin) {
+      return c.json({ error: 'cross-origin note deletion denied' }, 403);
+    }
+    const id = c.req.param('id');
+    try {
+      const deleted = await deleteNote(id);
+      if (!deleted) return c.json({ error: 'note not found' }, 404);
+      return c.json({ ok: true, id }, 200, { 'Cache-Control': 'no-store' });
+    } catch (error) {
+      console.error('[notes] delete failed:', error);
+      return c.json({ error: 'delete failed' }, 500);
+    }
   });
 
   // ── Hacker News 入口 ──────────────────────────────────────

@@ -64,6 +64,10 @@ OpenAI-compatible LLM proxy + translation API，部署在 **Cloudflare Workers**
 | Path | Auth | 说明 |
 |------|------|------|
 | `GET /api/hello` | ✗ | 健康检查 |
+| `GET /api/notes` | ✗ | 笔记列表 JSON |
+| `POST /api/notes` | ✓ | 创建 Markdown 笔记 |
+| `GET /note/<id>` | ✗ | 笔记详情（Markdown 渲染） |
+| `DELETE /api/notes/:id` | ✓ | 删除笔记 |
 | `GET /api/v1/models` | ✗ | 模型列表 |
 | `POST /api/v1/chat/completions` | ✓ | LLM 代理 |
 | `GET /api/v1/translate/text` | ✗ | 文本翻译 |
@@ -77,7 +81,7 @@ OpenAI-compatible LLM proxy + translation API，部署在 **Cloudflare Workers**
 | `GET /original/<url>` | ✗ | 原始页面（不翻译） |
 | `GET /o/<url>` | ✗ | /original 别名 |
 | `GET /s/<domain>/<path>` | ✗ | 简写域名翻译 |
-| `GET /` | ✗ | 最新翻译结果 |
+| `GET /` | ✗ | 首页：笔记输入框/列表 + 最新翻译结果 |
 | `GET /<id>` | ✗ | D1 历史翻译 |
 
 ## Translation Pipeline
