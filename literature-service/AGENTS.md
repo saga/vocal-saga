@@ -155,3 +155,13 @@
 - This general-purpose chat API must remain independent of Document Project / Translation Run / literary translation and review workflows. Do not create a fake document project to execute ordinary chat.
 - Agent Skills are owned by `literature-service/skills`. The extension sends Skill IDs only; the service resolves and reads the corresponding `SKILL.md`. Never accept client-provided Skill paths or Skill bodies.
 - Keep provider, model, thinking mode, effort and selected Skill IDs explicit in each request. Workbuddy and OpenCode use the shared Runtime adapters, but provider-specific reasoning controls must be mapped by the service.
+
+
+## Media Download API
+
+- 媒体下载属于独立本机能力，只由 `src/mediaDownloadRoutes.ts` 实现；对外 API 使用通用的 `/api/media/download` 与 `MEDIA_*` 配置，不把具体下载器名称写进 endpoint、业务模块或响应契约。
+- 下载不属于 Agent、翻译、Document Project 或 Run 生命周期；不记录 Prompt/原文历史，不经过 Cloudflare Worker。
+- 只接受服务端明确允许的平台 HTTPS URL；拒绝非 HTTPS、凭证、自定义端口和未知平台。客户端只能传 URL，不能传命令行参数、Cookie、输出目录或文件名。
+- 调用外部程序必须使用 `spawn(binary, args, { shell: false })`；不得拼接 shell 命令。输出目录由服务端生成，校验下载器返回的文件必须位于本次任务目录内。
+- 一次只允许一个同步下载任务；设置硬超时，失败时清理未完成目录。禁止播放列表/用户主页批量抓取、Cookie 注入、DRM 或访问控制绕过。
+- 修改下载行为、允许域名、命令参数、输出校验或错误映射时，必须补充独立媒体路由测试。

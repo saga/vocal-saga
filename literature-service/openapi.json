@@ -12,7 +12,7 @@
   ],
   "x-contract-coverage": {
     "status": "partial",
-    "routeCount": 61,
+    "routeCount": 62,
     "detailedPaths": [
       "/api/documents/projects/{projectId}/runs",
       "/api/documents/projects/{projectId}/runs/{runId}/resume",
@@ -2438,6 +2438,120 @@
         "x-route-contract-level": "inventory-only",
         "x-implementation-source": "src/documents/documentModelComparison.ts",
         "x-implementation-signature": "pathParts.length === 6 && method === 'GET'"
+      }
+    },
+    "/api/media/download": {
+      "post": {
+        "operationId": "post_api_media_download",
+        "summary": "Download one user-supplied public social-media URL",
+        "description": "Runs a local media downloader synchronously. Only supported public social-platform URLs are accepted. The destination directory and downloader arguments are controlled by the service.",
+        "x-route-contract-level": "inventory-only",
+        "x-implementation-source": "src/mediaDownloadRoutes.ts",
+        "x-implementation-signature": "url.pathname === '/api/media/download'",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 4096
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Download completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "downloadId",
+                    "platform",
+                    "filePath",
+                    "sizeBytes"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "downloadId": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string",
+                      "enum": [
+                        "x",
+                        "instagram",
+                        "tiktok",
+                        "douyin"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "mediaType": {
+                      "type": "string"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "filePath": {
+                      "type": "string"
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "durationSeconds": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "sourceUrl": {
+                      "type": "string"
+                    },
+                    "extractor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "408": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "502": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        }
       }
     }
   },

@@ -4,7 +4,8 @@
   "generatedFrom": [
     "src/routes.ts",
     "src/documents/projectRoutes.ts",
-    "src/server.ts"
+    "src/server.ts",
+    "src/mediaDownloadRoutes.ts"
   ],
   "note": "Route inventory and source-drift guard; not a complete OpenAPI schema. Request/response schemas and parameter-level coverage remain follow-up work.",
   "routes": [
@@ -373,6 +374,12 @@
       "path": "/api/documents/projects/{projectId}/model-comparisons/{comparisonId}",
       "source": "src/documents/documentModelComparison.ts",
       "signature": "pathParts.length === 6 && method === 'GET'"
+    },
+    {
+      "method": "POST",
+      "path": "/api/media/download",
+      "source": "src/mediaDownloadRoutes.ts",
+      "signature": "url.pathname === '/api/media/download'"
     }
   ]
 }

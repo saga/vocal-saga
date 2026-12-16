@@ -21,6 +21,7 @@ import { handleDocumentProjectRequest } from './documents/projectRoutes.ts';
 import { handleApiPreflight, handleLocalApiRoutes } from './localApiRoutes.ts';
 import { handleAgentChatRequest } from './agentChatRoutes.ts';
 import { handleLongTaskRequest, isSupportedLongTask } from './longTaskRoutes.ts';
+import { handleMediaDownloadRequest } from './mediaDownloadRoutes.ts';
 
 // 保留这个常量引用，免得 TypeScript 在测试里把这个无副作用的导入消掉。
 void _MAX_BODY_BYTES;
@@ -36,6 +37,9 @@ export async function handleRequest(req: Request, res: Response): Promise<void> 
   const url = new URL(req.url || '/', 'http://127.0.0.1');
 
   if (handleApiPreflight(req, res, url)) return;
+
+  // 媒体下载是本机独立功能，不进入翻译项目、Agent 或长任务记录。
+  if (await handleMediaDownloadRequest(req, res, url)) return;
 
   // 文档项目 API 优先委托给 projectRoutes：持久化/Run 生命周期由其处理，本函数不重复实现。
   if (await handleDocumentProjectRequest(req, res, url)) return;

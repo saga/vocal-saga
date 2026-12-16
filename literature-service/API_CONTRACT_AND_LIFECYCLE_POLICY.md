@@ -134,3 +134,8 @@ Literary document translation must not begin model translation until the current
 - If preprocessing cannot become ready, the Run fails with a diagnostic event/error and no translation candidates are produced. Technical-document Runs do not require the literary Context Graph.
 
 See [ADR-0005](../docs/adr/0005-literary-preprocessing-before-translation.md) for the decision and [TRANSLATION_PIPELINE.md](../docs/TRANSLATION_PIPELINE.md) for the full flow.
+
+
+## 12. Standalone media download
+
+`POST /api/media/download` is a synchronous, local-only media operation. It accepts one URL and returns only after the local file has been validated. It does not create a Document Project, Agent Run, or request-history row. The service owns the output directory and all downloader arguments. Only explicitly supported public HTTPS social-platform hosts are accepted; browser cookies, arbitrary paths/options, playlists and profile crawling are outside the initial contract. One active download is allowed per service process, with a bounded timeout and cleanup on failure. The external downloader is an install-time host dependency, not an npm package dependency.

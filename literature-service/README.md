@@ -81,6 +81,27 @@ Local Agent 的文档任务默认配置：初译 `thinkingMode=enabled` + `effor
 
 默认服务地址是 http://127.0.0.1:8789，启动后可检查 GET /health。本服务强制绑定 loopback，不允许监听 0.0.0.0 或局域网地址。
 
+## 媒体下载 API
+
+本机服务提供独立的媒体下载入口，不调用 Agent，也不进入文档翻译 Run：
+
+```http
+POST http://127.0.0.1:8789/api/media/download
+Content-Type: application/json
+
+{"url":"https://www.tiktok.com/@example/video/1234567890"}
+```
+
+首期接受 X、Instagram、TikTok 和抖音的公开帖子/分享链接。服务只接收 URL，不接受客户端指定的输出路径或额外命令行参数；一次只运行一个下载任务，避免同时下载挤占本机网络与磁盘。下载完成后返回 `downloadId`、媒体标题、文件大小及相对于数据目录的 `filePath`。文件和下载器生成的元数据 sidecar 保存在 `LOCAL_AGENT_MEDIA_DOWNLOAD_DIR`，默认是 `~/.vocal-saga-local-agent/media-downloads/`。
+
+下载器是本机外部依赖，不随 npm 包安装。macOS 可通过 Homebrew 安装：
+
+```bash
+brew install yt-dlp
+```
+
+默认从 PATH 查找；也可通过 `MEDIA_DOWNLOADER_BIN` 指定可执行文件路径。下载超时默认 15 分钟，最大配置值 30 分钟，可通过 `LOCAL_AGENT_MEDIA_DOWNLOAD_TIMEOUT_MS` 调整。首版不读取浏览器 Cookie、不下载播放列表/用户主页，也不尝试绕过登录、DRM 或平台访问控制；私有内容和平台访问限制仍由平台决定。
+
 ## 诊断日志与错误定位
 
 每次模型请求都会在本机终端打印带 request ID 的开始、模型运行完成、成功/失败记录；记录 provider、model、endpoint、输入/输出字符数、耗时、HTTP 状态和失败堆栈，不会在普通成功日志里输出整段原文。模型返回无法解析的 JSON 时，会额外输出最多 600 字符的返回内容预览，方便判断是多余解释、代码围栏、截断还是错误响应。要隐藏该预览，在 `.env` 设置 `LOCAL_AGENT_LOG_RESPONSE_PREVIEW=false`。终端日志中的 request ID 可以与扩展错误里的 `local request` 对应，也可以查 `GET /api/history?limit=30` 的 SQLite 请求历史。

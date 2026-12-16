@@ -28,6 +28,10 @@ const SERVICE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const ENV_FILE_PATH = path.resolve(process.env.LOCAL_AGENT_ENV_FILE?.trim() || path.join(SERVICE_DIR, '.env'));
 /** 文档项目目录：每个项目一个子目录与一个独立 SQLite 文件。 */
 export const DOCUMENTS_DIR = path.join(DATA_DIR, 'documents');
+/** 媒体文件独立保存，不混入文档项目目录。 */
+export const MEDIA_DOWNLOAD_DIR = path.resolve(process.env.LOCAL_AGENT_MEDIA_DOWNLOAD_DIR || path.join(DATA_DIR, 'media-downloads'));
+/** 外部下载器可执行文件路径；默认从 PATH 查找。 */
+export const MEDIA_DOWNLOADER_BIN = (process.env.MEDIA_DOWNLOADER_BIN || 'yt-dlp').trim() || 'yt-dlp';
 
 const configuredToken = (process.env.LOCAL_AGENT_TOKEN || '').trim();
 // 只在回环地址上使用时 token 可以省略；示例占位值等同于未设置。
@@ -73,6 +77,9 @@ export function positiveIntegerEnv(name: string, fallback: number, minimum = 1):
 
 /** 普通翻译与接口调用的超时，默认 180s、下限 10s。审校与全书分析各有独立上限。 */
 export const REQUEST_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_TIMEOUT_MS', 180_000, 10_000);
+/** 媒体下载允许较长时间运行，但设置硬上限，避免本机进程永久占用。 */
+export const MEDIA_DOWNLOAD_TIMEOUT_MS = Math.min(30 * 60 * 1000,
+  positiveIntegerEnv('LOCAL_AGENT_MEDIA_DOWNLOAD_TIMEOUT_MS', 15 * 60 * 1000, 30_000));
 // 审校调用可以开高推理强度，而且要处理更长的多片段提示词。
 // 它们的截止时间要与普通翻译、接口调用分开。
 export const REVIEW_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_REVIEW_TIMEOUT_MS', 300_000, 10_000);
