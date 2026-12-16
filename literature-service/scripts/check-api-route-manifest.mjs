@@ -42,7 +42,7 @@ for (const route of manifest.routes) {
 //
 // 分发入口可能分布在多个文件（总路由 + 各分组路由器），逐个文件按清单里登记的
 // source 反查，避免新增分组路由器后校验静默失效。
-const DISPATCH_SOURCES = ['src/routes.ts', 'src/localApiRoutes.ts', 'src/longTaskRoutes.ts'];
+const DISPATCH_SOURCES = ['src/routes.ts', 'src/localApiRoutes.ts', 'src/longTaskRoutes.ts', 'src/mediaDownloadRoutes.ts'];
 for (const dispatchSource of DISPATCH_SOURCES) {
   const source = sourceCache.get(dispatchSource);
   if (!source) continue;
