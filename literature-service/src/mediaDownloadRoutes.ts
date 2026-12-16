@@ -100,6 +100,11 @@ export async function downloadMedia(inputUrl: string, options: MediaDownloadOpti
         shell: false,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
+      if (!child.stdout || !child.stderr) {
+        child.kill();
+        reject(new MediaDownloadError('无法建立下载进程的输出管道', 503, 'MEDIA_DOWNLOADER_START_FAILED'));
+        return;
+      }
       let stdoutBuffer = '';
       let stderrTail = '';
       let resultPath = '';
