@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
  */
 test('Agent SDK stays on the current supported version range', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.dependencies['@tencent-ai/agent-sdk'], '^0.3.310');
+  assert.equal(pkg.dependencies['@tencent-ai/agent-sdk'], '^0.3.313');
 });
 
 test('StructuredOutput schema is wrapped for the CLI and unwrapped before validation', async () => {
