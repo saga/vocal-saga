@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import { mkdtempSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 const testDataDir = mkdtempSync(path.join(os.tmpdir(), 'vocal-saga-context-graph-'));
 process.env.LOCAL_AGENT_DATA_DIR = testDataDir;
@@ -747,4 +748,17 @@ test('Context Graph projects each node and relationship attribute only after its
   assert.equal(relationship.voiceRule, undefined, 'future-only voice rules must not leak');
   assert.ok(!JSON.stringify(bundle).includes('secret commander'));
   assert.ok(!JSON.stringify(bundle).includes('private title'));
+});
+
+test('failed preprocessing checkpoints are not resumed after the analysis language changes', async () => {
+  const { contextGraphProgressMatchesLanguage } = await import('../src/documents/contextGraphRun.ts');
+  const progress = { sourceLang: 'en', targetLang: 'zh' };
+  assert.equal(contextGraphProgressMatchesLanguage(progress, { sourceLang: 'en', targetLang: 'zh' }), true);
+  assert.equal(contextGraphProgressMatchesLanguage(progress, { sourceLang: 'auto', targetLang: 'zh' }), true);
+  assert.equal(contextGraphProgressMatchesLanguage(progress, { sourceLang: 'ja', targetLang: 'zh' }), false);
+  assert.equal(contextGraphProgressMatchesLanguage(progress, { sourceLang: 'en', targetLang: 'ja' }), false);
+  assert.equal(contextGraphProgressMatchesLanguage({}, { sourceLang: 'en', targetLang: 'zh' }), false);
+
+  const source = readFileSync(new URL('../src/documents/contextGraphRun.ts', import.meta.url), 'utf8');
+  assert.match(source, /if \(!contextGraphProgressMatchesLanguage\(progress, promptConfig\)\) continue;/);
 });

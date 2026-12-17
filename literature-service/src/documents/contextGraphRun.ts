@@ -36,6 +36,7 @@ import {
 } from './contextGraphStore.ts';
 import { CONTEXT_GRAPH_ANALYSIS_VERSION, ensureSchema } from './contextGraphSchema.ts';
 import { graphAnalysisPrompt } from './contextGraphPrompts.ts';
+import { sourceLanguageMatches } from './languageMatch.ts';
 
 // 记录确切的在跑 run；项目级布尔值分不清是过期 run 还是另一个源文版本的 run。
 export const activeAnalyses = new Map<string, string>();
@@ -165,6 +166,24 @@ async function runAnalysis(projectId: string, runId: string): Promise<void> {
 }
 
 /**
+ * 失败分析进度是否可被当前 Prompt 复用。
+ * 语言是分析产物（人物译名、文风基准）的核心上下文：源/目标语言变了，旧检查点
+ * 和续聊 Session 都属于另一套语言方向，必须重跑，不能只换 Prompt 却恢复旧阶段。
+ */
+export function contextGraphProgressMatchesLanguage(
+  progress: Record<string, any>,
+  promptConfig: { sourceLang?: unknown; targetLang?: unknown },
+): boolean {
+  const recordedSource = String(progress.sourceLang || '').trim();
+  if (!recordedSource) return false;
+  const requestedSource = String(promptConfig.sourceLang || 'auto').trim() || 'auto';
+  if (!sourceLanguageMatches(recordedSource, requestedSource)) return false;
+  const recordedTarget = String(progress.targetLang || 'zh').trim() || 'zh';
+  const requestedTarget = String(promptConfig.targetLang || 'zh').trim() || 'zh';
+  return recordedTarget === requestedTarget;
+}
+
+/**
  * 幂等地排队并异步启动当前 source revision 的 Context Graph 预处理。
  * 同一项目/来源版本只允许一个活动分析，并禁止与活动翻译 Run 冲突；返回 accepted 不代表
  * 分析已完成。调用方应通过 getContextGraphStatus/事件轨迹读取完成或失败状态。
@@ -198,6 +217,7 @@ export function startContextGraphAnalysis(
   const strategyMode = process.env.LOCAL_AGENT_CONTEXT_GRAPH_STRATEGY || 'b';
   let resume: { runId: string; progress: Record<string, any>; completedStages: string[] } | null = null;
   if (String(strategyMode).trim().toLowerCase() !== 'a') {
+    const promptConfig = getDocumentProjectStore().listPrompts(projectId)[0]?.config || {};
     const failedRows = db.prepare(
       "SELECT run_id, progress_json FROM context_graph_runs WHERE source_revision_id = ? AND status = 'failed' ORDER BY started_at DESC, rowid DESC LIMIT 12"
     ).all(revisionId) as Array<{ run_id: string; progress_json?: string }>;
@@ -208,6 +228,8 @@ export function startContextGraphAnalysis(
           progress.workflowVersion !== CONTEXT_GRAPH_WORKFLOW_VERSION ||
           progress.analysisVersion !== CONTEXT_GRAPH_ANALYSIS_VERSION ||
           !Array.isArray(progress.completedStages)) continue;
+      // 源/目标语言变更后，旧阶段的检查点与 Session 属于另一套语言方向，不能恢复。
+      if (!contextGraphProgressMatchesLanguage(progress, promptConfig)) continue;
       const reusableStages = progress.completedStages.filter((stageId: unknown): stageId is string => {
         if (typeof stageId !== 'string') return false;
         const stage = CONTEXT_GRAPH_WORKFLOW_STAGES.find((candidate) => candidate.id === stageId);
