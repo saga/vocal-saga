@@ -265,7 +265,7 @@ export function isStructuredOutputCaptureFailure(error: unknown): boolean {
 export function isCompactRetryableFailure(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return isStructuredOutputCaptureFailure(error) ||
-    /不符合 JSON Schema|must have required property|must NOT have (?:more than|additional properties)/i.test(message);
+    /Structured output failed schema validation|不符合 JSON Schema|must have required property|must NOT have (?:more than|additional properties)/i.test(message);
 }
 
 /** 兼容旧调用名。 */

@@ -55,7 +55,9 @@ export const hackernewsRule: SiteRule = {
   // （首段是裸文本，后续段落才是 <p>）。必须整体抓取，否则首段会整个丢失。
   // `.titleline` 是故事标题（`<a>` + 站点名 span）——HN 没有 <article> 语义，
   // 不显式声明的话标题抓不到（span 走 INLINE_SET 分支要求 isInsideArticle）。
-  blockSelectors: ['.commtext', '.titleline'],
+  // `.toptext` 是 Ask HN / 帖子的正文：同样是「裸文本 + 嵌套 <p>」结构，
+  // 整体成块才能保留段落边界并避免 <p> 被重复抽成嵌套子块。
+  blockSelectors: ['.commtext', '.titleline', '.toptext'],
   // 这些是包裹层里唯一的文本，不剔除的话「只剩导航」的容器
   // （div[style="margin-top:2px…"] / 顶栏 <td>）会被判为有效块抓出来翻译。
   excludeFromTextSelectors: ['.comhead', '.pagetop', '.reply'],

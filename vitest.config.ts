@@ -22,6 +22,7 @@ const DOM_TESTS = [
   'tests/redirectGuard.test.ts',
   'tests/shared-walker.test.ts',
   'tests/translationDisplay.test.ts',
+  'tests/hackernews.test.ts',
 ];
 
 // CacheManager 测试需要 fake-indexeddb/@netlify/blobs mock，netlify Blobs 在 Node 下

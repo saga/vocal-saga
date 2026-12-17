@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
  */
 test('Agent SDK stays on the current supported version range', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.dependencies['@tencent-ai/agent-sdk'], '^0.3.313');
+  assert.equal(pkg.dependencies['@tencent-ai/agent-sdk'], '^0.3.315');
 });
 
 test('StructuredOutput schema is wrapped for the CLI and unwrapped before validation', async () => {
@@ -20,13 +20,25 @@ test('StructuredOutput schema is wrapped for the CLI and unwrapped before valida
   const schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false };
   const wrapped = wrapStructuredSchemaForCodeBuddy(schema);
   assert.deepEqual(wrapped.required, ['data']);
-  assert.deepEqual(wrapped.properties.data, schema);
+  // data 同时接受目标对象与 JSON 字符串：hy4flash 偶发把嵌套对象序列化成字符串。
+  assert.deepEqual(wrapped.properties.data.anyOf[0], schema);
+  assert.deepEqual(wrapped.properties.data.anyOf[1], { type: 'string' });
 
   const options = buildWorkbuddyOptions({ provider: 'workbuddy', model: 'test' }, schema);
   assert.deepEqual(options.outputFormat.schema, wrapped);
   assert.deepEqual(JSON.parse(options.extraArgs['json-schema']), wrapped);
   assert.deepEqual(unwrapStructuredOutputForCodeBuddy({ data: { answer: 'ok' } }, schema), { answer: 'ok' });
   assert.deepEqual(unwrapStructuredOutputForCodeBuddy({ answer: 'ok' }, schema), { answer: 'ok' });
+  // 字符串形式：正常 JSON 与多一个尾花括号的畸形输出都要能解析回对象。
+  assert.deepEqual(unwrapStructuredOutputForCodeBuddy({ data: '{"answer":"ok"}' }, schema), { answer: 'ok' });
+  assert.deepEqual(unwrapStructuredOutputForCodeBuddy({ data: '{"answer":"ok"}}' }, schema), { answer: 'ok' });
+
+  // SDK 会用同一 schema 校验工具参数：对象和字符串都必须通过，避免在到达本服务前被拒收。
+  const { default: Ajv } = await import('ajv');
+  const validate = new Ajv({ allErrors: true }).compile(wrapped);
+  assert.equal(validate({ data: { answer: 'ok' } }), true);
+  assert.equal(validate({ data: '{"answer":"ok"}}' }), true);
+  assert.equal(validate({ data: 123 }), false);
 });
 
 test('context graph events record the effective task model, not the pool default', () => {

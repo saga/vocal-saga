@@ -139,6 +139,8 @@ test('compact retry is smaller, isolated and covers capture plus schema-validati
   assert.equal(isCompactRetryableFailure(new Error('结构化模型输出 不符合 JSON Schema：/styleEvidence must NOT have more than 40 items')), true);
   assert.equal(isCompactRetryableFailure(new Error('结构化模型输出 不符合 JSON Schema：/styleEvidence/0 must have required property \'observation\'')), true);
   assert.equal(isCompactRetryableFailure(new Error('结构化模型输出 不符合 JSON Schema：/evidence/0 must NOT have additional properties')), true);
+  // SDK 侧工具参数校验失败（如 data 非对象）同样属于可重试的结构化输出失败。
+  assert.equal(isCompactRetryableFailure(new Error('Workbuddy Agent SDK 调用失败：Structured output failed schema validation: /data: must be object')), true);
   assert.equal(isCompactRetryableFailure(new Error('Workbuddy 调用超时（300s 内未返回）')), false);
 });
 
@@ -208,7 +210,8 @@ test('CodeBuddy workflow turns can resume a persisted SDK session', () => {
   assert.equal(options.resume, 'persisted-session-123');
   assert.equal(options.model, 'test-model');
   assert.equal(options.outputFormat.type, 'json_schema');
-  assert.deepEqual(options.outputFormat.schema.properties.data, schema);
+  assert.deepEqual(options.outputFormat.schema.properties.data.anyOf[0], schema);
+  assert.deepEqual(options.outputFormat.schema.properties.data.anyOf[1], { type: 'string' });
   assert.deepEqual(options.outputFormat.schema.required, ['data']);
 });
 

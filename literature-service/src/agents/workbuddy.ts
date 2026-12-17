@@ -24,21 +24,34 @@ const CODEBUDDY_STRUCTURED_DATA_KEY = 'data';
 const TRUTHY_ENV_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
 /**
- * SDK 0.3.310 的 StructuredOutput 工具注册层强制要求 `data` 包裹，但 execute 又用
+ * SDK 0.3.310+ 的 StructuredOutput 工具注册层强制要求 `data` 包裹，但 execute 又用
  * 调用方传入的 schema 直接校验整个参数对象。把目标 schema 嵌进 `data` 可以同时满足
  * 两层校验：guard 看到 data，validator 看到完整目标 schema。
+ *
+ * hy4flash 等 Provider 偶发把嵌套对象序列化成 JSON 字符串（`{"data":"{\"characters\":...}"}`），
+ * 严格 `data: object` 会让 SDK 在到达本服务前就拒收并耗尽重试。因此 `data` 用 anyOf
+ * 同时接受目标对象和字符串；字符串由 unwrapStructuredOutputForCodeBuddy 解析并清理。
  */
 export function wrapStructuredSchemaForCodeBuddy(schema: Record<string, unknown>): Record<string, unknown> {
   return {
     type: 'object',
-    properties: { [CODEBUDDY_STRUCTURED_DATA_KEY]: schema },
+    properties: {
+      [CODEBUDDY_STRUCTURED_DATA_KEY]: {
+        description: '直接传入符合目标 schema 的 JSON 对象；若只能输出字符串，必须是同一结构的 JSON 文本。',
+        anyOf: [schema, { type: 'string' }],
+      },
+    },
     required: [CODEBUDDY_STRUCTURED_DATA_KEY],
     additionalProperties: false,
   };
 }
 
 /** StructuredOutput 捕获到的结果带一层 `data`，业务校验仍需按原始 schema 进行。 */
-export function unwrapStructuredOutputForCodeBuddy(value: unknown, schema: Record<string, unknown>): unknown {
+export function unwrapStructuredOutputForCodeBuddy(
+  value: unknown,
+  schema: Record<string, unknown>,
+  context = '',
+): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const wrapped = value as Record<string, unknown>;
   if (!Object.prototype.hasOwnProperty.call(wrapped, CODEBUDDY_STRUCTURED_DATA_KEY)) return value;
@@ -48,7 +61,17 @@ export function unwrapStructuredOutputForCodeBuddy(value: unknown, schema: Recor
     Object.prototype.hasOwnProperty.call(properties, CODEBUDDY_STRUCTURED_DATA_KEY);
   const schemaRequiresData = Array.isArray(schema.required) && schema.required.includes(CODEBUDDY_STRUCTURED_DATA_KEY);
   if (schemaDefinesData || schemaRequiresData) return value;
-  return wrapped[CODEBUDDY_STRUCTURED_DATA_KEY];
+  const data = wrapped[CODEBUDDY_STRUCTURED_DATA_KEY];
+  if (typeof data !== 'string') return data;
+  // Provider 把 data 序列化成字符串时，常带一个多余的尾花括号（`{...}}`）或代码围栏；
+  // parseJsonValue 按括号栈截取第一个完整容器，能直接捡回合法对象。
+  const parsed = parseJsonValue(data, context);
+  if (parsed !== null) {
+    logInfo('agent', 'StructuredOutput.data 为 JSON 字符串，已解析为对象' + (context ? ' · ' + context : ''));
+    return parsed;
+  }
+  logWarn('agent', 'StructuredOutput.data 为字符串但不是有效 JSON' + (context ? ' · ' + context : ''));
+  return data;
 }
 
 /** 与 SDK BooleanUtils.isTruthy 对齐，记录本次调用真正会呈现在网关侧的 cache 档位。 */
@@ -457,11 +480,11 @@ export async function runWorkbuddyStructured(
     requestId, timeoutMs, options.onSessionId, taskProfile?.contextWindow,
   );
   const context = 'request=' + String(requestId).slice(0, 40);
-  const structured = unwrapStructuredOutputForCodeBuddy(result.structuredOutput, schema);
+  const structured = unwrapStructuredOutputForCodeBuddy(result.structuredOutput, schema, context);
   // 工具没捕获到结构化结果时走文本回退；文本里若也带 data 包裹，同样要拆掉再交给业务校验。
   const parsedValue = structured !== undefined
     ? structured
-    : unwrapStructuredOutputForCodeBuddy(parseJsonValue(result.text, context), schema);
+    : unwrapStructuredOutputForCodeBuddy(parseJsonValue(result.text, context), schema, context);
   return {
     parsed: resolveWorkbuddyStructured(parsedValue, result.text, context),
     usage: result.usage,

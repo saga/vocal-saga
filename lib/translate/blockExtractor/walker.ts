@@ -453,7 +453,7 @@ function acceptWalkerNode(
   }
 
   // 5) 其他容器: 看子节点结构决定 (用缓存的 classifyChildren)
-  const { hasDirectText, hasNonEmptyElement, hasOnlyInlineChildren } =
+  const { hasDirectText, hasOnlyInlineChildren } =
     getClassification(el, cache.classify);
 
   if (!hasOnlyInlineChildren) {
@@ -461,9 +461,16 @@ function acceptWalkerNode(
     counters.skipped++;
     return FILTER_SKIP;
   }
-  if (hasDirectText || hasNonEmptyElement) {
+  // 只有直接文本的容器才会被 grabNode 当作翻译块（grabNode 要求 hasDirectText）。
+  // 没有直接文本时自身不是块，返回 SKIP 继续下钻由子元素处理。
+  if (hasDirectText) {
     if (getTextValid(el, cache, pageUrl)) {
       counters.accepted++;
+      // 容器整体成块后同样把后代记入 rejectedCache：classifyChildren 把
+      // DIRECT_SET（p/li/blockquote…）也视为可共存子节点，例如 HN 的
+      // div.toptext「裸文本 + 多个 <p>」。如果不阻止下钻，父容器与每个 <p>
+      // 都会各自成块（b2 嵌套 b3..b6），产生重复译文与父子块映射错位。
+      cache.rejected.add(el);
       return FILTER_ACCEPT;
     }
   }
