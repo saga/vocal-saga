@@ -406,7 +406,7 @@ test('preprocessing persists source-revision-scoped feature index with exact sou
 
   const index = readSourceFeatureIndex(db, currentSourceRevisionId);
   assert.ok(index);
-  assert.equal(index.indexVersion, 'book-scan-index-v3');
+  assert.equal(index.indexVersion, 'book-scan-index-v4-japanese-organisms');
   const restoredScan = assembleBookScanFromStoredFeatures(segments, index.segments, index.diagnostics);
   assert.deepEqual(restoredScan, scan,
     'a persisted source index must reproduce the complete scan used for Context Graph sampling');
@@ -450,7 +450,7 @@ test('legacy project gets a deterministic source index without re-running Contex
   assert.equal(readSourceFeatureIndex(db, currentSourceRevisionId), null);
 
   const summary = ensureSourceFeatureIndex(project.projectId, currentSourceRevisionId);
-  assert.equal(summary.indexVersion, 'book-scan-index-v3');
+  assert.equal(summary.indexVersion, 'book-scan-index-v4-japanese-organisms');
   assert.equal(summary.sourceSegmentCount, 2);
   assert.ok(readSourceFeatureIndex(db, currentSourceRevisionId));
   const events = store.getEvents(project.projectId);
