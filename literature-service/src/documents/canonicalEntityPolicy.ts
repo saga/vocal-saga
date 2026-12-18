@@ -28,7 +28,10 @@ const GENERIC_NON_PERSON_TERMS = new Set([
 const GENERIC_BIOLOGICAL_TERMS = new Set([
   'animal', 'animals', 'bird', 'birds', 'plant', 'plants', 'species', 'organism', 'organisms',
   'mammal', 'mammals', 'fish', 'fungus', 'fungi', 'tree', 'trees',
-  '鸟', '鳥', '动物', '動物', '植物', '生物', '生物种', '生物種',
+  '鸟', '鳥', '鸟类', '鳥類', '动物', '動物', '动物种', '動物種',
+  '植物', '植物种', '植物種', '生物', '生物种', '生物種',
+  '鳥', '鳥類', '動物', '動物種', '植物', '生物', '生物種',
+  '魚', '魚類', '哺乳類', '昆虫', '虫',
 ]);
 const LATIN_ACRONYM_ALLOWLIST: Set<string> = new Set([
   'AI', 'API', 'CPU', 'DNA', 'GPU', 'HDMI', 'HTTP', 'HTTPS', 'IBM', 'IP', 'ISBN',

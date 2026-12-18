@@ -39,6 +39,30 @@ test('excludes common words and standard country names from book-specific entity
   }), true);
 });
 
+test('does not promote generic Japanese or Chinese organism labels into canonical name memory', () => {
+  for (const source of [
+    '鳥', '鳥類', '動物', '動物種', '植物', '生物', '生物種', '魚類', '哺乳類',
+    '鸟', '鸟类', '动物', '动物种', '植物', '生物', '生物种',
+  ]) {
+    assert.equal(isWorthCanonicalEntityMapping({
+      source,
+      kind: 'organism',
+      mentions: 1,
+      chapterCount: 1,
+      explicitBookSpecificMeaning: true,
+      significance: 'A generic living thing mentioned in the passage',
+    }), false, source);
+  }
+  assert.equal(isWorthCanonicalEntityMapping({
+    source: 'キムネコウヨウジャク',
+    kind: 'species',
+    mentions: 1,
+    chapterCount: 1,
+    explicitBookSpecificMeaning: true,
+    significance: 'A specifically named bird used as the recurring comparison in the novel',
+  }), true);
+});
+
 test('retains important fictional names and named groups', () => {
   assert.equal(isWorthCanonicalEntityMapping({ source: 'Minowara', kind: 'clan' }), true);
   assert.equal(isWorthCanonicalEntityMapping({ source: 'The Council of Regents', kind: 'organization' }), true);
