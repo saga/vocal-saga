@@ -20,7 +20,7 @@ export type Segment = { id: string; ordinal: number; text: string; kind: string;
 export type Evidence = { segmentId: string; quote: string };
 
 /** 只有当持久化的图谱结构或分析语义需要整本重新分析时，才动这个版本号。 */
-export const CONTEXT_GRAPH_ANALYSIS_VERSION = 'context-graph-v11-attribute-evidence';
+export const CONTEXT_GRAPH_ANALYSIS_VERSION = 'context-graph-v12-living-entities';
 
 /**
  * 全书分析的系统提示词。四条约束分别对应：只建模不翻译、区分事实与推断、
@@ -74,7 +74,7 @@ const entityAttributeEvidence = {
   }, ['attribute', 'value', 'evidence']),
 };
 
-/** 模型结构化输出的 JSON Schema。改这里必须同步 v10 的 ANALYSIS 版本号。 */
+/** 模型结构化输出的 JSON Schema。实体类型和语义变化必须同步递增 ANALYSIS 版本号。 */
 export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
   bookSummary: schemaText(4000),
   narrativeStyle: {
@@ -134,7 +134,7 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
       aliases: schemaStringArray(12, 100),
       kind: {
         type: 'string',
-        enum: ['person', 'character', 'human', 'place', 'location', 'country', 'nation', 'city', 'region', 'organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company', 'object', 'artifact', 'artefact', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship', 'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft', 'airship', 'submarine', 'train', 'locomotive', 'weapon', 'work', 'book', 'title_of_work', 'concept', 'religion', 'deity', 'language', 'term', 'unit', 'title', 'role', 'rank', 'other'],
+        enum: ['person', 'character', 'human', 'place', 'location', 'country', 'nation', 'city', 'region', 'organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company', 'object', 'artifact', 'artefact', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship', 'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft', 'airship', 'submarine', 'train', 'locomotive', 'weapon', 'organism', 'species', 'animal', 'bird', 'plant', 'mammal', 'fish', 'fungus', 'taxon', 'biological_entity', 'living_thing', 'work', 'book', 'title_of_work', 'concept', 'religion', 'deity', 'language', 'term', 'unit', 'title', 'role', 'rank', 'other'],
       },
       significance: schemaText(360),
       suggestedTranslation: schemaText(120),

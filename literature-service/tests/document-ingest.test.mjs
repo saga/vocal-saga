@@ -100,6 +100,19 @@ test('parses EPUB spine order rather than ZIP entry order and retains chapter pa
   assert.ok(result.segments.every((segment) => segment.path));
 });
 
+test('EPUB ruby annotations are removed while base kanji and kana remain contiguous', async () => {
+  const entries = [
+    ['OEBPS/ch1.xhtml', '<html><body><h1>Ruby Test</h1><p><ruby><rb>淀</rb><rp>（</rp><rt>よど</rt><rp>）</rp></ruby>みなく切り出すと、<ruby>鳥<rt>とり</rt></ruby><ruby>井<rt>い</rt></ruby>は答えた。</p><p><ruby>山<rt>やま</rt></ruby>の<ruby>手<rt>て</rt></ruby>線だった。</p></body></html>'],
+    ['META-INF/container.xml', '<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
+    ['OEBPS/content.opf', '<?xml version="1.0"?><package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Ruby Test</dc:title></metadata><manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>'],
+  ];
+  const result = await parseDocumentFile('ruby.epub', zip(entries));
+  const texts = result.segments.map((segment) => segment.text);
+  assert.ok(texts.includes('淀みなく切り出すと、鳥井は答えた。'), JSON.stringify(texts));
+  assert.ok(texts.includes('山の手線だった。'), JSON.stringify(texts));
+  assert.ok(!texts.some((text) => /よど|とり|やま/.test(text)), JSON.stringify(texts));
+});
+
 test('parses DOCX paragraphs without a browser-side parser', async () => {
   const documentXml = '<?xml version="1.0"?><w:document xmlns:w="urn:w"><w:body>' +
     '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Chapter 1</w:t></w:r></w:p>' +

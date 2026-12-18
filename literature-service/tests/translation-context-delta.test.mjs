@@ -42,6 +42,46 @@ test('accepts entity candidates only when the evidence belongs to the current in
   assert.equal(result.diagnostics.rejectedEntityMentions, 1);
 });
 
+test('accepts a named species as an organism candidate when its role is source-grounded', () => {
+  const source = 'キムネコウヨウジャクという種類の鳥がいます。';
+  const result = validateTranslationContextDelta({
+    entity_candidates: [{
+      local_id: 'baya-weaver',
+      canonical_source: 'キムネコウヨウジャク',
+      aliases: [],
+      kind: 'species',
+      target_proposal: '黄胸织雀',
+      reason: 'The named bird is the concrete subject of the passage and recurs later in the work.',
+      book_specific_meaning: true,
+      evidence: [{ segment_id: 'bird-first', quote: source }],
+    }],
+  }, [{ id: 'bird-first', text: source }], new Map([['bird-first', '有一种鸟叫黄胸织雀。']]));
+
+  assert.equal(result.delta.entityCandidates.length, 1);
+  assert.equal(result.delta.entityCandidates[0].kind, 'organism');
+  assert.equal(result.delta.entityCandidates[0].canonicalSource, 'キムネコウヨウジャク');
+  assert.equal(result.delta.entityCandidates[0].targetProposal, '黄胸织雀');
+});
+
+test('generic organism labels are not promoted without repeated book-specific evidence', () => {
+  const source = '鳥が庭にいました。';
+  const result = validateTranslationContextDelta({
+    entity_candidates: [{
+      local_id: 'bird',
+      canonical_source: '鳥',
+      aliases: [],
+      kind: 'bird',
+      target_proposal: '鸟',
+      reason: 'A generic bird is present.',
+      book_specific_meaning: true,
+      evidence: [{ segment_id: 'bird-generic', quote: source }],
+    }],
+  }, [{ id: 'bird-generic', text: source }], new Map([['bird-generic', '院子里有一只鸟。']]));
+
+  assert.equal(result.delta.entityCandidates.length, 0);
+  assert.equal(result.diagnostics.droppedLowValueEntityCandidates, 1);
+});
+
 test('discards context claims whose source quote is missing or from another batch', () => {
   const result = validateTranslationContextDelta({
     entity_candidates: [{

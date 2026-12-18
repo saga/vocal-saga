@@ -5,7 +5,7 @@
  * Context Graph、context_delta 和记忆升级都应调用本模块，避免不同入口出现不同规则。
  */
 export type CanonicalEntityKind =
-  | 'person' | 'place' | 'object' | 'organization' | 'concept' | 'work' | 'artifact' | 'title' | 'other';
+  | 'person' | 'place' | 'object' | 'organism' | 'organization' | 'concept' | 'work' | 'artifact' | 'title' | 'other';
 
 /** 复合名拆分结果；不是复合名时为 null。`delimiter` 是原来的连接符，重组时要还原。 */
 export type CompoundNameParts = { parts: string[]; delimiter: string } | null;
@@ -25,12 +25,17 @@ const GENERIC_NON_PERSON_TERMS = new Set([
   'queen', 'the queen', 'emperor', 'the emperor', 'heir', 'the heir',
   'lord', 'the lord', 'king', 'the king', 'sir', 'sire', 'captain', 'the captain',
 ]);
+const GENERIC_BIOLOGICAL_TERMS = new Set([
+  'animal', 'animals', 'bird', 'birds', 'plant', 'plants', 'species', 'organism', 'organisms',
+  'mammal', 'mammals', 'fish', 'fungus', 'fungi', 'tree', 'trees',
+  '鸟', '鳥', '动物', '動物', '植物', '生物', '生物种', '生物種',
+]);
 const LATIN_ACRONYM_ALLOWLIST: Set<string> = new Set([
   'AI', 'API', 'CPU', 'DNA', 'GPU', 'HDMI', 'HTTP', 'HTTPS', 'IBM', 'IP', 'ISBN',
   'NASA', 'NATO', 'NFC', 'OK', 'OS', 'PDF', 'RAM', 'SQL', 'TCP', 'TV', 'USB', 'URL', 'WWII',
 ]);
 const VALID_CANONICAL_KINDS = new Set<CanonicalEntityKind>([
-  'person', 'place', 'object', 'organization', 'concept', 'work', 'artifact', 'title', 'other',
+  'person', 'place', 'object', 'organism', 'organization', 'concept', 'work', 'artifact', 'title', 'other',
 ]);
 
 /** 归一化用于比对：NFKC、小写、去掉撇号与多余空白；非字符串返回空串。 */
@@ -51,6 +56,10 @@ export function normalizeCanonicalEntityKind(value: unknown): CanonicalEntityKin
   if (['place', 'location', 'country', 'nation', 'city', 'region'].includes(kind)) return 'place';
   if (['organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company'].includes(kind)) return 'organization';
   if (['artifact', 'artefact'].includes(kind)) return 'artifact';
+  if ([
+    'organism', 'species', 'animal', 'bird', 'plant', 'mammal', 'fish', 'fungus',
+    'taxon', 'biological_entity', 'living_thing',
+  ].includes(kind)) return 'organism';
   if ([
     'object', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship',
     'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft',
@@ -109,6 +118,14 @@ export function isWorthCanonicalEntityMapping(input: EntityWorthInput): boolean 
   const explicitMeaning = input.explicitBookSpecificMeaning === true;
   const recurring = (input.mentions || 0) >= 3 && (input.chapterCount || 0) >= 2;
   const hasSignificance = Boolean((input.significance || '').trim());
+  // 具名物种可在首次出现时建立 Run 级临时译名，但必须说明其作品内作用；
+  // 泛称“鸟/动物/植物”等只有跨片段、跨章节反复出现时才允许进入术语记忆。
+  if (kind === 'organism') {
+    const genericBiologicalTerm = GENERIC_BIOLOGICAL_TERMS.has(source);
+    return hasSignificance && (genericBiologicalTerm
+      ? explicitMeaning && recurring
+      : explicitMeaning || recurring);
+  }
   const genericTerm = kind !== 'person' &&
     (COUNTRY_OR_NATIONALITY.has(source) || GENERIC_NON_PERSON_TERMS.has(source));
 

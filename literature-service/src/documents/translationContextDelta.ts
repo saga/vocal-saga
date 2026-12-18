@@ -565,6 +565,8 @@ function normalizedEntityKind(value: unknown): string {
   // 别名匹配之前先归一这些「呈现形式」，
   // 否则它们能绕过冲突保护，再生成一条互相竞争的第二映射。
   if (['character', 'person', 'character_epithet', 'nickname', 'role', 'title'].includes(kind)) return 'person';
+  if (['organism', 'species', 'animal', 'bird', 'plant', 'mammal', 'fish', 'fungus',
+    'taxon', 'biological_entity', 'living_thing'].includes(kind)) return 'organism';
   if (['place', 'object', 'organization', 'group'].includes(kind)) return kind;
   return 'other';
 }

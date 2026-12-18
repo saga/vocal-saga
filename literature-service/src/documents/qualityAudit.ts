@@ -295,16 +295,28 @@ function buildAuditMetrics(input: {
   const waivedMustFixFindings = mustFixFindings.filter((item) =>
     item.applicationStatus === 'dismissed' || item.status === 'dismissed');
   const characterVoiceFindings = reviewRows.filter((item) => item.type === 'character-voice-review').length;
-  const qualityGateStatus = !section.review.reviewRunId
+  const reviewGateStatus = !section.review.reviewRunId
     ? 'not-assessed'
     : openMustFixFindings.length ? 'blocked'
       : waivedMustFixFindings.length ? 'passed-with-waivers' : 'passed';
+  const reviewGatePassed = reviewGateStatus === 'passed' || reviewGateStatus === 'passed-with-waivers';
+  const coverageGateStatus = missing.length ? 'incomplete' : 'complete';
+  const coverageGatePassed = coverageGateStatus === 'complete';
+  const qualityGateStatus = reviewGateStatus === 'blocked' ? 'blocked'
+    : reviewGateStatus === 'not-assessed' ? 'not-assessed'
+      : !coverageGatePassed ? 'incomplete'
+        : reviewGateStatus === 'passed-with-waivers' ? 'passed-with-waivers' : 'passed';
+  const qualityGatePassed = reviewGatePassed && coverageGatePassed;
   return {
     sourceSegmentCount: segments.length,
     translatedSegmentCount: translatedCount,
     missingTranslationCount: missing.length,
     missingTranslationRatePer100Segments: rate(missing.length),
     coveragePercent: segments.length ? Math.round(translatedCount / segments.length * 1000) / 10 : 100,
+    coverageGateStatus,
+    coverageGatePassed,
+    reviewGateStatus,
+    reviewGatePassed,
     terminologyDriftCount: terminology.length,
     terminologyDriftRatePer100Segments: rate(terminology.length),
     canonicalNameMappingConflictCount: mappingConflict.findings.length,
@@ -329,7 +341,7 @@ function buildAuditMetrics(input: {
     resolvedMustFixReviewFindingCount: resolvedMustFixFindings,
     waivedMustFixReviewFindingCount: waivedMustFixFindings,
     qualityGateStatus,
-    qualityGatePassed: qualityGateStatus === 'passed' || qualityGateStatus === 'passed-with-waivers',
+    qualityGatePassed,
     styleReviewFindingCount: styleFindings,
     styleFindingRatePer100Segments: rate(styleFindings),
     characterVoiceFindingCount: characterVoiceFindings,
@@ -415,8 +427,9 @@ function buildAuditReport(input: {
 }
 
 const AUDIT_INTERPRETATION = [
-  '遗漏检查为确定性检查。',
-  '术语漂移是基于已确认规范译名的启发式提示；未出现规范译名不一定代表错误。',
+  '遗漏检查为确定性检查。整体质量门禁必须同时满足审校门禁通过和来源覆盖率达到 100%；部分选段完成不等于全书质量通过。',
+  'reviewGateStatus 只代表 Reviewer 发现是否清零；coverageGateStatus 单独代表来源片段是否全部有译文。qualityGateStatus 是两者的合并结果。',
+  '术语漂移是基于已确认规范译名的启发式提示；未出现规范译名不一定代表错误。'
   '人物规范译名冲突会单独报告，不会在多个已确认译名之间自动选一个。',
   '英文残留检测只提供启发式复核提示；专名或刻意保留的外语也可能命中。',
   '数字序列差异是启发式提示，需考虑中文数字、日期格式和上下文后人工确认。',

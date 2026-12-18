@@ -25,7 +25,7 @@ function memoryWithEntity(entity) {
   };
 }
 
-function createRunFixture({ entity } = {}) {
+function createRunFixture({ entity, sourceName = 'Tennent' } = {}) {
   const store = getDocumentProjectStore();
   const ids = ['name-first', 'unrelated-middle', 'name-later', 'unrelated-last'];
   const project = store.createProject({
@@ -34,9 +34,9 @@ function createRunFixture({ entity } = {}) {
     sourceFileName: 'name-dependency-barrier.txt',
     prompt: { translationMode: 'literary', sourceLang: 'en', targetLang: 'zh' },
     segments: [
-      { id: ids[0], text: 'Tennent entered the room.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      { id: ids[0], text: sourceName + ' entered the room.', kind: 'paragraph', contextPath: 'Chapter 1' },
       { id: ids[1], text: 'The window was open.', kind: 'paragraph', contextPath: 'Chapter 1' },
-      { id: ids[2], text: 'Tennent looked back at the door.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      { id: ids[2], text: sourceName + ' looked back at the door.', kind: 'paragraph', contextPath: 'Chapter 1' },
       { id: ids[3], text: 'Rain began before dawn.', kind: 'paragraph', contextPath: 'Chapter 1' },
     ],
   });
@@ -59,6 +59,20 @@ test('first-use barrier splits only dependent later batches and preserves unrela
 
   assert.deepEqual(waves, [[0, 1], [2, 3]],
     'the first-mention batch and an unrelated batch may run together; only the later Tennent batch waits');
+});
+
+test('named organism candidates use the same first-use barrier as other canonical entities', () => {
+  const sourceName = 'キムネコウヨウジャク';
+  const { store, project, run, context, batches } = createRunFixture({
+    sourceName,
+    entity: {
+      source: sourceName, target: '黄胸织雀', kind: 'organism', aliases: [],
+      reviewStatus: 'confirmed', confirmationSource: 'model-default',
+    },
+  });
+  const waves = buildRunNameDependencyWaves(store, project.projectId, run.runId, context, batches, 3);
+  assert.deepEqual(waves, [[0, 1], [2, 3]],
+    'the later occurrence must wait for the first-use decision');
 });
 
 test('no eligible canonical-name candidate means no artificial first-use barrier', () => {

@@ -20,7 +20,10 @@ test('a source-grounded literary style must-fix blocks the book quality gate unt
       format: 'txt',
       sourceFileName: 'style-must-fix.txt',
       prompt: { translationMode: 'literary', sourceLang: 'en', targetLang: 'zh', literaryReview: true },
-      segments: [{ id: 'p1', text: 'A veil of snow covered the window.', kind: 'paragraph', contextPath: 'Chapter 1' }],
+      segments: [
+        { id: 'p1', text: 'A veil of snow covered the window.', kind: 'paragraph', contextPath: 'Chapter 1' },
+        { id: 'p2', text: 'Snow settled along the sill.', kind: 'paragraph', contextPath: 'Chapter 1' },
+      ],
     });
     ensureTestContextGraph(store, project);
     const run = store.createRun(project.projectId, { scope: { type: 'all' } });
@@ -49,10 +52,21 @@ test('a source-grounded literary style must-fix blocks the book quality gate unt
     assert.equal(blocked.metrics.qualityGatePassed, false);
 
     store.saveManualEdit(project.projectId, 'p1', '窗外覆着一层雪。');
+    const reviewResolvedButBookIncomplete = runProjectQualityAudit(project.projectId);
+    assert.equal(reviewResolvedButBookIncomplete.metrics.reviewGateStatus, 'passed');
+    assert.equal(reviewResolvedButBookIncomplete.metrics.reviewGatePassed, true);
+    assert.equal(reviewResolvedButBookIncomplete.metrics.coverageGateStatus, 'incomplete');
+    assert.equal(reviewResolvedButBookIncomplete.metrics.coverageGatePassed, false);
+    assert.equal(reviewResolvedButBookIncomplete.metrics.qualityGateStatus, 'incomplete');
+    assert.equal(reviewResolvedButBookIncomplete.metrics.qualityGatePassed, false);
+
+    store.saveManualEdit(project.projectId, 'p2', '窗台边落着一层雪。');
     const repaired = runProjectQualityAudit(project.projectId);
     assert.equal(repaired.metrics.styleReviewOpenMustFixFindingCount, 0);
     assert.equal(repaired.metrics.openMustFixReviewFindingCount, 0);
     assert.equal(repaired.metrics.resolvedMustFixReviewFindingCount, 1);
+    assert.equal(repaired.metrics.coverageGateStatus, 'complete');
+    assert.equal(repaired.metrics.coverageGatePassed, true);
     assert.equal(repaired.metrics.qualityGateStatus, 'passed');
     assert.equal(repaired.metrics.qualityGatePassed, true);
   } finally {

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { resolveRetryModel } from '../src/agents/taskProfiles.ts';
+
 import {
   recordRunModelCall,
   takeRunCallStats,
@@ -63,4 +65,17 @@ test('plan.ready reports planned base calls while run.finished reports actual ca
   assert.match(planBlock, /plannedReviewStagesPerBatch/);
   assert.match(finishBlock, /callStats/);
   assert.match(source, /const callStats = takeRunCallStats\(runId\)/);
+});
+
+
+test('a failed structured-output attempt switches the next translation call to the configured fallback model', () => {
+  const fallback = 'hy4flash-free';
+  assert.equal(resolveRetryModel(fallback, 0), '');
+  assert.equal(resolveRetryModel(fallback, 1), fallback);
+  assert.equal(resolveRetryModel('auto', 1), '');
+
+  const batchSource = readFileSync(new URL('../src/documents/translationRunBatch.ts', import.meta.url), 'utf8');
+  assert.ok(batchSource.includes('resolveRetryModel(fallbackModel, attempt)'));
+  assert.ok(batchSource.includes('translationBrief, retryModel'),
+    'the selected retry model must be passed into the translation call');
 });

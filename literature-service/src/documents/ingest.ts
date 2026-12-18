@@ -77,6 +77,11 @@ function cleanText(value: string): string {
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
     .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ')
     .replace(/<svg\b[^>]*>[\s\S]*?<\/svg\s*>/gi, ' ')
+    // EPUB ruby 注音属于排版元数据，不是正文。先删除读音和括号提示，再无空格地展开 ruby。
+    .replace(/<rt\b[^>]*>[\s\S]*?<\/rt\s*>/gi, '')
+    .replace(/<rp\b[^>]*>[\s\S]*?<\/rp\s*>/gi, '')
+    .replace(/<rtc\b[^>]*>[\s\S]*?<\/rtc\s*>/gi, '')
+    .replace(/<\/?(?:ruby|rb)\b[^>]*>/gi, '')
     .replace(/<br\b[^>]*>/gi, '\n')
     .replace(/<\/(?:p|div|li|blockquote|pre|h[1-6]|section|article|tr)\s*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')

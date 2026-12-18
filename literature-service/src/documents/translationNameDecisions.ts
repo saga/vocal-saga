@@ -41,7 +41,7 @@ interface NameGroup {
  * 普通概念、头衔和泛称不在这里升级；非人物实体已经先经过 context_delta 的价值与证据校验。
  */
 const RUN_CANONICAL_FIRST_USE_KINDS = new Set([
-  'person', 'place', 'object', 'organization', 'work', 'artifact',
+  'person', 'place', 'object', 'organism', 'organization', 'work', 'artifact',
 ]);
 
 function supportsRunCanonicalFirstUse(kind: unknown): boolean {

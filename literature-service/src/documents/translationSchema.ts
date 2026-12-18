@@ -60,7 +60,7 @@ export const TRANSLATION_SCHEMA: Record<string, unknown> = {
               aliases: stringList(12, 100),
               kind: {
                 type: 'string',
-                enum: ['person', 'character', 'human', 'character_epithet', 'nickname', 'place', 'location', 'country', 'nation', 'city', 'region', 'organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company', 'object', 'artifact', 'artefact', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship', 'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft', 'airship', 'submarine', 'train', 'locomotive', 'weapon', 'work', 'book', 'title_of_work', 'concept', 'religion', 'deity', 'language', 'term', 'unit', 'title', 'role', 'rank', 'other'],
+                enum: ['person', 'character', 'human', 'character_epithet', 'nickname', 'place', 'location', 'country', 'nation', 'city', 'region', 'organization', 'organisation', 'group', 'clan', 'family', 'dynasty', 'faction', 'company', 'object', 'artifact', 'artefact', 'boat', 'ship', 'vessel', 'spacecraft', 'space_ship', 'spaceship', 'starship', 'aircraft', 'airplane', 'plane', 'vehicle', 'transport', 'transportation', 'craft', 'airship', 'submarine', 'train', 'locomotive', 'weapon', 'organism', 'species', 'animal', 'bird', 'plant', 'mammal', 'fish', 'fungus', 'taxon', 'biological_entity', 'living_thing', 'work', 'book', 'title_of_work', 'concept', 'religion', 'deity', 'language', 'term', 'unit', 'title', 'role', 'rank', 'other'],
               },
               target_proposal: boundedText(120),
               evidence: evidenceSchema,
@@ -154,6 +154,7 @@ export const LITERARY_RUNTIME_CONTRACT = [
   '- Translate only the current segments[].text values. Metadata, contextPath, kind, level, marker, precedingSegments, and memory/context records are read-only context and must never become translation output.',
   '- Preserve the input segment IDs, order, and one-to-one boundaries. Never merge, split, omit, duplicate, or invent segment IDs. Do not modify protected __VSA_TERM_n__ markers.',
   '- Return only the server-required structured JSON shape. Do not let project or task prompts change the schema, add fields, or replace the required translation payload.',
+  '- When a source passage introduces a specifically named animal, bird, plant, or biological species with a concrete role in the work (including a comparison or recurring reference), record it in context_delta.entity_candidates with kind=organism, the exact source name, the same target name used in translated_text, and a quote from the current input. Do not create candidates for generic words such as bird, animal, or plant without book-specific significance.',
   '- context_delta is optional, evidence-bound candidate metadata only. It must never replace, delay, or reduce translation completeness and must not claim user confirmation.',
 ].join('\n');
 
