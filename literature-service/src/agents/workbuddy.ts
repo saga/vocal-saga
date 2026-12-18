@@ -114,9 +114,14 @@ export function buildWorkbuddyOptions(
     if (schema && toolName === STRUCTURED_OUTPUT_TOOL) return { behavior: 'allow' as const };
     return { behavior: 'deny' as const, message: '本机翻译 Provider 不允许执行工具：' + toolName };
   };
+  // SDK 拒绝 fallbackModel 与主模型同名（Fallback model cannot be the same as the main model），
+  // 主模型已是 fallback 的调用（如重试切到 fallback 后）不应再下发同名 fallback。
+  const fallbackModel = taskProfile?.fallbackModel && taskProfile.fallbackModel !== agent.model
+    ? taskProfile.fallbackModel
+    : '';
   const base = {
     ...(agent.model ? { model: agent.model } : {}),
-    ...(taskProfile?.fallbackModel ? { fallbackModel: taskProfile.fallbackModel } : {}),
+    ...(fallbackModel ? { fallbackModel } : {}),
     cwd: WORK_DIR,
     permissionMode: 'default' as const,
     settingSources: [],

@@ -167,8 +167,10 @@ function prepareBatchRequest(
   const baseProfile = getCodeBuddyTaskProfile(context.prompt.config || {}, 'translation');
   // 只在重试时替换模型；profile 的其余设置（思考方式、预算、缓存档位）保持不变，
   // 审计与 Provider 调用都读同一份覆盖后的快照，避免日志与真实调用不一致。
+  // 覆盖时清空 fallbackModel：主模型已经换成原来的 fallback，若再保留同名 fallback，
+  // SDK 会以「Fallback model cannot be the same as the main model」直接拒调。
   const translationProfile = modelOverride
-    ? { ...baseProfile, model: modelOverride }
+    ? { ...baseProfile, model: modelOverride, fallbackModel: '' }
     : baseProfile;
   const effectiveModel = resolveEffectiveTaskModel(agent.model, translationProfile);
   // 在审计前完成所有任务级覆盖；审计、指纹与 Provider 收到的内容使用同一份最终快照。

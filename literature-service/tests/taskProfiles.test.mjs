@@ -200,6 +200,24 @@ test('legacy thinking budget values are ignored; only the no-profile fallback st
 });
 
 
+test('buildWorkbuddyOptions never sends a fallback model identical to the main model', () => {
+  // 重试切到 fallback 后，profile.fallbackModel 仍会等于当前 agent.model；
+  // SDK 会拒绝 "Fallback model cannot be the same as the main model"，所以同名时不传。
+  const same = buildWorkbuddyOptions(
+    { provider: 'workbuddy', model: 'hy4flash-free' },
+    undefined,
+    { ...normalizeCodeBuddyTaskProfile({ model: 'hy4flash-free', fallbackModel: 'hy4flash-free' }, 'translation') },
+  );
+  assert.equal('fallbackModel' in same, false);
+
+  const different = buildWorkbuddyOptions(
+    { provider: 'workbuddy', model: 'hy4flash-free' },
+    undefined,
+    normalizeCodeBuddyTaskProfile({ model: 'hy4flash-free', fallbackModel: 'hy3' }, 'translation'),
+  );
+  assert.equal(different.fallbackModel, 'hy3');
+});
+
 test('batch retry switches to the configured fallback model only after the first attempt', () => {
   // 主模型对结构化 JSON 输出不稳定时，同一模型重试只会复现格式错误；
   // 首次调用必须保持用户配置的模型，第二次才切到 fallback。
