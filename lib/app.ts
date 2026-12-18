@@ -516,7 +516,7 @@ export function createApp(env?: Record<string, unknown>, storage?: StorageAdapte
    * 写入操作必须通过 Vocal Saga 自身 AUTH_KEY 鉴权，不能开放成匿名代理。
    */
   app.post('/api/instapaper/save', requireAuth, async (c) => {
-    const body = await c.req.json().catch(() => ({} as any));
+    const body = await c.req.json<any>().catch(() => ({} as any));
     const rawUrl = typeof body?.url === 'string' ? body.url.trim() : '';
     const rawTitle = body?.title;
     if (!rawUrl || rawUrl.length > 4096) {
@@ -1042,7 +1042,7 @@ ${pager}
     if (origin && origin !== new URL(c.req.url).origin) {
       return c.json({ error: 'cross-origin note creation denied' }, 403);
     }
-    const body = await c.req.json().catch(() => ({} as any));
+    const body = await c.req.json<any>().catch(() => ({} as any));
     try {
       const note = await createNote(body?.markdown);
       return c.json({ ok: true, note }, 201, { 'Cache-Control': 'no-store' });
@@ -1326,7 +1326,7 @@ ${pager}
   const CLIENT_KEY_CHAT_PROVIDERS = ['deepseek', 'openrouter', 'nvidia', 'gemini'];
   const TRANSLATION_CONFIG_CHAT_PROVIDERS = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'gemini'];
   const chatCompletions = async (c: Context, mode: ChatProxyMode = 'auth') => {
-    const body = await c.req.json().catch(() => ({} as any));
+    const body = await c.req.json<any>().catch(() => ({} as any));
     const { stream, _backend } = body;
     const clientApiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
     const clientProvider = typeof body?.provider === 'string' ? body.provider.trim() : 'deepseek';
@@ -1569,7 +1569,7 @@ ${pager}
   // 用于绕过 Cloudflare Challenge 等反爬场景——扩展在真实浏览器中拿到 HTML，
   // 传给服务端翻译，服务端不再直接 fetch 目标 URL。
   app.post('/fanyi/page', async (c) => {
-    const body = await c.req.json().catch(() => ({} as any));
+    const body = await c.req.json<any>().catch(() => ({} as any));
     const { html, url } = body;
 
     // 客户端浏览器信息：优先用扩展端带来的精确 client 对象，缺失时由 UA header 推导。
@@ -1773,7 +1773,7 @@ ${pager}
   // 与译文共用 translations 表，但原文行使用独立的 content_hash 前缀；
   // /fanyi/page/check 不会把它当译文命中，/article/:id 会直接展示原文。
   app.post('/fanyi/save-original', async (c) => {
-    const body = await c.req.json().catch(() => ({} as any));
+    const body = await c.req.json<any>().catch(() => ({} as any));
     const { html, url } = body;
 
     if (!html || typeof html !== 'string' || html.length === 0) {
@@ -1857,7 +1857,7 @@ ${pager}
 
   // ── 翻译代理 ──────────────────────────────────────────
   app.post('/api/translate/text', async (c) => {
-    const { text, source, target, glossary, promptStyle, translationMode } = await c.req.json().catch(() => ({} as any));
+    const { text, source, target, glossary, promptStyle, translationMode } = await c.req.json<any>().catch(() => ({} as any));
     if (!text || typeof text !== 'string') {
       return c.json({ error: 'text is required' }, 400);
     }
@@ -1886,7 +1886,7 @@ ${pager}
    * as the public /translate/* routes, but wraps the resulting HTML and metrics as JSON.
    */
   app.post('/api/translate/url', async (c) => {
-    const body = await c.req.json().catch(() => ({} as any));
+    const body = await c.req.json<any>().catch(() => ({} as any));
     if (typeof body?.url !== 'string' || !body.url.trim() || body.url.length > 4096) {
       return c.json({ error: 'url is required and must be at most 4096 characters' }, 400);
     }
@@ -1956,7 +1956,7 @@ ${pager}
    * 这些长任务由扩展和本机 local-agent-service 管理。
    */
   app.post('/api/translate/document/segments', async (c) => {
-    const body = await c.req.json().catch(() => ({} as any));
+    const body = await c.req.json<any>().catch(() => ({} as any));
     const {
       fileName, title, format, segments, warnings, source, target, glossary,
       promptStyle, translationMode, translate, provider, model, apiKey, forceRefresh,
