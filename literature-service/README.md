@@ -78,7 +78,7 @@ TranslationBrief 的历史已采纳译文只作为风格参考，不作为整章
 
 ## 小说文学初译的思考配置
 
-Local Agent 的文档任务默认配置：初译 `thinkingMode=enabled` + `effort=low`，审校/分析/预处理为 `adaptive`。**每个任务的 thinkingMode 都可由扩展设置显式配置为 `disabled` / `adaptive` / `enabled`**；服务端只对缺失或非法值回落到该任务默认值。推理开关与推理强度是两个独立参数，不传 `thinkingBudgetTokens`。无 task profile 的旧调用仍回落 `enabled` + `low`；显式文档任务始终按自身 profile 执行。
+Local Agent 的文档任务默认配置：初译 `thinkingMode=disabled`（不思考）+ `effort=low`，审校/分析/预处理为 `adaptive`。**每个任务的 thinkingMode 都可由扩展设置显式配置为 `disabled` / `adaptive` / `enabled`**；服务端只对缺失或非法值回落到该任务默认值。推理开关与推理强度是两个独立参数，不传 `thinkingBudgetTokens`。无 task profile 的旧调用仍回落 `enabled` + `low`；显式文档任务始终按自身 profile 执行。
 
 ## Provider Prompt Cache 档位
 

@@ -15,22 +15,22 @@ import {
 } from '../src/agents/taskProfiles.ts';
 import { buildWorkbuddyOptions } from '../src/agents/workbuddy.ts';
 
-test('literary translation defaults to enabled thinking at low effort', () => {
-  assert.deepEqual(codeBuddyThinkingOption(DEFAULT_CODEBUDDY_TASK_PROFILES.translation), { type: 'enabled' });
+test('literary translation defaults to disabled thinking at low effort', () => {
+  assert.deepEqual(codeBuddyThinkingOption(DEFAULT_CODEBUDDY_TASK_PROFILES.translation), { type: 'disabled' });
   assert.deepEqual(codeBuddyThinkingOption(DEFAULT_CODEBUDDY_TASK_PROFILES.accuracyReview), { type: 'adaptive' });
-  assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.thinkingMode, 'enabled');
+  assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.thinkingMode, 'disabled');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.effort, 'low');
   assert.deepEqual(
     Object.values(DEFAULT_CODEBUDDY_TASK_PROFILES).map((profile) => profile.model),
     Array(6).fill('hy4flash'),
     'all Literature Service task defaults must match the extension model policy and must not silently fall back to GLM-5.3',
   );
-  // 防止缺省或非法配置意外关闭初译 Thinking。
+  // 防止缺省或非法配置意外开启初译 Thinking。
   const normalizedEmpty = normalizeCodeBuddyTaskProfiles(undefined);
-  assert.equal(normalizedEmpty.translation.thinkingMode, 'enabled');
+  assert.equal(normalizedEmpty.translation.thinkingMode, 'disabled');
   assert.equal(normalizedEmpty.translation.effort, 'low');
   const normalizedInvalid = normalizeCodeBuddyTaskProfile({ thinkingMode: 'invalid', effort: 'invalid' }, 'translation');
-  assert.equal(normalizedInvalid.thinkingMode, 'enabled');
+  assert.equal(normalizedInvalid.thinkingMode, 'disabled');
   assert.equal(normalizedInvalid.effort, 'low');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.styleReview.effort, 'high');
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.chineseEditorial.effort, 'high');
@@ -96,7 +96,7 @@ test('task prompts are supplemental and cannot drop the generated task payload',
 test('old or partial profiles are filled with explicit per-task defaults', () => {
   const profiles = normalizeCodeBuddyTaskProfiles({ translation: { effort: 'low' } });
   assert.equal(profiles.translation.effort, 'low');
-  assert.equal(profiles.translation.thinkingMode, 'enabled');
+  assert.equal(profiles.translation.thinkingMode, 'disabled');
   assert.equal(profiles.styleReview.effort, 'high');
   assert.equal(profiles.contextGraph.thinkingMode, 'adaptive');
 });

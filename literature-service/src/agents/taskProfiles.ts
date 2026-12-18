@@ -53,7 +53,7 @@ const common = {
 };
 
 /**
- * 各任务的默认档案。小说文学初译启用思考并使用低推理强度；
+ * 各任务的默认档案。小说文学初译默认关闭思考（不思考），推理强度保留 low；
  * 准确性审校中等、文风审校高（需要判断语气与人物一致性）；
  * 文学分析与全书预处理改用长上下文模型并给高强度。
  */
@@ -62,7 +62,7 @@ export const DEFAULT_CODEBUDDY_TASK_PROFILES: CodeBuddyTaskProfiles = {
     ...common,
     model: 'hy4flash',
     fallbackModel: 'hy3',
-    thinkingMode: 'enabled',
+    thinkingMode: 'disabled',
     effort: 'low',
   },
   accuracyReview: {
@@ -126,7 +126,7 @@ export function normalizeCodeBuddyTaskProfile(
     ? input as Record<string, unknown>
     : {};
   // 所有文档任务都接受显式思考方式；只有缺失或非法值才回落到任务默认值。
-  // 初译默认仍为 enabled / low，但用户可以改为 adaptive 或 disabled。
+  // 初译默认已改为 disabled / low，但用户可以显式选择 adaptive 或 enabled。
   const thinkingMode = typeof raw.thinkingMode === 'string' && validThinkingModes.has(raw.thinkingMode as CodeBuddyThinkingMode)
     ? raw.thinkingMode as CodeBuddyThinkingMode
     : defaults.thinkingMode;
