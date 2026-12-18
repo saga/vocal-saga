@@ -31,7 +31,7 @@ test('literary style dimensions are optional observations, not translation prere
     assert.equal(ANALYSIS_SCHEMA.properties[field].minLength, undefined, field + ' may be empty when evidence is limited');
   }
   assert.equal(ANALYSIS_SCHEMA.properties.styleRules.minItems, undefined);
-  assert.match(CONTEXT_GRAPH_ANALYSIS_VERSION, /context-graph-v11-attribute-evidence/);
+  assert.equal(CONTEXT_GRAPH_ANALYSIS_VERSION, 'context-graph-v12-living-entities');
 });
 
 test('B defines five isolated stages with stage-specific required schemas', () => {
