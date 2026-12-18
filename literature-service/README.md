@@ -78,7 +78,7 @@ TranslationBrief 的历史已采纳译文只作为风格参考，不作为整章
 
 ## 小说文学初译的思考配置
 
-Local Agent 的文档任务默认配置：初译 `thinkingMode=disabled`（不思考）+ `effort=low`，审校/分析/预处理为 `adaptive`。**每个任务的 thinkingMode 都可由扩展设置显式配置为 `disabled` / `adaptive` / `enabled`**；服务端只对缺失或非法值回落到该任务默认值。推理开关与推理强度是两个独立参数，不传 `thinkingBudgetTokens`。无 task profile 的旧调用仍回落 `enabled` + `low`；显式文档任务始终按自身 profile 执行。
+Local Agent 的文档任务默认配置：初译 `thinkingMode=disabled`（不思考）+ `effort=low`，审校/分析/预处理为 `adaptive`。**每个任务的 thinkingMode 都可由扩展设置显式配置为 `disabled` / `adaptive` / `enabled`**；服务端只对缺失或非法值回落到该任务默认值。推理开关与推理强度是两个独立参数，不传 `thinkingBudgetTokens`。无 task profile 的旧调用也回落 `disabled` + `low`；显式文档任务始终按自身 profile 执行。
 
 ## Provider Prompt Cache 档位
 
@@ -238,7 +238,7 @@ LOCAL_AGENT_ALLOWED_HOSTS=local.sunxiunan.com
 
 ## WorkBuddy/CodeBuddy 调用方式与性能说明
 
-Local Agent 的 Workbuddy 翻译请求（包括旧式文本/结构化请求与 project-based EPUB/PDF 批次）统一使用官方 `@tencent-ai/agent-sdk` 的 `query()`，并显式禁用工具和配置加载。所有翻译请求都启用 thinking；旧调用未携带 task profile 时默认使用 `thinking: { type: 'enabled', budgetTokens: 8192 }` 与 `effort: 'low'`，显式 task profile 则使用对应设置。思考开关与推理强度独立：启用思考不等于提高 effort。请求默认设置 `persistSession: false`，避免把每个请求写成持久化会话记录（需要 CodeBuddy CLI >= 2.125.1）。
+Local Agent 的 Workbuddy 翻译请求（包括旧式文本/结构化请求与 project-based EPUB/PDF 批次）统一使用官方 `@tencent-ai/agent-sdk` 的 `query()`，并显式禁用工具和配置加载。思考开关按任务配置执行；旧调用未携带 task profile 时默认使用 `thinking: { type: 'disabled' }` 与 `effort: 'low'`，显式 task profile 则使用对应设置。思考开关与推理强度独立：启用思考不等于提高 effort。请求默认设置 `persistSession: false`，避免把每个请求写成持久化会话记录（需要 CodeBuddy CLI >= 2.125.1）。
 
 不再把翻译请求放进 V2 Session 池。CodeBuddy TypeScript SDK 的 `SessionOptions` 仅支持模型、可执行文件和工具回调，没有 `thinking` / `effort` 字段；把这两个选项传给 `unstable_v2_createSession()` 不能保证推理设置生效。单次 `query()` 的 `Options` 明确支持这两个参数，因此翻译路径统一使用它。旧的 `workbuddyPool.ts` 仅保留为独立兼容模块，不参与当前翻译请求；不再需要 `LOCAL_AGENT_PREWARM`。文学分析与审校使用各自 task profile 的推理配置，Project-based EPUB/PDF Agent 仍按 run/role/batch 隔离工作流状态，并由服务端管理重试、审校和持久化。需要严格 JSON 输出时仍使用 `StructuredOutput` / `outputFormat` 约束；结构化输出只约束格式，不会关闭翻译推理。
 

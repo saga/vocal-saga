@@ -325,7 +325,7 @@ async function runComparison(projectId: string, comparisonId: string, choices: M
   }
 }
 
-/** 校验并补齐对比模型配置；旧客户端未传推理选项时使用 enabled + low。 */
+/** 校验并补齐对比模型配置；旧客户端未传推理选项时沿用初译默认 disabled + low。 */
 export function normalizeComparisonModelChoices(input: unknown): ModelChoice[] | null {
   if (!Array.isArray(input) || (input.length !== 2 && input.length !== 3)) return null;
   const choices: ModelChoice[] = [];
@@ -333,7 +333,7 @@ export function normalizeComparisonModelChoices(input: unknown): ModelChoice[] |
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const value = raw as Record<string, unknown>;
     if (!['workbuddy', 'opencode'].includes(String(value.provider)) || typeof value.model !== 'string' || !value.model.trim()) return null;
-    const thinkingMode = value.thinkingMode === undefined ? 'enabled' : value.thinkingMode;
+    const thinkingMode = value.thinkingMode === undefined ? 'disabled' : value.thinkingMode;
     const effort = value.effort === undefined ? 'low' : value.effort;
     const systemPromptOverride = typeof value.systemPromptOverride === 'string' ? value.systemPromptOverride.slice(0, 30000) : '';
     const systemPromptAppendix = typeof value.systemPromptAppendix === 'string' ? value.systemPromptAppendix.slice(0, 20000) : '';

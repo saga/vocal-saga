@@ -431,7 +431,7 @@ async function main() {
   const modelA = String(args['model-a'] || process.env.CHINESE_LITERARY_BENCHMARK_MODEL_A || '');
   const modelB = String(args['model-b'] || process.env.CHINESE_LITERARY_BENCHMARK_MODEL_B || '');
   const accuracyModel = String(args['accuracy-model'] || process.env.CHINESE_LITERARY_BENCHMARK_ACCURACY_MODEL || '');
-  const translationThinking = String(args['translation-thinking'] || 'enabled');
+  const translationThinking = String(args['translation-thinking'] || 'disabled');
   const translationEffort = String(args['translation-effort'] || 'low');
   const reviewThinking = String(args['review-thinking'] || 'adaptive');
   const reviewEffort = String(args['review-effort'] || 'medium');

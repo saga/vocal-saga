@@ -183,7 +183,7 @@ test('explicit thinking modes survive normalization for every document task', ()
 });
 
 
-test('legacy thinking budget values are ignored; only the no-profile fallback stays enabled', () => {
+test('legacy thinking budget values are ignored; no-profile fallback follows the translation default', () => {
   const profile = normalizeCodeBuddyTaskProfile({
     thinkingMode: 'disabled',
     thinkingBudgetTokens: 12345,
@@ -195,7 +195,7 @@ test('legacy thinking budget values are ignored; only the no-profile fallback st
   assert.deepEqual(codeBuddyThinkingOption(profile), { type: 'disabled' });
 
   const fallback = buildWorkbuddyOptions({ provider: 'workbuddy', model: 'default-model' });
-  assert.deepEqual(fallback.thinking, { type: 'enabled' });
+  assert.deepEqual(fallback.thinking, { type: 'disabled' });
   assert.equal(fallback.effort, 'low');
 });
 

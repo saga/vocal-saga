@@ -70,20 +70,20 @@ test('recreates a pooled Session when the SDK surface cannot switch models', asy
   pool.closeAll();
 });
 
-test('legacy text translation option builder carries enabled low reasoning defaults', async () => {
+test('legacy text translation option builder carries disabled low reasoning defaults', async () => {
   const { buildWorkbuddyOptions } = await import('../src/agents/workbuddy.ts');
   const options = buildWorkbuddyOptions(agent('model-a'));
-  assert.deepEqual(options.thinking, { type: 'enabled' });
+  assert.deepEqual(options.thinking, { type: 'disabled' });
   assert.equal(options.effort, 'low');
 });
 
-test('legacy structured translation option builder also keeps thinking enabled at low effort', async () => {
+test('legacy structured translation option builder also stays unthinking at low effort', async () => {
   const { buildWorkbuddyOptions } = await import('../src/agents/workbuddy.ts');
   const options = buildWorkbuddyOptions(agent('model-a'), {
     type: 'object',
     properties: { translations: { type: 'array' } },
   });
-  assert.deepEqual(options.thinking, { type: 'enabled' });
+  assert.deepEqual(options.thinking, { type: 'disabled' });
   assert.equal(options.effort, 'low');
   assert.equal(options.outputFormat.type, 'json_schema');
 });

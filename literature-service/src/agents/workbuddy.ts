@@ -129,12 +129,11 @@ export function buildWorkbuddyOptions(
     env: codeBuddyPromptCacheEnv(taskProfile),
     persistSession: workflowSession.persistSession ?? false,
     ...(workflowSession.sessionId ? { resume: workflowSession.sessionId } : {}),
-    // Every Local Agent text/structured request is part of literary translation.
-    // Even legacy callers without a task profile must explicitly enable reasoning;
-    // effort remains low and is deliberately independent from the thinking switch.
+    // 所有 Local Agent 文本/结构化请求都属于文学翻译；无 task profile 的旧调用
+    // 沿用初译默认（不思考）。effort 仍为 low，与思考开关相互独立。
     thinking: taskProfile
       ? codeBuddyThinkingOption(taskProfile)
-      : { type: 'enabled' as const },
+      : { type: 'disabled' as const },
     effort: taskProfile?.effort || 'low' as const,
     canUseTool,
   };
@@ -413,8 +412,8 @@ function createCodeBuddyContextWindowWorkspace(contextWindow: number): { cwd: st
  * 文本模式 Workbuddy 调用。
  *
  * 所有翻译调用统一使用 query()，因为 CodeBuddy 的 V2 SessionOptions 不支持 thinking/effort；
- * 继续走共享 Session 池会让“启用思考”配置失效。无 taskProfile 的旧调用也默认启用思考、
- * 使用 low effort；显式 taskProfile 则使用对应任务的独立设置。
+ * 继续走共享 Session 池会让思考配置失效。无 taskProfile 的旧调用沿用初译默认：
+ * 不思考 + low effort；显式 taskProfile 则使用对应任务的独立设置。
  */
 export async function runWorkbuddy(
   agent: WorkbuddyAgent,
@@ -477,8 +476,8 @@ export async function runWorkbuddyStructured(
   let result: { text: string; structuredOutput: unknown; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention; providerReportedModels: string[] };
   // 长任务（全书预处理）显式放宽上限；普通翻译批次沿用 REQUEST_TIMEOUT_MS。
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
-  // StructuredOutput 是翻译格式约束，不代表可以关闭推理。旧调用缺少 taskProfile 时，
-  // buildWorkbuddyOptions 也会使用 enabled + low；显式 workflow session 仍按原参数续接。
+  // StructuredOutput 是格式约束，不改变思考开关。旧调用缺少 taskProfile 时，
+  // buildWorkbuddyOptions 使用 disabled + low；显式 workflow session 仍按原参数续接。
   result = await queryWorkbuddyRaw(
     agent, prompt, systemPrompt,
     buildWorkbuddyOptions(agent, schema, taskProfile, options),

@@ -10,8 +10,8 @@ test('two-model comparison remains supported and receives literary defaults', ()
     { provider: 'workbuddy', model: 'hy3' },
   ]);
   assert.deepEqual(choices, [
-    { provider: 'workbuddy', model: 'hy4flash', thinkingMode: 'enabled', effort: 'low', systemPromptOverride: '', systemPromptAppendix: '', userPromptTemplate: '' },
-    { provider: 'workbuddy', model: 'hy3', thinkingMode: 'enabled', effort: 'low', systemPromptOverride: '', systemPromptAppendix: '', userPromptTemplate: '' },
+    { provider: 'workbuddy', model: 'hy4flash', thinkingMode: 'disabled', effort: 'low', systemPromptOverride: '', systemPromptAppendix: '', userPromptTemplate: '' },
+    { provider: 'workbuddy', model: 'hy3', thinkingMode: 'disabled', effort: 'low', systemPromptOverride: '', systemPromptAppendix: '', userPromptTemplate: '' },
   ]);
 });
 

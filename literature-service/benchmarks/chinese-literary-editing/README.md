@@ -62,7 +62,7 @@ npm run benchmark:chinese-literary -- \
   --model-a MODEL_A \
   --model-b MODEL_B \
   --accuracy-model REVIEWER_MODEL \
-  --translation-thinking enabled \
+  --translation-thinking disabled \
   --translation-effort low \
   --review-thinking adaptive \
   --review-effort medium \
