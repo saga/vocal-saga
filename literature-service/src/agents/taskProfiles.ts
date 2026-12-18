@@ -257,6 +257,16 @@ export function resolveEffectiveTaskModel(baseModel: unknown, profile?: CodeBudd
 }
 
 /**
+ * 批次重试时使用的模型：只有主模型无法稳定产出结构化 JSON 才切到 fallback。
+ * fallback 为空或 auto 时返回空串，调用方保持原模型重试。
+ */
+export function resolveRetryModel(fallbackModel: unknown, attempt: number): string {
+  if (attempt <= 0) return '';
+  const value = String(fallbackModel || '').trim();
+  return value && value.toLowerCase() !== 'auto' ? value : '';
+}
+
+/**
  * 本次调用实际使用的模型，包含 provider 差异。
  *
  * runner 只对 workbuddy 应用 taskProfile.model；OpenCode 仍使用 agent.model，

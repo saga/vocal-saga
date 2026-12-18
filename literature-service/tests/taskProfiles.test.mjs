@@ -11,6 +11,7 @@ import {
   normalizeCodeBuddyTaskProfiles,
   resolveEffectiveAgentModel,
   resolveEffectiveTaskModel,
+  resolveRetryModel,
 } from '../src/agents/taskProfiles.ts';
 import { buildWorkbuddyOptions } from '../src/agents/workbuddy.ts';
 
@@ -198,6 +199,16 @@ test('legacy thinking budget values are ignored; only the no-profile fallback st
   assert.equal(fallback.effort, 'low');
 });
 
+
+test('batch retry switches to the configured fallback model only after the first attempt', () => {
+  // 主模型对结构化 JSON 输出不稳定时，同一模型重试只会复现格式错误；
+  // 首次调用必须保持用户配置的模型，第二次才切到 fallback。
+  assert.equal(resolveRetryModel('hy4flash-free', 0), '');
+  assert.equal(resolveRetryModel('hy4flash-free', 1), 'hy4flash-free');
+  assert.equal(resolveRetryModel('hy4flash-free', 2), 'hy4flash-free');
+  assert.equal(resolveRetryModel('', 1), '', '未配置 fallback 时不猜模型');
+  assert.equal(resolveRetryModel(' auto ', 1), '', 'auto 等于未配置');
+});
 
 test('Chinese literary editing has an independent task profile and preserves existing review profiles', () => {
   const profiles = normalizeCodeBuddyTaskProfiles({

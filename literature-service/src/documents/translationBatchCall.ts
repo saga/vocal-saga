@@ -88,8 +88,8 @@ interface BatchRequest {
  * 文学模式下，TranslationBrief 同时作为初译和两类 Reviewer 的共享上下文来源；
  * context_delta 是可选的附属候选数据，其校验/持久化失败不能抹掉已成功解析的译文。
  */
-export async function translateBatch(context: any, items: TranslationItem[], requestId: string, batchIndex: number, precedingSegments: TranslationItem[] = [], translationBrief?: TranslationBrief): Promise<{ translations: Map<string, string>; contextDelta: ValidatedTranslationContextDelta }> {
-  const request = prepareBatchRequest(context, items, batchIndex, precedingSegments, translationBrief);
+export async function translateBatch(context: any, items: TranslationItem[], requestId: string, batchIndex: number, precedingSegments: TranslationItem[] = [], translationBrief?: TranslationBrief, modelOverride?: string): Promise<{ translations: Map<string, string>; contextDelta: ValidatedTranslationContextDelta }> {
+  const request = prepareBatchRequest(context, items, batchIndex, precedingSegments, translationBrief, modelOverride);
   const store = getDocumentProjectStore();
   const requestStartedAt = Date.now();
   appendPromptAudit(store, context, request, items, requestId, batchIndex, precedingSegments, translationBrief);
@@ -110,6 +110,8 @@ function prepareBatchRequest(
   batchIndex: number,
   precedingSegments: TranslationItem[],
   translationBrief?: TranslationBrief,
+  /** 重试时切换到 fallback 模型；主模型输出格式不稳定时避免同一模型重复失败。 */
+  modelOverride?: string,
 ): BatchRequest {
   const agent = parseAgentModel(context.run.model || 'auto', context.run.provider || 'workbuddy');
   const contextGraph = translationBrief?.contextGraph ?? null;
@@ -162,7 +164,12 @@ function prepareBatchRequest(
   });
   // 记录「本次实际生效」的模型，而不是池默认模型。两者经常不同（池默认 auto → glm-5.3-flash，
   // 任务配置却是 deepseek-v4.1-flash），写错会让所有基于日志的速度分析指向错误的模型。
-  const translationProfile = getCodeBuddyTaskProfile(context.prompt.config || {}, 'translation');
+  const baseProfile = getCodeBuddyTaskProfile(context.prompt.config || {}, 'translation');
+  // 只在重试时替换模型；profile 的其余设置（思考方式、预算、缓存档位）保持不变，
+  // 审计与 Provider 调用都读同一份覆盖后的快照，避免日志与真实调用不一致。
+  const translationProfile = modelOverride
+    ? { ...baseProfile, model: modelOverride }
+    : baseProfile;
   const effectiveModel = resolveEffectiveTaskModel(agent.model, translationProfile);
   // 在审计前完成所有任务级覆盖；审计、指纹与 Provider 收到的内容使用同一份最终快照。
   const effectivePrompt = applyCodeBuddyTaskPrompt(userPrompt, systemPrompt, translationProfile);

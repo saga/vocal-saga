@@ -6,7 +6,7 @@
  * 因此同一批代码可以在翻译并发内联执行，也可以被 detach 到审校任务队列里执行。
  */
 import { getReviewTimeoutMs } from '../config.ts';
-import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
+import { getCodeBuddyTaskProfile, resolveRetryModel } from '../agents/taskProfiles.ts';
 import { logError, logInfo, logWarn, summarizeError } from '../log.ts';
 import type { DocumentProjectStore } from './projectStore.ts';
 import type { DocumentTranslationStrategy } from './documentStrategy.ts';
@@ -237,6 +237,10 @@ async function runModelAttempts(
 ): Promise<{ cancelled: boolean; lastError: string }> {
   const { store, projectId, runId } = scope;
   let lastError = '模型未返回完整的片段集合';
+  // 重试换用 profile 里配置的 fallback 模型：主模型若对结构化 JSON 输出不稳定，
+  // 同一模型重复调用只会复现同样的格式错误。fallback 只影响模型选择，
+  // 提示词、思考强度、缓存档位与批次预算保持不变。
+  const fallbackModel = getCodeBuddyTaskProfile(batchContext.prompt?.config || {}, 'translation').fallbackModel;
   for (let attempt = 0; attempt < scope.strategy.maxModelAttempts && pending.size > 0; attempt++) {
     if (store.getRunStatus(projectId, runId) === 'cancelled') {
       store.appendEvent(projectId, runId, 'batch.discarded', {
@@ -257,8 +261,9 @@ async function runModelAttempts(
       const callId = runId + '-b' + batchIndex + '-a' + attempt +
         (currentGroups.length > 1 ? '-r' + (groupIndex + 1) : '');
       try {
+        const retryModel = resolveRetryModel(fallbackModel, attempt) || undefined;
         const output = await translateBatch(
-          batchContext, group, callId, batchIndex, precedingSegments, translationBrief,
+          batchContext, group, callId, batchIndex, precedingSegments, translationBrief, retryModel,
         );
         if (store.getRunStatus(projectId, runId) === 'cancelled') {
           store.appendEvent(projectId, runId, 'batch.discarded', {
