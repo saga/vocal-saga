@@ -33,7 +33,7 @@ export const DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT = [
   '虚构作品中的专名必须保留作品内部身份。即使它明显影射某个真实历史氏族、人物或地点，也不能用现实原型替换原文名称；目标语言应为源名称选择稳定译名，原型关系只用于理解背景。',
 ].join('\n');
 
-/** 模型结构化输出的 JSON Schema。改这里必须同步 v11 的 ANALYSIS 版本号，否则旧结果会被当成新格式读。 */
+/** 模型结构化输出的 JSON Schema。改这里必须同步当前 ANALYSIS 版本号，否则旧结果会被当成新格式读。 */
 const schemaText = (maxLength: number, minLength = 0) => ({
   type: 'string',
   ...(minLength > 0 ? { minLength } : {}),
@@ -173,7 +173,7 @@ export const ANALYSIS_SCHEMA: Record<string, unknown> = schemaObject({
  * 词面特征索引的版本。索引内容（正则、词表、字段）变化时必须递增，
  * 否则已落库的旧索引会被误判为可复用，表现为新加的词表对旧书不生效。
  */
-export const BOOK_SCAN_INDEX_VERSION = 'book-scan-index-v3';
+export const BOOK_SCAN_INDEX_VERSION = 'book-scan-index-v4-japanese-organisms';
 
 /** 单个片段落库的特征子集：只存偏移与判定结果，不存正文。 */
 export interface StoredSegmentFeatures {

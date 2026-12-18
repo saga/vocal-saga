@@ -1,5 +1,5 @@
 /**
- * 人名词面词表与正则：判断"大写词串是否可能指人"的全部知识数据。
+ * 实体名称词面词表与正则：判断"大写词串是否可能指人"的全部知识数据。
  * 这里只有数据，判定逻辑在 bookScan.ts。补词时按语言分节追加，不影响扫描逻辑。
  */
 
@@ -68,6 +68,11 @@ export const SPANISH_COMPOUND_NAME_PATTERN = /(?<![\p{L}\p{N}])\p{Lu}\p{Ll}{2,}(
 export const SPANISH_TITLED_NAME_PATTERN = /(?<![\p{L}\p{N}])(?:Don|Doña|Dona|Señor|Senor|Señora|Senora|Señorita|Senorita|Sr\.?|Sra\.?|Srta\.?|San|Santa)\s+\p{Lu}\p{Ll}{2,}(?:(?:\s+(?:de|del|la|las|los|y)){1,2}\s+\p{Lu}\p{Ll}{2,}|\s+\p{Lu}\p{Ll}{2,}){0,3}(?![\p{L}\p{N}])/gu;
 // 这些连接词本身不是名字的一部分，切分与归一时要能识别出来。
 export const SPANISH_NAME_PARTICLES = new Set(['de','del','la','las','los','y']);
+// 日文明确以「X という種類の鳥/动物/植物/生物」介绍具体名称时，可把 X 作为具名生物候选。
+// 这条模式刻意要求物种引介句式，不把普通片假名词、拟声词或外来语误当实体。
+export const JAPANESE_NAMED_ORGANISM_INTRO_PATTERN =
+  /(?<![\p{Script=Katakana}ー])([\p{Script=Katakana}ー]{4,})(?=という(?:種類の)?(?:鳥|動物|植物|生物))/gu;
+
 // 日文没有词间空格，只能靠后置敬称反推：先匹配敬称前的 2~4 个汉字。
 // 少于 2 字多是普通词（「彼」「私」），多于 4 字基本是短语而非姓名。
 export const JAPANESE_NAME_PATTERN = /(?<![\p{Script=Han}])[\p{Script=Han}]{2,4}(?=(?:さん|様|氏|君|殿|先生))/gu;

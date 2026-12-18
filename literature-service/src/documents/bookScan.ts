@@ -2,7 +2,8 @@ import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import {
   ARTICLE_PREFIX_WORDS, COMPOUND_NAME_PATTERN, JAPANESE_KATAKANA_NAME_PATTERN, JAPANESE_NAME_PATTERN,
-  NAME_PATTERN, NAME_STOP_WORDS, SPANISH_COMPOUND_NAME_PATTERN, SPANISH_NAME_PARTICLES,
+  NAME_PATTERN, NAME_STOP_WORDS, JAPANESE_NAMED_ORGANISM_INTRO_PATTERN,
+  SPANISH_COMPOUND_NAME_PATTERN, SPANISH_NAME_PARTICLES,
   SPANISH_TITLED_NAME_PATTERN, TITLE_PREFIX_WORDS, TITLED_NAME_PATTERN,
 } from './bookScanNameLexicon.ts';
 import { SPEECH_VERBS_BY_LANGUAGE } from './bookScanSpeechLexicon.ts';
@@ -39,7 +40,7 @@ export interface BookScanChapter {
  */
 export interface BookEntityMention {
   segmentId: string; ordinal: number; chapterKey: string; surface: string; normalized: string;
-  start: number; end: number; kind: 'single-name' | 'compound-name' | 'titled-name'; dialogue: boolean;
+  start: number; end: number; kind: 'single-name' | 'compound-name' | 'titled-name' | 'organism'; dialogue: boolean;
 }
 /** 切句/切引语的最小单元，供重复表达检测按单元计数，避免整段文本参与比较。 */
 export interface BookTextUnit {
@@ -135,6 +136,25 @@ function sourceLanguageCode(value: string | undefined, text = ''): string {
     return 'en';
   }
   return LANGUAGE_ALIASES[raw] || LANGUAGE_ALIASES[primary] || primary;
+}
+
+/** 从全书日文源文中提取明确由物种介绍句引出的片假名名称，按首次出现顺序去重。 */
+function discoverJapaneseOrganismNames(
+  segments: BookScanSegment[],
+  sourceLang = 'en',
+): string[] {
+  const names = new Map<string, string>();
+  for (const segment of segments) {
+    if (sourceLanguageCode(sourceLang, segment.text) !== 'ja') continue;
+    JAPANESE_NAMED_ORGANISM_INTRO_PATTERN.lastIndex = 0;
+    for (const match of segment.text.matchAll(JAPANESE_NAMED_ORGANISM_INTRO_PATTERN)) {
+      const name = String(match[1] || '').trim();
+      if (name) names.set(name.normalize('NFKC'), name);
+      if (names.size >= 500) break;
+    }
+    if (names.size >= 500) break;
+  }
+  return Array.from(names.values());
 }
 
 /** 归一化比较键：NFKC 折叠全角/兼容字符，小写，压缩空白。匹配统计与去重都用它。 */
@@ -250,9 +270,18 @@ function isNameCandidateAllowed(name: string, kind: BookEntityMention['kind'], s
  *
  * `discovered` 是截断前的总命中数，用于区分「本来就没有」和「被上限截断」。
  */
-function collectEntityMentions(segments: BookScanSegment[], sourceLang = 'en'): { mentions: BookEntityMention[]; discovered: number } {
+function collectEntityMentions(
+  segments: BookScanSegment[],
+  sourceLang = 'en',
+  discoveredJapaneseOrganismNames?: readonly string[],
+): { mentions: BookEntityMention[]; discovered: number } {
   const mentions: BookEntityMention[] = [];
   let discovered = 0;
+  // Worker 收到的是全书第一遍发现的名称；串行路径则在当前完整来源上自己发现。
+  const japaneseOrganismNames = new Map(
+    (discoveredJapaneseOrganismNames || discoverJapaneseOrganismNames(segments, sourceLang))
+      .map((name) => [normalizeText(name), name] as const),
+  );
   const add = (segment: BookScanSegment, start: number, end: number, surface: string, kind: BookEntityMention['kind'], language: string) => {
     if (!surface || !isNameCandidateAllowed(surface, kind, language)) return;
     discovered++;
@@ -291,6 +320,22 @@ function collectEntityMentions(segments: BookScanSegment[], sourceLang = 'en'): 
         for (const match of segment.text.matchAll(pattern)) {
           const surface = match[0].trim(), start = match.index ?? 0, end = start + match[0].length;
           matches.set(String(start)+':'+String(end)+':'+normalizeText(surface), {start,end,surface,kind:'single-name'});
+        }
+      }
+      // 名称只由明确的物种引介句建立；后续匹配只查这个有限词表，不扩展猜测范围。
+      for (const name of japaneseOrganismNames.values()) {
+        let start = segment.text.indexOf(name);
+        while (start >= 0) {
+          const before = start > 0 ? segment.text[start - 1]! : '';
+          const after = start + name.length < segment.text.length ? segment.text[start + name.length]! : '';
+          const isKatakana = (value: string) => Boolean(value) && /[\p{Script=Katakana}ー]/u.test(value);
+          if (!isKatakana(before) && !isKatakana(after)) {
+            const end = start + name.length;
+            matches.set(String(start)+':'+String(end)+':'+normalizeText(name), {
+              start, end, surface: name, kind: 'organism',
+            });
+          }
+          start = segment.text.indexOf(name, start + name.length);
         }
       }
     }
@@ -385,7 +430,7 @@ function collectQuantityMentions(segments: BookScanSegment[], sourceLang = 'en')
   return {mentions,discovered};
 }
 /**
- * 把提及聚合成人名候选并打分。两条门槛：提及数 ≥ 2，或至少有一次出现在对白段——
+ * 把提及聚合成名称候选并打分。两条门槛：提及数 ≥ 2，或至少有一次出现在对白段——
  * 只出现一次且不在对白里的名字，绝大多数是章节标题或误命中。
  * 结果按分数降序（同分依次比提及数、词数、名字字典序）取前 160 个。
  */
@@ -411,11 +456,13 @@ function collectNameCandidates(segments: BookScanSegment[], mentions: BookEntity
   const firstOrdinal=segments[0]?.ordinal??0,lastOrdinal=segments[segments.length-1]?.ordinal??firstOrdinal,ordinalRange=Math.max(1,lastOrdinal-firstOrdinal);
   const result:BookNameCandidate[]=[];
   for(const [normalized,entries] of bySurface) {
-    if(entries.length<2 && !entries.some((entry)=>entry.dialogue)) continue;
+    const isOrganism = entries.some((entry) => entry.kind === 'organism');
+    if(entries.length<2 && !entries.some((entry)=>entry.dialogue) && !isOrganism) continue;
     const chapterKeys=Array.from(new Set(entries.map((entry)=>entry.chapterKey))), dialogueEntries=entries.filter((entry)=>entry.dialogue);
     const regions=new Set(entries.map(({ordinal})=>{const p=(ordinal-firstOrdinal)/ordinalRange;return p<1/3?'early':p>2/3?'late':'middle';}));
     const tokenCount=stripNamePrefix(entries[0]!.surface).split(/\s+/).filter(Boolean).length;
-    const score=Math.log2(entries.length+1)+chapterKeys.length*1.8+dialogueEntries.length*1.4+regions.size*2.5+Math.min(3,Math.max(0,tokenCount-1))*0.35;
+    const score=Math.log2(entries.length+1)+chapterKeys.length*1.8+dialogueEntries.length*1.4+regions.size*2.5+
+      Math.min(3,Math.max(0,tokenCount-1))*0.35+(isOrganism?3:0);
     const closest=(target:number)=>{
       const desired=firstOrdinal+ordinalRange*target;
       const inRegion=(ordinal:number)=>{const p=(ordinal-firstOrdinal)/ordinalRange;if(target<1/3)return p<1/3;if(target>2/3)return p>2/3;return p>=1/3&&p<=2/3;};
@@ -483,9 +530,13 @@ export interface BookScanFeatureChunk {
  * 对给定片段集合做确定性特征扫描（实体提及、文本单元、对白索引、数量提及），返回可合并的 chunk。
  * 输入按 ordinal 排序，不改变原数组。
  */
-export function scanBookSegmentFeatures(segmentsInput: BookScanSegment[], sourceLang = 'en'): BookScanFeatureChunk {
+export function scanBookSegmentFeatures(
+  segmentsInput: BookScanSegment[],
+  sourceLang = 'en',
+  discoveredJapaneseOrganismNames?: readonly string[],
+): BookScanFeatureChunk {
   const segments = segmentsInput.slice().sort((a, b) => a.ordinal - b.ordinal);
-  const entities = collectEntityMentions(segments, sourceLang);
+  const entities = collectEntityMentions(segments, sourceLang, discoveredJapaneseOrganismNames);
   const units = collectTextUnits(segments);
   const quantities = collectQuantityMentions(segments, sourceLang);
   return {
@@ -590,10 +641,14 @@ function configuredBookScanWorkers(): number {
  * 在独立 worker 里扫描一个分片。worker 用 message 回传结果或错误，
  * 两者任一后即 terminate，避免异常路径下线程悬挂。
  */
-async function scanFeatureChunkInWorker(segments: BookScanSegment[], sourceLang = 'en'): Promise<BookScanFeatureChunk> {
+async function scanFeatureChunkInWorker(
+  segments: BookScanSegment[],
+  sourceLang = 'en',
+  japaneseOrganismNames: readonly string[] = [],
+): Promise<BookScanFeatureChunk> {
   return new Promise<BookScanFeatureChunk>((resolve, reject) => {
     const worker = new Worker(new URL('./bookScanWorker.mjs', import.meta.url), {
-      workerData: { segments, sourceLang },
+      workerData: { segments, sourceLang, japaneseOrganismNames },
     });
     let result: BookScanFeatureChunk | undefined;
     let workerError: Error | undefined;
@@ -694,7 +749,11 @@ export async function scanBookSegmentsConcurrent(
   for (let offset = 0; offset < segments.length; offset += chunkSize) {
     chunks.push(segments.slice(offset, offset + chunkSize));
   }
-  const featureChunks = await Promise.all(chunks.map((chunk) => scanFeatureChunkInWorker(chunk, options.sourceLang || 'en')));
+  const sourceLang = options.sourceLang || 'en';
+  // 名称发现先基于全书执行一次，再广播给各 Worker，避免跨 chunk 的后续出现丢失实体标注。
+  const japaneseOrganismNames = discoverJapaneseOrganismNames(segments, sourceLang);
+  const featureChunks = await Promise.all(chunks.map((chunk) =>
+    scanFeatureChunkInWorker(chunk, sourceLang, japaneseOrganismNames)));
   return assembleBookScan(segments, featureChunks, options);
 }
 
@@ -735,7 +794,13 @@ export function planBookSamples(segmentsInput:BookScanSegment[],scanInput?:BookS
       add(byId.get(chapter.firstSegmentId),'chapter-distribution:first:'+chapter.key,baseLimit);
       add(byId.get(chapter.middleSegmentId),'chapter-distribution:middle:'+chapter.key,baseLimit);
     }
-    const entityPhaseLimit=Math.min(limit-24,48),nameCandidates=scan.nameCandidates.slice(0,MAX_NAME_CANDIDATES_FOR_SAMPLING);
+    const entityPhaseLimit=Math.min(limit-24,48);
+    const organismNames = new Set(scan.entityMentions.filter((item) => item.kind === 'organism').map((item) => item.normalized));
+    // 物种候选优先进入 Context Graph 样本，避免常见人名占满名称抽样配额。
+    const organismCandidates = scan.nameCandidates.filter((item) => organismNames.has(item.normalized)).slice(0, 6);
+    const otherNameCandidates = scan.nameCandidates.filter((item) => !organismNames.has(item.normalized))
+      .slice(0, MAX_NAME_CANDIDATES_FOR_SAMPLING - organismCandidates.length);
+    const nameCandidates = [...organismCandidates, ...otherNameCandidates];
     for(const candidate of nameCandidates){
       if(picked.size>=entityPhaseLimit)break;
       add(byId.get(candidate.earlySegmentId||''),'entity-early:'+candidate.name,entityPhaseLimit);

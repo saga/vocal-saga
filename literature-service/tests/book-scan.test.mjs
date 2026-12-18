@@ -239,6 +239,48 @@ test('French, German and Italian book scans identify localized dialogue and name
   assert.ok(italian.dialogueIndex[0].isDialogue);
 });
 
+test('Japanese source scan detects explicitly introduced organism names and samples later occurrences', async () => {
+  const segments = Array.from({ length: 90 }, (_, index) => ({
+    id: 'organism-' + String(index + 1).padStart(3, '0'),
+    ordinal: index,
+    contextPath: 'Chapter ' + (Math.floor(index / 10) + 1),
+    kind: 'paragraph',
+    text: index === 6
+      ? 'たとえば、東南アジアにはキムネコウヨウジャクという種類の鳥がいます。'
+      : index === 38
+        ? '今の日本もキムネコウヨウジャクが暮らす森と同じようなものだ。'
+        : '静かな午後、男は窓の外を眺めていた。',
+  }));
+  const scan = scanBookSegments(segments, { sourceLang: 'ja' });
+  const candidate = scan.nameCandidates.find((item) => item.name === 'キムネコウヨウジャク');
+  assert.ok(candidate, 'named species should become a full-book scan candidate');
+  assert.equal(candidate.mentions, 2);
+  assert.equal(candidate.chapterCount, 2);
+  assert.deepEqual(
+    scan.entityMentions.filter((item) => item.kind === 'organism').map((item) => item.segmentId),
+    ['organism-007', 'organism-039'],
+  );
+
+  const plan = planBookSamples(segments, scan, 72);
+  const organismSamples = plan.samples.filter((item) =>
+    item.reasons.some((reason) => reason.endsWith(':キムネコウヨウジャク')));
+  assert.ok(organismSamples.some((item) => item.reasons.includes('entity-early:キムネコウヨウジャク')));
+  assert.ok(organismSamples.some((item) => item.reasons.includes('entity-middle:キムネコウヨウジャク')));
+
+  const parallel = await scanBookSegmentsConcurrent(segments, { sourceLang: 'ja' }, 3);
+  assert.deepEqual(parallel, scan,
+    'the full-book organism vocabulary must be shared with every worker chunk');
+});
+
+test('one-off Japanese organism introductions are retained as candidates even without a second mention', () => {
+  const scan = scanBookSegments([
+    { id: 'organism-once', ordinal: 0, contextPath: '第一章', text: 'この森には珍しいヤマネコという種類の動物がいる。' },
+    { id: 'other', ordinal: 1, contextPath: '第一章', text: '男は森を歩いた。' },
+  ], { sourceLang: 'ja' });
+  assert.ok(scan.nameCandidates.some((item) => item.name === 'ヤマネコ'));
+  assert.ok(scan.entityMentions.some((item) => item.kind === 'organism' && item.segmentId === 'organism-once'));
+});
+
 test('Japanese source scan indexes honorific name candidates and Japanese dialogue marks', () => {
   const scan = scanBookSegments([
     { id: 'ja-1', ordinal: 0, contextPath: '第一章', text: '田中さんは静かに部屋へ入った。' },

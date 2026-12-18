@@ -79,7 +79,7 @@ export async function prepareAnalysisInputs(store: ReturnType<typeof getDocument
   const samplesById = new Map(samples.map((segment) => [segment.id, segment]));
   const chapters = chapterMap(segments);
   const scanSummary = {
-    strategyVersion: 'adaptive-book-scan-v3-source-language-index',
+    strategyVersion: 'adaptive-book-scan-v4-japanese-organisms',
     segmentCount: scan.segmentCount,
     sourceCharCount: scan.charCount,
     chapterCount: scan.chapterCount,

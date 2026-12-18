@@ -7,7 +7,10 @@ try {
   const { scanBookSegmentFeatures } = await tsImport('./bookScan.ts', import.meta.url);
   const segments = Array.isArray(workerData?.segments) ? workerData.segments : [];
   const sourceLang = typeof workerData?.sourceLang === 'string' ? workerData.sourceLang : 'en';
-  const features = scanBookSegmentFeatures(segments, sourceLang);
+  const japaneseOrganismNames = Array.isArray(workerData?.japaneseOrganismNames)
+    ? workerData.japaneseOrganismNames.filter((item) => typeof item === 'string')
+    : undefined;
+  const features = scanBookSegmentFeatures(segments, sourceLang, japaneseOrganismNames);
   parentPort.postMessage({ ok: true, features });
 } catch (error) {
   parentPort.postMessage({
