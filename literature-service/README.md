@@ -37,6 +37,33 @@ GET /api/codebuddy/config-options?model=deepseek-v4.1-flash
 
 注意：`autoCompactWindow`、`/autocompact` 等控制压缩触发点，不提供窗口档位，也不替代上下文窗口选择。
 
+## 文学初译 thinkingMode 自循环盲评 CLI
+
+`npm run benchmark:thinking-modes` 针对「文学初译」单变量对比 `thinkingMode=adaptive|disabled|enabled`，默认模型 `minimax-m4`、上下文窗口 300K、盲评模型 `deepseek-v4-pro`：
+
+~~~bash
+# 默认：最近有运行记录的项目 · 第 1 页（80 段）· 三种 thinkingMode · effort=low
+npm run benchmark:thinking-modes -- --project <projectId> --page 1
+
+# 自定义参数与参数扫描
+npm run benchmark:thinking-modes -- --modes adaptive,disabled,enabled --efforts low,high \
+  --model minimax-m4 --context-window 300000 --reviewer deepseek-v4-pro \
+  --min-review-rounds 2 --max-review-rounds 3 --stop-margin 0.25 --out /tmp/thinking-ab
+
+# 分步执行：只翻译 / 复用译文只盲评
+npm run benchmark:thinking-modes -- translate --out /tmp/thinking-ab
+npm run benchmark:thinking-modes -- review --out /tmp/thinking-ab
+~~~
+
+- 只读项目 SQLite；不创建项目/Run/候选，不写生产数据；所有产物写入 `--out`（默认系统临时目录）。
+- 初译复用生产 `buildUserPrompt`、`buildBatches`、`TRANSLATION_SCHEMA`、`parseTranslations` 与项目最新 Prompt/文学记忆；只改变 thinkingMode（与 effort），三变体输入一致。
+- 每批漏段/格式失败只重试缺失 ID（`--max-attempts`，默认 2）。
+- 盲评每轮对每个片段独立随机置换 A/B/C 标签，仅返回匿名候选；综合分 `0.4*fidelity + 0.3*naturalness + 0.3*literary`，另给 rank points 与首位率。
+- 盲评默认每块 4 段、`--reviewer-effort low`（deepseek-v4-pro 高 effort 长推理容易撞服务端 180s 超时）。单块超时或缺漏会自动二分重试（最多两轮拆分），仍失败才记入 failures；轮次统计会如实报告有效片段数与失败项。
+- 自循环：达到 `--min-review-rounds` 且领先者连续稳定、领先幅度 >= `--stop-margin` 即停，否则继续至 `--max-review-rounds`；最终写 `translations.json`、`reviews/round-*.json`、`summary.json`、`report.md`，并输出建议回填的 `taskProfiles.translation` JSON。
+- 需要服务对模型提供 `contextWindow` 档位（见上一节）；脚本启动前会通过 `/api/codebuddy/config-options` 校验，不支持时直接报错而不是静默降级。
+- `review` 命令变体集合取自 `translations.json`，审校模型与轮次参数由本次命令行决定。
+
 ## 中文文学编辑的双语复核规则
 
 中文单语文学编辑只产生 provisional edit，不直接写入 Run 候选。后续双语准确性/术语复核必须明确覆盖对应片段并返回完整、非空的最终译文；覆盖成功时保留双语复核最终文本（包括复核修订），并随 Run 自动采纳。未覆盖、缺少结果、空/无效结果、补审失败或复核调用失败时，该片段自动恢复第一道翻译阶段的初译。部分覆盖按片段分别处理。若双语复核将编辑改回初译，对应 finding 自动 dismiss 并记录机器回退来源，不遗留待处理项。未经双语复核的中文编辑不得进入候选、context delta 或项目记忆；不要求用户点击确认。
