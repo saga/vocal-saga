@@ -1,0 +1,290 @@
+[
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00006",
+    "ordinal": 5,
+    "source_text": "第一章",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "第一章"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00007",
+    "ordinal": 6,
+    "source_text": "「たとえば、東南アジアにはキムネコウヨウジャクという種類の鳥がいます」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“比方说，东南亚有一种鸟，叫金胸黄鹂。”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00008",
+    "ordinal": 7,
+    "source_text": "淀 よど みなくそう切り出すと、ターゲットの老人は困惑したように目をしばたたせた。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "鸟井如此开门见山地说，作为目标的老人像是有些困惑，眨了眨眼。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00009",
+    "ordinal": 8,
+    "source_text": "「キ……キムネ……？」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“金……金胸……？”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00010",
+    "ordinal": 9,
+    "source_text": "「キムネコウヨウジャク。世にも珍しい形の巣を作る鳥です」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“金胸黄鹂。一种会筑出世上罕见形状的巢的鸟。”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00011",
+    "ordinal": 10,
+    "source_text": "やはり、ターゲットはまだ困惑の渦に 囚 とら われている。眉間に 皺 しわ が寄り、瞳には不信感が三〇パーセントほど含有されている。こいつは何を言ってるんだろう、と顔全体に書いているかのようだ。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "果然，目标还困在困惑的漩涡里。眉心起了皱，瞳孔里大约含有百分之三十的不信任。那张脸上仿佛写满了“这家伙在说什么”。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00012",
+    "ordinal": 11,
+    "source_text": "悪くない反応だ、と 鳥 とり 井 い 一 かず 樹 き は思う。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "反应不坏，鸟井一树想。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00013",
+    "ordinal": 12,
+    "source_text": "防犯カメラを売りに来た訪問販売業者が、玄関先でいきなり知名度の低い鳥の話を始めたのだ。不審に思うのは当然の話。防犯カメラと鳥に、いったい何の関連性があるのだろう──そんなことを、この老人は今頭の中でぐるぐると考えているはず。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "一个上门推销防盗摄像头的推销员，站在玄关前冷不丁讲起了知名度很低的鸟。会觉得可疑是理所当然的。防盗摄像头和鸟，到底有什么关联——这位老人此刻一定正在脑子里来回琢磨这件事。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00014",
+    "ordinal": 13,
+    "source_text": "ターゲットのニーズを喚起するとき、たとえ話を駆使するのは初歩的なテクニックだ。どのビジネス本にも似たようなことが書かれている。給湯器を二〇年も交換しなかったせいで家を全焼させてしまった男の話や、健康食品を三ヵ月食べ続けることで体脂肪を五％も減らした主婦の話。その商品を使わなかった場合のデメリットや、 使った場合のメリットを紹介するのは確かに効果的な手法。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "在唤起对方的需求时，巧妙运用举例说明是最基本的技巧。哪本商务书上写的都大同小异。比如有个男人二十年没换热水器，结果把房子烧了个精光；又比如有位主妇连吃三个月健康食品，体脂减掉了百分之五。介绍不用这件商品有什么坏处、用了又有什么好处，确实是有效的手段。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00015",
+    "ordinal": 14,
+    "source_text": "だがそれは、相手がこちらの話をまともに聞いてくれる状況での話だ。日本の治安が悪化している今、訪問販売業者の営業トークなどすべて詐欺師か、強盗の下見役の 戯 ざ れ 言 ごと だと思い込んでいる人間も一定数いる。まずは相手の警戒を解かなければ、営業の定石をいくら繰り出したところで契約率は上がらない。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "但那是在对方肯正经听你说话的前提下。如今日本治安恶化，认定上门推销员那套推销话术全是骗子、或者是强盗踩点时的胡话的人，也有一定数量。不先解除对方的戒心，销售的铁则搬出来再多，签约率也上不去。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00016",
+    "ordinal": 15,
+    "source_text": "だからこそ、鳥井はまずキムネコウヨウジャクの話を始めたのだ。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "正因如此，鸟井才先从金胸黄鹂讲起。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00017",
+    "ordinal": 16,
+    "source_text": "山 やまの 手 て 線の駅近くに一軒家を持っているような老人は、社会的地位の高い職業に就いていた可能性が高い。玄関に 紐 ひも で縛られた新聞紙が積み上げられていることからも、知識欲を持て余しているのは確実。雑学の類への関心度は高い。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "在山手线车站附近有独栋房子的老人，多半从事过社会地位很高的职业。从玄关前堆着、用绳子捆起来的旧报纸来看，他求知欲过剩这一点也不会错。对杂学之类的东西，他的兴趣度很高。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00018",
+    "ordinal": 17,
+    "source_text": "これでひとまず、「話だけでも聞いておこう」と思わせることには成功だ。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "这样，首先就成功地让他觉得“姑且听他说说吧”。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00019",
+    "ordinal": 18,
+    "source_text": "「写真を見ていただいた方が早いですかね」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“不如请您看看照片，这样比较快吧。”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00020",
+    "ordinal": 19,
+    "source_text": "鳥井は、スマートフォンに一枚の画像を表示させる。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "鸟井在智能手机上显示出一张照片。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00021",
+    "ordinal": 20,
+    "source_text": "ジャングルの木の枝からぶら下がる、 壺 つぼ のような美しい形状の巣。ヤシの葉を割いて繊維状にし、複雑な形状に編み込んでいる。壺の底には拳大ほどの穴が開いており、そこから黒と黄色の羽毛を生やした鳥が出入りしていた。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "那是一个从丛林的树枝上垂下来的巢，形状优美得像只陶壶。它由椰子叶劈成的纤维编织而成，形态复杂。壶底开着一个拳头大小的洞，长着黑黄两色羽毛的鸟正从那里进进出出。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00038",
+    "ordinal": 37,
+    "source_text": "畳みかけるなら今だ。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "要乘胜追击，就得趁现在。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00039",
+    "ordinal": 38,
+    "source_text": "「大村様。残念ながら、今の日本もキムネコウヨウジャクが暮らすジャングルと似たような状況になってきています。大村様もご存知だと思いますが、近頃は闇バイトに応募した若者による強盗事件が急増していますよね。日本が安全な国だという神話は、もうすでに崩壊しつつあるんです」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“大村先生。令人遗憾的是，如今的日本也正变得和金目红鵙栖身的丛林差不多。大村先生应该也有所耳闻，最近应聘地下兼职的年轻人犯下的抢劫案正在激增。日本是安全国家的神话，早已开始崩塌了。”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00040",
+    "ordinal": 39,
+    "source_text": "玄関先に積まれている読朝新聞が、今朝の一面で闇バイトが絡んだ強盗殺人事件を報道していたのは確認済み。訪問販売のターゲット層には 未 いま だに新聞購読者が少なくないから、主要紙の一面と社説だけは毎朝すべて目を通すようにしている。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "堆在门口的那份《读朝新闻》他已经确认过了：今早头版报道的是一起牵涉地下兼职的抢劫杀人案。上门推销的目标客户里，至今还有不少订报纸的，所以各大主要报纸的头版和社论，他每天早上都会全部过目。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00041",
+    "ordinal": 40,
+    "source_text": "「 聡 そう 明 めい な大村様なら、『自分だけは狙われないだろう』という思い込みが危険なこともご承知のはずです。彼らはどこから現金がありそうな家の情報を仕入れてくるかわかりません。なぜなら、反社会的勢力と手を結んだ者たちは巧妙に正体を隠し、至る所に潜んでいるからです。不動産業者、証券会社、はたまた宅配業者まで……。大村様、もしそういうところから情報が漏れて、自分の家が強盗に狙われてしまったとしたら──ご気分はいかがですか？」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“以大村先生的聪慧，想必也明白‘只有自己不会被盯上’这种想法有多危险。他们从哪儿打听来哪户人家有现金，根本无从得知。因为那些与反社会势力勾结的人，都巧妙地隐藏了身份，潜伏在各个角落。不动产中介、证券公司，甚至快递公司……大村先生，万一信息就是从这些地方泄露出去，自己的家被强盗盯上了——您会是什么心情？”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00042",
+    "ordinal": 41,
+    "source_text": "「……考えるだけで最悪です。恐ろしい世の中ですね……」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“……光是想想就糟透了。这世道真可怕……”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00043",
+    "ordinal": 42,
+    "source_text": "「ですよね。本当に最悪ですよね！」とオウム返し。これも王道の技術だ。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“是吧。真的是糟透了呢！”——鹦鹉学舌般地重复。这也是王道的技巧。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00044",
+    "ordinal": 43,
+    "source_text": "「もちろん大村様は日ごろから気を引き締めて暮らしていらっしゃると思いますが、誰であっても、狙われるリスク自体をゼロにすることはできません。大村様の掌と同じサイズの 可 か 愛 わい らしい鳥ですら、あんなに厳重なセキュリティを敷いているんです。こんな時代ですから、人間の我々も彼らを見習うべきだとは思いませんか？」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“当然，大村先生平日里生活就很警惕，不过无论是谁，被盯上的风险本身都不可能降为零。连和大村先生手掌一样大的可爱小鸟，都设下了那么严密的安保。身处这样的时代，我们人类难道不该向它们学学吗？”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00045",
+    "ordinal": 44,
+    "source_text": "「……あっ」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“……啊。”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00046",
+    "ordinal": 45,
+    "source_text": "突然、老人の顔が青ざめ始めた。",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "老人的脸色突然开始发青。"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00047",
+    "ordinal": 46,
+    "source_text": "「いかがいたしましたか？」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“您怎么了？”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00048",
+    "ordinal": 47,
+    "source_text": "「いや、私の気のせいだと思うんですが……」慎重に前置きして、老人は切り出す。「最近、近隣の方がよく『怪しい男を見かける』と話してるんですよ」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“不，我想大概是我多心了吧……”老人先谨慎地铺垫了一句，这才开口，“最近，附近的邻居常说起‘看见个可疑的男人’。”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00049",
+    "ordinal": 48,
+    "source_text": "「それは少し不穏ですね。強盗の下見、などではないといいのですが……」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“那可有点不祥啊。希望不是强盗在踩点……”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00050",
+    "ordinal": 49,
+    "source_text": "「しっ、下見？」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“踩、踩点？”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00051",
+    "ordinal": 50,
+    "source_text": "「いえ、最悪の場合の話ですよ。可能性は決して高くないとも思います」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“不，我说的是最坏的情况。可能性我想绝不算高。”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00052",
+    "ordinal": 51,
+    "source_text": "「ぼ……」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“我……”"
+  },
+  {
+    "segment_id": "OEBPS-c1S-xhtml-00053",
+    "ordinal": 52,
+    "source_text": "「はい？」",
+    "status": "failed",
+    "attempts": 1,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "accepted_translation": "“嗯？”"
+  }
+]

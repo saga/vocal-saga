@@ -1,0 +1,802 @@
+[
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00006",
+    "source_hash": "bbbf0e0c5e993b397fd733badea065a7115fbae25f9d87c11fa89197afdeabfd",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00007",
+    "source_hash": "e29652bb23f30167b5f340a9b93b4834f09bcc27d2f1c3ff11c3155e82e0f928",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00008",
+    "source_hash": "d0300ace35923addf869510b9d7f4b098be8a7b532872b776918ae2177287717",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00009",
+    "source_hash": "e824f52778f78ebde5d385fb21ab8ef093607eaec90e9a2c337fa786a6bcb26f",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00010",
+    "source_hash": "1099286cd06ec22307a38ce4769cf8027a725919765d76ae822cc7e054e515a5",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00011",
+    "source_hash": "7fe1061dc8755a4c65bc101f84f1260e6f9ccd5d91bc024bbd4b471871f80d15",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00012",
+    "source_hash": "d7ff9ddc6ef9435a80e7c55bb431d02f9df4c24189c7dcad38c82c1bd71d275a",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00013",
+    "source_hash": "481124e30a861623fb7c77516b95f3271b36ffab1c9a6b1b097a11a61a4d7483",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00014",
+    "source_hash": "542ae60323ebe9b56b7fb0a0fa85e94e167328d3e66e30c8fdf94b9e113283c3",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00015",
+    "source_hash": "bb33737c84df018dadb5efbcaf0d62eda305f472cc73619e3694e2c1b00251a0",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00016",
+    "source_hash": "c39299e3fc7b34b776b78b8ebfeeb6239df5d365a6a63d29f02edf29f08f0dca",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00017",
+    "source_hash": "883f698d192cc204680b97dc5a500be086814ba2ac68ee2e57d1662bc644bb2a",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00018",
+    "source_hash": "941406c9e2b2831db6f69f4e6ff2c74c914362aeba74196744ab0582882de8fc",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00019",
+    "source_hash": "079305c64f0f1fac67eba76539415d2ad74df8588291f97df35bd3d331ce495e",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00020",
+    "source_hash": "abb8253f7adf2704502c9b89c932c65e067437317a311069b9a2f9a9b9626870",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00021",
+    "source_hash": "af89ca85a69748204da46b488921e63772262cea77882e12f88591cd42c2fd1c",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:35:58.243Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00022",
+    "source_hash": "ee3a66f4b71134152b27c8dc10c2ce17a925a97778cac37a3d16b64ba9fa5607",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "493cb404-a5ae-417e-bfe7-ee9a228d1367",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00023",
+    "source_hash": "ce824c8a410dd41d3ef54e315ff31d7916a82e712ad2049d166b2140843a3df8",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "5e6a06f2-a3b9-4e7a-8775-8dbdca240120",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00024",
+    "source_hash": "9b6a8c9329eebe01c2192c08f2ae0e473b927be16e0aee103ea756b05f5a68af",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "c9aa7c79-1f06-4df8-8715-6707097c75d3",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00025",
+    "source_hash": "7e43cb701badb1f8993aa76bf94f6e55ace3efd026f6412b64c9174773b6c211",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "49b2ee6c-abb5-4818-875e-7b6171df2fd8",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00026",
+    "source_hash": "cb291e9c4315e00d60e3242a4a4860b42ce35ed2e44ad561e9e974e609a06ea3",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "4fad6b7c-bc0f-46d9-a4d5-0bc225d94b74",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00027",
+    "source_hash": "780aa4c4d9a262264316920b826f71e9bbc1fe55466bee59e929c12693d6fa98",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "a154824f-f44a-49ef-8c74-5dd587acf3f5",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00028",
+    "source_hash": "153b34a14bec0e2744416c9f01b1a6872abf42c8941e63413c3ce4bacfcbfce8",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "4b377193-a4f1-4f53-8abd-0d2cd459fbb9",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00029",
+    "source_hash": "e410b090f02292ae30597bd1d197041bde3ba661b4de6a103dc0934a7da72674",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "af61d736-fbfc-42b3-bf58-8722cd6cbe31",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00030",
+    "source_hash": "14a8e7458c6bce279635c51834c40375fa763af524eeba201ce9d51a1d123812",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "5368d229-e541-406a-ae0d-72ee2c65eeaa",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00031",
+    "source_hash": "40ebc7f56b96c5c3650c06b353a2cc09751540b008a0960340a9e271060302fd",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "3eb5aaed-338b-4285-a2e1-7c776402dcb9",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00032",
+    "source_hash": "53c6736b6a06826f6fad3fbf0c8523677ba3f84835dec2a2386e0a8922e74b9a",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "770ac8dd-2111-42a2-a224-cd07cc4216d5",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00033",
+    "source_hash": "04ad618eb2d5591c6e482cddcd5ceea3c2989e39df90fd176d1fc369dde6725a",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "0390f33c-ef8e-432a-9381-e7627e3a02c6",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00034",
+    "source_hash": "862d0bdcb7fa728bf1ae71b22ebf6a7ef6dfc297307eddad142af8661f130ee8",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "69b94460-eec5-43ff-bce0-5242a53e0cfc",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00035",
+    "source_hash": "bd452d10e76502706235932360f944ef67281d83d88f17a1dfda7535d97dcb47",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "e83284c6-ac82-4f02-9f68-4d43d505ae42",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00036",
+    "source_hash": "402583f28e129511750cce19ff35ff5f8bafef4a2010eb5865eece28e9d794b0",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "2f47330a-e2ed-4fca-9e06-5a05cebe8167",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00037",
+    "source_hash": "e5c513bca9ddde34f3e915cea342002749e07b6d4baaee454f4c5422a2d22d34",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "59f661b1-03b0-4a30-ac16-47a38a8e0fab",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00038",
+    "source_hash": "9961ac466456c80ae5463a8d77d748783d1ce184ecd990097398e97eac4545d6",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00039",
+    "source_hash": "63cc6e45e2133e626763ba278fb3d0de58be2a9c1e978a714a0e35e0cff7ff26",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00040",
+    "source_hash": "11cc735f4166b189447e343afad894605ad7bedab15abbfa409336ce897e8359",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00041",
+    "source_hash": "b05b5b07a7f49da1ec2540887d8a1eebf6d1854edd105d446f4fd2ae907f2384",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00042",
+    "source_hash": "c02837ce43d8cca63bf3fc05b4b4d541da63b974e56a7abe30f5f7a22ce35b75",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00043",
+    "source_hash": "56750bbba2cf25957ae518be9bbc1503108449f905c6bc30d4efe8ea2b7ece6a",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00044",
+    "source_hash": "01c195b1fee43dc3652fc0f1babf1403882ba148149583715115395253404e69",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00045",
+    "source_hash": "ac8f65873320b1aed5eafbc285339a7f4939eaa561cd9c3dfee109bb6957344f",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00046",
+    "source_hash": "817e7996164df9eacedee9093afd01dc63b0d217e809a890b32608568239b7f9",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00047",
+    "source_hash": "2226bd0faa8bc73943c55838e390b0fc7108b776bcf5515ae82e3a6d058a76f6",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00048",
+    "source_hash": "1164a702db005ffa436bc406a34e1440837e133973f912d0603f244b57be7c90",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00049",
+    "source_hash": "f47c7b64876a784c94c2e94d3c51c7a81295d94d5bd5220b0c30cbe8037c784b",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00050",
+    "source_hash": "8ec26c9ec79a1aefc963d139fcdb75951191d37ce6d5b76a3011e40bbbbf1a4c",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00051",
+    "source_hash": "b97787cc8e7357507e373029e968e22bee8e8b702be631c5896e1c66aff08810",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00052",
+    "source_hash": "87e661cf2295abc0e736d8e78dadbd5f68b4ce76d8d0c55184b50249d664a6e3",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00053",
+    "source_hash": "713ec74dfe5e67ddf34b3d62f0034953f30226bbc316bb05db991c206bae11ed",
+    "status": "failed",
+    "attempts": 1,
+    "candidate_result_id": null,
+    "error": "Workbuddy 返回内容不是有效 JSON",
+    "updated_at": "2026-12-18T04:36:50.132Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00054",
+    "source_hash": "2f9b6c702fbac25d86b38032bdbb904f4cd8bc3aa6eb999ddb3a2e4b0cf24879",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "5a532550-6e8e-4f95-8001-53acfd498771",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00055",
+    "source_hash": "56720fa2a46cad6f797bdfca79cd2e2e9dcfbb0f3f139fed2259229536514f2f",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "2dcc6400-d286-43f3-beea-9efc5e46df44",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00056",
+    "source_hash": "b4a12e99cb4660d87145d1e1af6a5dcd32a1e9e6841c4638df7f51e97a3304f6",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "bfe0a002-ad8b-4773-8f6c-1ff938cfc51c",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00057",
+    "source_hash": "63d869e3af81793f6c59359a6962bdc9bd4aa395e8174572bd15b77523f54d9e",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "74ded691-3120-418f-adfb-a2ce48a140ea",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00058",
+    "source_hash": "2645b1bc0aeb186cc07fa7901f9bee7bb81599dbce556cdad660273f7e39c797",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "f249249c-7b20-4be9-ac1f-5f0ee82bca6a",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00059",
+    "source_hash": "f8bdb419c02dab4b01061b0ff89427afc995af5b677f829f48195d3ebe9cf20b",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "5fdc6480-2136-4d6c-a92d-aacc580f00d4",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00060",
+    "source_hash": "57504cad0847944f0a933702fe704b7830ff148a04cce36eebe09192ec9fbbd7",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "593261de-adbc-4989-857d-572335b55daa",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00061",
+    "source_hash": "2db53e64948f9bfc3a0d20d2b18acd11e05931dcf491c67e616b949f2147f6ba",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "7aca8d6f-b9fd-4eeb-94db-6daee41f9eae",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00062",
+    "source_hash": "da7ed152f5adfa0086608696ea8438c4c535e24bdbcd9a7234c20d68a7c40597",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "5eb4e9d4-7e8c-4bc7-a67e-9a11f3af2fc6",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00063",
+    "source_hash": "d8133920d76515b3ad1ec8280c9aeaf6bea354d8c6460fc3357ab0ac161f3bbe",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "57ddfd28-8b05-42d9-84c6-e9411fd25668",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00064",
+    "source_hash": "79dd1bbcaec22676363b6771dbab2247784309ba8faadbd4fca68a6aedff7b6c",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "d21a7b19-7a04-463c-bd3a-1f227d2e8973",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00065",
+    "source_hash": "645dc9f347a97e0068e95953822c29858acc8105c8591a449ad5d22db36eed2b",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "9b1c46b3-fcda-466d-a37b-a4e9adb4250d",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00066",
+    "source_hash": "2e6cdf4233415075397602937b41d60445cde8f002714ac816993baaf94eb1f2",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "4c8590d3-9687-4969-8baa-d48c0671d7f7",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00067",
+    "source_hash": "7df81ade3e2b8fb6c59cea6f249f0f34f32c905bf7619b7ebb8fb558461de961",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "5e3aedfc-bcff-46ae-8c75-25b92e732c7c",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00068",
+    "source_hash": "d5d3f534fb782e6c02ca3694150d9ca4f4636f5826c8db1b3bc44792e5acbef0",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "44d92497-3954-4de9-8989-871bdc91fc30",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00069",
+    "source_hash": "1f5a3c04c61ec66c0bc9ada714aeffc5d4e3b6465fa64c2b3f006d05c796498d",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "37e36299-45a0-48c5-992f-06345b6d4535",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00070",
+    "source_hash": "978e3c05c8d4eeb698e23668a0c41e88ffa012de349af670e2c70b751270b781",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "615170f1-f657-4a37-84d0-0b7e5f29033b",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00071",
+    "source_hash": "8b68da4f3310bcc163fe60688af8c63d47cd6f7280aa22f4f1760c69fce95b71",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "e89dcb66-38a8-40aa-ab28-92aae67d06f5",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00072",
+    "source_hash": "994d65105b49c37ba576859532e174831b9458c339401bdd04e5e5c118ea3f9b",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "81089e75-dd7a-44e0-a3c9-08083d4e9689",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00073",
+    "source_hash": "f42ee052ffe625ac640b7ebef9a02e03afc163dfa00492e3291f07ac8a746125",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "8d718177-fd92-4b5f-913d-9fbd86272741",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00074",
+    "source_hash": "e6ce3860d394f8197bd7dc2da1ad788b51ef7bc0556d841ee7e183730175764b",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "0432a0b1-c18b-46f5-bd4b-e35652e400e8",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00075",
+    "source_hash": "93b98817b6f3eabad4933b2dfd66192935903161131a0a534410aa9291db0d92",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "fc94d9c4-4b4a-49f1-a6eb-ea8c666da482",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00076",
+    "source_hash": "800b9b3bd05046f9a7efca6ff71702d49121b0494173242a42081283ec471446",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "149a60ef-9fb6-4af4-afaa-fff779b7ddac",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00077",
+    "source_hash": "16b36616a3fb589bd245bc5bcbffaeb3498c3f7ddf9109aeb2c6da95d8ec40ad",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "94e734c1-52b9-460b-8b78-acca0789bcbf",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00078",
+    "source_hash": "8ea8c24266b2eea277533c4d8637cf4c1fdc523f7e8320ece3706047edfdb789",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "19bc305f-efa5-4b84-96ee-205f5e1d4d73",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00079",
+    "source_hash": "09f8bce86eaf8a1f9fd1d19cdf682027a034cfdd6203b8be175836aa952aa233",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "d23e5211-d179-424d-8d55-ffe0df6fe7e5",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00080",
+    "source_hash": "f421d599ce0069c7ecd8b225ef1a57fa09fe699075d3b00157ec44f63ea08ca0",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "087d271b-0fb1-456b-9750-6690ecdce704",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00081",
+    "source_hash": "b8b37150a6ccbe8e7f14c4847c7cb54b2682881a64dd4143b46948d69a8c7d74",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "5229e0cc-b719-48ba-b1db-bedd55715c9a",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00082",
+    "source_hash": "993c79cef3ccd8ac042b1400213d2d9f44529796305bd92655ffbffe25d30381",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "17979182-9ca9-4a31-a072-83b8407a51b8",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00083",
+    "source_hash": "f6d6e1e363be405945af5b64bdba2eeb382c63abb7401140bae36a336199e264",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "82045d87-90f3-41bf-bc88-b64cb1b87bdc",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00084",
+    "source_hash": "a58888f53d2367f4720cdb45080e24211ed97f2d0f2a339544ac9b698c0d0b4b",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "38e3253e-7ab8-41ca-9e8c-ea382171efc3",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00085",
+    "source_hash": "4dd6b70a821ebb262c48de8305c76dcf03ed0bbe6cfd012aba50a0fe7c0b1837",
+    "status": "accepted",
+    "attempts": 1,
+    "candidate_result_id": "6d5357cd-7baf-4b0a-b3a9-dca35d5a5a5e",
+    "error": null,
+    "updated_at": "2026-12-18T04:37:27.270Z"
+  }
+]

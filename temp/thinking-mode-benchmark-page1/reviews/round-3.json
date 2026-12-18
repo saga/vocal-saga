@@ -1,0 +1,2815 @@
+{
+  "round": 3,
+  "seed": "thinking-mode-loop",
+  "labels": [
+    "A",
+    "B",
+    "C"
+  ],
+  "createdAt": "2026-12-18T06:57:09.295Z",
+  "durationMs": 359004,
+  "usage": {
+    "promptTokens": 111341,
+    "completionTokens": 105753,
+    "calls": 20
+  },
+  "entries": [
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1F-xhtml-00005",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1F-xhtml-00005",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "三译完全相同，均准确译为“杀手的营业术”，无差异。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00006",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00006",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "三译完全相同，均为“第一章”，无差异。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00007",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "adaptive",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00007",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 2,
+            "naturalness": 4,
+            "literary": 2
+          },
+          "C": {
+            "fidelity": 2,
+            "naturalness": 4,
+            "literary": 2
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A将鸟名译为“黄胸织布鸟”，准确自然；B、C均为无意义音译，未传达鸟名含义。B音节相对简洁，C多一“乌”字更拗口。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00008",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00008",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A保留人名“淀”且“口若悬河”贴合“淀みなく”，最忠实；B、C以“他”代名，略损指代。C的“听糊涂了”添加了原文没有的“听”义，不如B的“困惑”贴切。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c9-xhtml-00001",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c9-xhtml-00001",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 7,
+            "literary": 6
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 8,
+            "literary": 6
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 6
+          }
+        },
+        "ranking": [
+          "C",
+          "B",
+          "A"
+        ]
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c9-xhtml-00002",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c9-xhtml-00002",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 6
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 6
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 6
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ]
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c15-xhtml-00003",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c15-xhtml-00003",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 6
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 6
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 8,
+            "literary": 6
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ]
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c15-xhtml-00004",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "adaptive",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c15-xhtml-00004",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 6
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 6
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 6
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ]
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00017",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00017",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A把「高い」译作「较高」最贴近，但「关心度」略硬；B「不低」弱化了原意（源文是肯定式「高」），「兴趣」最自然；C「很高」过度、且「关注度」不及「兴趣」贴合「杂学」语境。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00018",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00018",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A「光听他说说也无妨」贴切「話だけでも聞いておこう」，句式自然完整；C亦佳，稍欠「已经」的完成感；B增译「这一步」，略显累赘。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00019",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00019",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A的「请」与「吧」还原了「見ていただいた」「ですかね」的客气与试探；B自然但少了疑问式的迟疑；C最简练却丢失敬语和「見て」的对象感，语气偏直接。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00020",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "adaptive",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00020",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "三个候选完全一致，译文准确自然，「表示させる」译作「调出」得体，评分相同，排序仅为形式。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00009",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00009",
+        "scores": {
+          "A": {
+            "fidelity": 2,
+            "naturalness": 5,
+            "literary": 4
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 2,
+            "naturalness": 5,
+            "literary": 4
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "「キムネ」即「黄胸」（鸟名前半），B正确译出；A/C为音译，中文读者无法与「黄胸织布鸟」对应，失义。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00010",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00010",
+        "scores": {
+          "A": {
+            "fidelity": 2,
+            "naturalness": 4,
+            "literary": 3
+          },
+          "B": {
+            "fidelity": 2,
+            "naturalness": 4,
+            "literary": 3
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "B",
+          "A"
+        ],
+        "note": "C将キムネコウヨウジャク正确译为「黄胸织布鸟」，A/B音译整段鸟名，含义全失。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00011",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00011",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 6,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "B增译「老人」，原文仅作「ターゲット（目标）」，属无据增译；C「眼里」较「瞳」稍弱，且「到底」略有加码；A最贴合原文。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00012",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "adaptive",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00012",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "「悪くない」的克制否定「不坏」保留叙述者低调语气；C「不错」更偏肯定，略失原句的含蓄措辞。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00013",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00013",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 5,
+            "literary": 6
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A 最自然流畅，「冷门鸟类的话题」贴切传达「知名度の低い鳥」。B 逐字对应但略生硬（「会觉得可疑」「站在玄关前」）。C 夹用英文 salesman 破坏语体，「知名度极低」夸大、「某种」增译，「这位老人」冗余，自然度明显偏低。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00014",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00014",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A「目标」「手法」最贴「ターゲット」「手法」，但「搬出举例来说」略生硬。C 用「足足」捕捉「五％も」的强调，并行结构流畅，惜「对方」失「ターゲット」及「办法」弱于「手法」。B 同时失「ターゲット」与「も」，最弱。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00015",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00015",
+        "scores": {
+          "A": {
+            "fidelity": 7,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "B「那套说辞」「鬼话」「签约率」最贴原文且流畅。C 大体准确，但「上门推销的推销话术」重复，「越来越差」略口语。A「合同率」误于「契約率」（应作签约率），「营业的定式」「一定的比例」生硬，fidelity 稍弱。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00016",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00016",
+        "scores": {
+          "A": {
+            "fidelity": 4,
+            "naturalness": 4,
+            "literary": 3
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 4,
+            "naturalness": 4,
+            "literary": 3
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "キムネコウヨウジャク 为真实鸟名（黄胸织布鸟），B 采用通用中文鸟名最准确自然。A、C 音译成无意义汉字，读者无法辨识所指之鸟，漏失语义；C 又漏一「乌」，音亦不全。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00025",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00025",
+        "scores": {
+          "A": {
+            "fidelity": 5,
+            "naturalness": 7,
+            "literary": 6
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 3,
+            "naturalness": 7,
+            "literary": 5
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "キムネ=黄胸、コウヨウ=黄腰、ジャク=雀。B逐字准确；A误作金胸、鹊；C误作金胸黄鹂且漏译腰。对白语气三译皆可。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00026",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00026",
+        "scores": {
+          "A": {
+            "fidelity": 6,
+            "naturalness": 6,
+            "literary": 6
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "C",
+          "B",
+          "A"
+        ],
+        "note": "共感=同感/共鸣，A用共鸣偏离且「一抹…表示…的笑」生硬；C「一副深有同感的笑容」最自然；B「一抹…笑」略拗口。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00027",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00027",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 6
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 6,
+            "naturalness": 7,
+            "literary": 6
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "B「肩挨着肩」「再加上」自然且忠实；A「凑近肩膀」略生硬；C擅自加「让他」改变叙述主体与施动关系，偏离原文。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00028",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00028",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "A、C内容一致且保留「形状」，C沿用「」更贴原文标点；B漏译「形/形状」。「大村様」译「先生」三者均可接受。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00033",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00033",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "B的'玩意儿'契合'类'的轻蔑语气，'没完没了地播'准确传达垂れ流す的贬义；A'问答节目'与'猜谜'不一致且'播放'偏书面；C'钱也有余时间也有余'生硬、'放'削弱贬义。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00034",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00034",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A'认可欲'准确（承認欲求）、'喂饱'生动传神；B'对象'略生硬；C'认同欲'误译（认同=identification）、'说到底'稍啰嗦。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00035",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00035",
+        "scores": {
+          "A": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 7,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "B'无辜'准确对应'無垢'（A/C误作'毫无防备'=無防備）；B标点规范、'藏着'增色；C用日式「」引号不当、'保护自己'偏离'自衛'。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00036",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "adaptive",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00036",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A'每一丝反应都看在眼里'生动贴切，'目标人物'自然（略增词）；B/C'目标'更字面，'口若悬河'稍夸张于'淀みなく'；B与C完全相同。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00021",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00021",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "B 最准确自然，\"劈开、撕成\"还原\"割いて\"；A \"椰叶\"稍生硬；C \"棕榈叶\"更贴合\"ヤシ\"，但\"一只巢\"量词不当、\"陶罐\"添了材质。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00022",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00022",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "C",
+          "B",
+          "A"
+        ],
+        "note": "A/B 文字相同仅引号样式有别，\"自己\"为轻微增译（原文无\"自分\"）；C 不增字、最忠实。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00023",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00023",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "B",
+          "A"
+        ],
+        "note": "C \"做出它的\"补全了原文省略的\"が…です\"主谓关系，最贴原意；B \"生灵\"雅致但\"当初\"略增；A \"那种\"\"习性\"略有偏离。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00024",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00024",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 6,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "キムネ 应含\"金/黄+胸\"，C 漏译\"キ\"仅存\"胸\"，明显缺译；A/B 内容相同仅引号样式有别。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00029",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "adaptive",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00029",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 10,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "A 与 C 文字完全相同。B 增“是”更贴合“ですかね”的判断语气，但保留「」引号；综合略优于另两者。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00030",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00030",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "C 最忠实自然。A 增“才智”“只是”属轻微增译但语气顺。B“明察秋毫”贴切，但“那正是”略有强调过度。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00031",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00031",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "B“莫非”贴合源文半截未完语气，“是为了……吗”自然。A、C“莫非是”尚可，A 用「」引号略逊。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00032",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00032",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 6,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "B“简单过头”“是我失礼了”准确得体。A“稍微简单了点”略弱、“失敬了”稍生硬。C“是不是太简单了”把陈述改成疑问、丢失过去时，属明显偏差。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00037",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00037",
+        "scores": {
+          "A": {
+            "fidelity": 7,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "B用「足足」保留「計五回も」的强调语气，C用「低低的」更贴「小さく」；三者均把「極端に減っている」弱化为「明显少了」。「トーク」A/C译「话」、B译「对话」均有偏差。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00038",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00038",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "「乘胜追击」比「一鼓作气」更贴「畳みかける」（乘势紧逼）；B的「就趁现在」较C「就是现在」略胜。A「一鼓作气」偏「一口气完成」，稍失紧逼义。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00039",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00039",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 6,
+            "naturalness": 6,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A鸟名「キムネコウヨウジャク」与原文一致，且「知道」贴「ご存知」；B/C误作「キンメネ」，多一字，且「听说过」稍改语义。B「暗黑兼职」生硬。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00040",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00040",
+        "scores": {
+          "A": {
+            "fidelity": 6,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 6,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "原文「目を通すようにしている」为第一人称叙述，C译「我」正确；A/B误作「他」，属叙述视角错误。B「暗黑兼职」生硬，故A略胜B。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00053",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00053",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 9
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "三个候选内容一致，仅引号风格有别（日式直角引号vs中文弯引号），语义完全等同。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00054",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00054",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 9
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "防犯カメラ译作监控摄像头较通顺；防盗摄像头亦准确但略生硬，故C稍逊。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00055",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00055",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "チェックメイト(将死/将军)三译完全一致，无差别。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00056",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00056",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 9
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "板上钉钉与十拿九稳均为'确実'的恰当译法；已成定局略欠口语感但亦准确。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00045",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00045",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "源文无句末标点，B多加了句号，削弱了气声戛然而止的节奏；A、C忠实，C用标准中文引号更自然。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00046",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00046",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "顔が青ざめる宜作『脸色发青』，A『脸……发青』略生硬；B、C几乎相同，皆自然通顺。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00047",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00047",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "B",
+          "A"
+        ],
+        "note": "三者内容一致，仅引号样式有别；C、B用标准中文引号更自然，A保留日式引号，按内容并列故B、C略胜。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00048",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00048",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "C『才开口说下去』的『说下去』隐含继续之意，与切り出す（引出话题）略有偏差；B措辞佳但用日式引号；A内容与引号均稳妥。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00049",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00049",
+        "scores": {
+          "A": {
+            "fidelity": 7,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 7,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 7,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "B与C文字完全相同；A改用「这」（原文「それ」为「那」）且漏译「など/什么的」，但标点规范。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00050",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00050",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A与C文字相同，均规范；B误用日式引号「」。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00051",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00051",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A与B同文但B用日式引号；C「可能性我想也」语序略欠自然。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00052",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00052",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 6,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 2,
+            "naturalness": 2,
+            "literary": 2
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A将「ぼ」释为「僕(我)」最合语境；B改为拟声「唔」失其意；C保留假名未译。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00057",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00057",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A保留「阅历/経験」且「露出笑容」流畅。C漏译「経験」，把廉价对象错移为鸟井本人，属明显漏译。B「笑出来」略失「零れる」的无意流露感。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00058",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00058",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A「进您家里」礼貌自然、口径准确。C「进府上」搭配不当，且「」引号在中文中欠妥。B「敝公司」偏旧式但尚合敬语语境。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00059",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00059",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 7
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "B「榨出」更贴「毟り取る」强取豪夺的掠食口吻。A「刮到」忠实通顺。C「是刮得出来的」句式略显拖沓。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00060",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00060",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 6,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "C把「蹂躙」误译为「搜刮」，流失蹂躏/摧残的暴力潜台词。A「里里外外」属增译（原文为「中身」）。B「巢穴里的东西…蹂躏」最忠实。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00065",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00065",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 6,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "B把「ぬるい」(不冷不热)误译为「寡淡」(淡而无味)，属事实偏差；A「温吞」「啜」最贴切；C「吸溜」略偏粗俗。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00066",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00066",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "三译文完全相同，各项分数一致，排序仅为形式。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00067",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00067",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A最忠实自然；B「随大流」偏离「惰性」、「虽绝算不上」略生硬；C「学费」窄化「资金」、「翘课」「稀里糊涂」有轻微增改。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00068",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00068",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A/B相同且准确，「纯提成制」地道；C「完全佣金制」亦通，「高中一毕业就」节奏略有改动。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00041",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00041",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "C开头最自然、整体流畅忠实；A「明智」偏wise、略失聡明义，但「可能放着现金」保住推测语气；B「错觉」「现金充裕」与「思い込み」「現金がありそうな」略有出入。三者均无漏译。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00042",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00042",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "B与C文本完全相同；A仅将引号改为日式「」，中文行文宜用“”。内容均准确、自然，无差异。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00043",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00043",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A保留原文双重ですよね(是吧/对吧)的回声，忠实度最高；C「就是说啊」「手法」自然贴切；B「呢」丢失求证语气、「跟了一句」弱化鹦鹉学舌意。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00044",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00044",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A「它们」指鸟正确、行文最顺，仅略去「本身」；C「绷紧神经」自然但「他们」宜作「它们」；B「绷紧着弦」略拗口且同样误用「他们」指鸟。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00069",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00069",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "B",
+          "A"
+        ],
+        "note": "三者信息均完整。C'一路走向倒闭''底薪'最贴合倒産コース与黑企语境，行文最顺；B'没卖出去就不许回来'较A'卖不出'更贴近'売るまで'；A缺书名号、'培训'偏正式，略逊。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00070",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00070",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "C'被委任为区域组长''满意的报酬'最忠实，节奏干净；A流畅但'身上有这份才能'略啰嗦；B漏译'似たような'，用'一家又一家'替代，语义有损失。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00071",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00071",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "A与B完全相同，'销售的才能'稍显名词化；C'做销售的才能'更口语自然，贴合'営業の才能'所指的从事销售这一活动。三者忠实度相当。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00072",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00072",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A'稳拿的话术'准确传达鉄板，但'落后分子'带政治语感、'不止一次'弱化何度も；C'渗进身体'最贴染み込ませる，然'固定'漏鉄板、'废柴'过贬；B'固定''刻进'均有偏差。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00061",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "adaptive",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00061",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A 对「契約に導き」处理最准（引导签下合同），仅「好的车」略弱于「贵的」；B「写进合同」误读原文且「目标家」缺「的」，明显偏译；C「签进合同」尚可，但整体次于 A。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00062",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00062",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 9
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "三条候选完全相同，均忠实流畅、节奏得当；排序仅为满足格式，实际不分高下。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00063",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00063",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A 的「几乎没有任何销售业绩」最贴合ロクに…ない的强调语气，居首；C「销售实绩」略直译；B「没什么」弱化了否定强度，稍逊。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00064",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00064",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A/B 的口号「往死里宰」铿锵有力、保留祈使语气，但较限界まで略夸张；C 直译更贴近却平淡。B 用日式「」引号失规范，A 引号与口语处理最佳；三处均把ウォーターサーバー误作净水器。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00073",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00073",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 8,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "三者均佳。B最流畅，句子结构贴合原文（営業作主语）；A保留「人間という動物の生態」的「习性」概念，但开篇「外在的讨喜」略生硬；C自然但未译出「生態」这一层。「外面のよさ」B/C译法更顺。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00074",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00074",
+        "scores": {
+          "A": {
+            "fidelity": 7,
+            "naturalness": 10,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "B",
+          "C",
+          "A"
+        ],
+        "note": "B与C文本完全相同，均译作「空虚」，准确对应「空虚さ」。A译「空洞」偏指中空/空壳，与「空虚」的语义略有偏差，故列后。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00075",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00075",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 8,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "A/C均译出「こればかりは」的「唯独」强调，语义完整，C语序更顺。B丢失「唯独/只有」的强调意味，且「占比最大的一块」口语化、略欠庄重。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00076",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "disabled",
+        "C": "enabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00076",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "C",
+          "A",
+          "B"
+        ],
+        "note": "C最干净自然，「自贩机」「得补上」通顺且忠实。A增译「还没做」、略去「代わり」层次。B「补充一点替代的」翻译腔明显、不自然，故列后。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00077",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "disabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00077",
+        "scores": {
+          "A": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 7,
+            "naturalness": 7,
+            "literary": 7
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 8,
+            "literary": 8
+          }
+        },
+        "ranking": [
+          "A",
+          "C",
+          "B"
+        ],
+        "note": "A、C漏译「男」，但B的「社交游戏」生硬、「并没有一一记住」较平。A「没那个闲心」略有增译却更贴近「いちいち覚えていない」的漫不经心语气。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00078",
+      "labelToVariant": {
+        "A": "adaptive",
+        "B": "enabled",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00078",
+        "scores": {
+          "A": {
+            "fidelity": 7,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "B",
+          "A",
+          "C"
+        ],
+        "note": "B最忠实无增译，「注意到」自然。A增译「都没察觉」超出原文，但行文生动。C「察觉到鸟井」搭配略生硬。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00079",
+      "labelToVariant": {
+        "A": "enabled",
+        "B": "adaptive",
+        "C": "disabled"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00079",
+        "scores": {
+          "A": {
+            "fidelity": 9,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "B": {
+            "fidelity": 8,
+            "naturalness": 9,
+            "literary": 8
+          },
+          "C": {
+            "fidelity": 8,
+            "naturalness": 7,
+            "literary": 7
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "A简洁无增译。B增译「弯腰」属轻微添加。C量词「件」用于电子设备不当。"
+      }
+    },
+    {
+      "round": 3,
+      "segmentId": "OEBPS-c1S-xhtml-00080",
+      "labelToVariant": {
+        "A": "disabled",
+        "B": "enabled",
+        "C": "adaptive"
+      },
+      "review": {
+        "id": "OEBPS-c1S-xhtml-00080",
+        "scores": {
+          "A": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          },
+          "B": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          },
+          "C": {
+            "fidelity": 10,
+            "naturalness": 10,
+            "literary": 9
+          }
+        },
+        "ranking": [
+          "A",
+          "B",
+          "C"
+        ],
+        "note": "三者译文完全相同，评分一致，排序仅为满足格式。"
+      }
+    }
+  ],
+  "failures": []
+}

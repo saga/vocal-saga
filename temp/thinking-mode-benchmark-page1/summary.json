@@ -1,0 +1,250 @@
+{
+  "generatedAt": "2026-12-18T06:57:09.304Z",
+  "verdict": {
+    "winnerId": "disabled",
+    "winnerLabel": "不思考",
+    "conclusive": false,
+    "reason": "max-rounds",
+    "margin": 0.196,
+    "rounds": 3,
+    "coverageFull": true,
+    "deltaCI": {
+      "mean": 0.254,
+      "low": -0.033,
+      "high": 0.581,
+      "segments": 80,
+      "iterations": 2000
+    },
+    "summary": "盲评倾向「不思考」但未达到明确胜出标准（max-rounds，margin=0.20），建议增加 --max-review-rounds 或人工复核译文。"
+  },
+  "project": {
+    "projectId": "00bbab58-f5eb-4908-865d-2fbf3344c4af",
+    "title": "殺し屋の営業術 (野宮 有) (z library.sk, 1lib.sk, z lib.sk)",
+    "format": "epub",
+    "sourceRevisionId": "5ae6c6d6-48e1-4d50-ac93-672afd329b6e",
+    "promptRevisionId": "b2098cf7-0ceb-423c-991d-bc004d0ed400"
+  },
+  "page": {
+    "page": 1,
+    "pageSize": 80,
+    "totalSegments": 3284,
+    "selectedSegments": 80,
+    "ordinalStart": 0,
+    "ordinalEnd": 79
+  },
+  "config": {
+    "model": "minimax-m4",
+    "contextWindow": 300000,
+    "modes": [
+      "adaptive",
+      "disabled",
+      "enabled"
+    ],
+    "efforts": [
+      "low"
+    ],
+    "reviewer": "deepseek-v4-pro",
+    "reviewerThinking": "adaptive",
+    "reviewerEffort": "low",
+    "reviewerContextWindow": 300000,
+    "reviewChunkSize": 4,
+    "minReviewRounds": 2,
+    "maxReviewRounds": 3,
+    "stopMargin": 0.25,
+    "seed": "thinking-mode-loop",
+    "weights": {
+      "fidelity": 0.4,
+      "naturalness": 0.3,
+      "literary": 0.3
+    }
+  },
+  "translation": {
+    "durationMs": 170451,
+    "variants": [
+      {
+        "id": "adaptive",
+        "thinkingMode": "adaptive",
+        "effort": "low",
+        "label": "自适应",
+        "status": "complete",
+        "translated": 80,
+        "missingIds": [],
+        "errors": [],
+        "usage": {
+          "promptTokens": 81116,
+          "completionTokens": 11203,
+          "calls": 8
+        }
+      },
+      {
+        "id": "disabled",
+        "thinkingMode": "disabled",
+        "effort": "low",
+        "label": "不思考",
+        "status": "complete",
+        "translated": 80,
+        "missingIds": [],
+        "errors": [],
+        "usage": {
+          "promptTokens": 81118,
+          "completionTokens": 9327,
+          "calls": 8
+        }
+      },
+      {
+        "id": "enabled",
+        "thinkingMode": "enabled",
+        "effort": "low",
+        "label": "思考",
+        "status": "complete",
+        "translated": 80,
+        "missingIds": [],
+        "errors": [],
+        "usage": {
+          "promptTokens": 81116,
+          "completionTokens": 13305,
+          "calls": 8
+        }
+      }
+    ]
+  },
+  "review": {
+    "roundsCompleted": 3,
+    "rounds": [
+      {
+        "round": 1,
+        "durationMs": 394066,
+        "usage": {
+          "promptTokens": 111344,
+          "completionTokens": 119410,
+          "calls": 20
+        },
+        "validEntries": 80,
+        "failures": 0
+      },
+      {
+        "round": 2,
+        "durationMs": 610948,
+        "usage": {
+          "promptTokens": 100771,
+          "completionTokens": 87111,
+          "calls": 18
+        },
+        "validEntries": 72,
+        "failures": 8
+      },
+      {
+        "round": 3,
+        "durationMs": 359004,
+        "usage": {
+          "promptTokens": 111341,
+          "completionTokens": 105753,
+          "calls": 20
+        },
+        "validEntries": 80,
+        "failures": 0
+      }
+    ],
+    "leaderboard": [
+      {
+        "id": "disabled",
+        "reviewedSegments": 80,
+        "mean": {
+          "fidelity": 8.418,
+          "naturalness": 8.522,
+          "literary": 7.776,
+          "composite": 8.256
+        },
+        "compositeStd": 0.73,
+        "rankPoints": 0.983,
+        "firstPlaceRate": 0.323,
+        "rankedSegments": 232,
+        "label": "不思考",
+        "thinkingMode": "disabled",
+        "effort": "low",
+        "translatedSegments": 80,
+        "coverage": 1,
+        "missingIds": [],
+        "usage": {
+          "promptTokens": 81118,
+          "completionTokens": 9327,
+          "calls": 8
+        },
+        "durationMs": 126541
+      },
+      {
+        "id": "adaptive",
+        "reviewedSegments": 80,
+        "mean": {
+          "fidelity": 8.228,
+          "naturalness": 8.315,
+          "literary": 7.582,
+          "composite": 8.06
+        },
+        "compositeStd": 1.274,
+        "rankPoints": 1.013,
+        "firstPlaceRate": 0.332,
+        "rankedSegments": 232,
+        "label": "自适应",
+        "thinkingMode": "adaptive",
+        "effort": "low",
+        "translatedSegments": 80,
+        "coverage": 1,
+        "missingIds": [],
+        "usage": {
+          "promptTokens": 81116,
+          "completionTokens": 11203,
+          "calls": 8
+        },
+        "durationMs": 170451
+      },
+      {
+        "id": "enabled",
+        "reviewedSegments": 80,
+        "mean": {
+          "fidelity": 8.19,
+          "naturalness": 8.315,
+          "literary": 7.621,
+          "composite": 8.056
+        },
+        "compositeStd": 1.237,
+        "rankPoints": 1.004,
+        "firstPlaceRate": 0.345,
+        "rankedSegments": 232,
+        "label": "思考",
+        "thinkingMode": "enabled",
+        "effort": "low",
+        "translatedSegments": 80,
+        "coverage": 1,
+        "missingIds": [],
+        "usage": {
+          "promptTokens": 81116,
+          "completionTokens": 13305,
+          "calls": 8
+        },
+        "durationMs": 92303
+      }
+    ],
+    "runnerUpDeltaCI": {
+      "mean": 0.254,
+      "low": -0.033,
+      "high": 0.581,
+      "segments": 80,
+      "iterations": 2000
+    },
+    "decision": {
+      "stop": true,
+      "conclusive": false,
+      "reason": "max-rounds",
+      "leaderId": "disabled",
+      "margin": 0.196,
+      "stable": true
+    }
+  },
+  "recommendedTaskProfile": {
+    "model": "minimax-m4",
+    "thinkingMode": "disabled",
+    "effort": "low",
+    "contextWindow": 300000
+  }
+}

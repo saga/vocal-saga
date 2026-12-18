@@ -1,0 +1,452 @@
+[
+  {
+    "finding_id": 32,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00022",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00022\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"「へえ、これを鳥が作ったんですか」\",\"draftExcerpt\":\"“哦？这是鸟自己做的吗？”\",\"reason\":\"原文「鳥が作った」仅点明施事者是鸟，“自己”系初译添加；目标语气词「へえ」是单纯的感叹确认，译成问号提问略偏。\",\"suggestion\":\"删去“自己”，以反问式「吗」保留怀疑又觉有趣的语气，如“哦？这是鸟做的吗？”\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"translationese\",\"proposedTranslation\":\"“哦？这是鸟做的吗？”\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 33,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00026",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00026\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"鳥井はここで共感の笑顔を見せる。\",\"draftExcerpt\":\"鸟井在这里露出一抹心领神会的笑。\",\"reason\":\"「共感」指对对方难念鸟名的处境表示同上，不只是“心领神会”的默契，也非“一抹”式的含蓄。原译改变了共情的对象与程度。\",\"suggestion\":\"改为“鸟井在这里露出一个表示共情的笑。”或“会心一笑”，保留其与对方同步发笑的意味。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"鸟井在这里露出一个表示共情的笑。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 34,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00027",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00027\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"分厚い扉が開き始める音が聞こえた。\",\"draftExcerpt\":\"厚重的门开始打开的声音传了过来。\",\"reason\":\"「开始打开的声音」把「開き始める」硬塞进名词修饰，中文读来生硬，也丢失了原文先“听到”再“声音”的即时感。\",\"suggestion\":\"改为“传来厚重的门开始打开的声音”或“厚重的门开始打开的声音传了过来”，让听觉成为主干。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"厚重的门开始打开的声音传了过来。再加上两人肩并肩同看一块手机屏幕这一举动，他与目标之间的心理距离已拉近了许多。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 35,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00028",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00028\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"「大村様。この鳥は、どうしてこんな複雑な形の巣を作るかわかりますか？」\",\"draftExcerpt\":\"“大村先生。您知道这种鸟为什么要筑出形状这么复杂的巢吗？”\",\"reason\":\"原文为一句连续问句，“大村先生。”后断句把称呼独立成句，语气显得生硬；“筑出形状这么复杂的巢”叠用“出”“形状这么”偏繁。\",\"suggestion\":\"改为逗号连接称呼，并精简为“筑这样形状复杂的巢”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"“大村先生，您知道这种鸟为什么要筑这样形状复杂的巢吗？”\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 36,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00031",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00031\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"「何だろう……あ、もしかして」ターゲットの目が興奮に見開かれる。\",\"draftExcerpt\":\"“会是什么呢……啊，莫非。”目标的眼睛兴奋得睁大了。\",\"reason\":\"原文「もしかして」在顿悟瞬间戛然而止，叙述接以目睛睁大，形成悬停再揭晓的节奏；初译在“莫非”后加句号收束，把这半句话补成一个完整的句子，削弱了停顿与期待。\",\"suggestion\":\"删去“莫非”后的句号，让说话人的话与眼睛睁大的叙述直接衔接，保留戛然而止的悬念。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"rhythm\",\"proposedTranslation\":\"“会是什么呢……啊，莫非。”目标的眼睛兴奋得睁大了。“是为了保护雏鸟不受天敌侵害……吗？”\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 37,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00034",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00034\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"本心から感服しているような笑みを作った\",\"draftExcerpt\":\"摆出一副由衷佩服的笑容\",\"reason\":\"「由衷佩服」多指真实情感，与「摆出一副……的笑容」的伪装义相抵；原文「本心から感服しているような」正是“像是打心底佩服”的装样。\",\"suggestion\":\"「由衷佩服」改为「打心底佩服」，与「摆出」的伪装更贴合。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"问题确实简单得过分，鸟井却还是摆出一副打心底佩服的笑容。对付这种属性的人，最要紧的就是先夸他，满足他的认可欲。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 38,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00034",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00034\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"とにかく褒めて承認欲求を満たしてやるに尽きる\",\"draftExcerpt\":\"拼命夸他，把他的认可欲喂饱\",\"reason\":\"「认可欲」生硬，并非自然中文；「喂饱」把「満たす」译成带有贬损和喂养色彩的词，原文只说“满足”其承认需求，未加此层。\",\"suggestion\":\"改为「满足他的认可欲」；「拼命夸」可改「尽量夸」，贴近「とにかく」。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"问题确实简单得过分，鸟井却还是摆出一副打心底佩服的笑容。对付这种属性的人，最要紧的就是先夸他，满足他的认可欲。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 39,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00034",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00034\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"本心から感服しているような笑みを作った\",\"draftExcerpt\":\"但鸟井还是摆出一副\",\"reason\":\"「〜とは思ったが」的转折在初译中以「但」承担，语气偏重；原文是内心判断与外部表演的对照，转折可更轻。\",\"suggestion\":\"「但鸟井还是」改「鸟井却还是」，语气更自然。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"问题确实简单得过分，鸟井却还是摆出一副打心底佩服的笑容。对付这种属性的人，最要紧的就是先夸他，满足他的认可欲。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 40,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00035",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00035\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"そんな残酷な現実があったんです\",\"draftExcerpt\":\"就是这样残酷的现实\",\"reason\":\"「裏には…あった」是“背后有着”的揭示语气，初译用「就是」压成了判断句，略损揭示感。\",\"suggestion\":\"改为「正是这样残酷的现实」。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"“它们栖身的野生世界，时刻与危险为邻。猴子、蛇，还有大型昆虫这些天敌，正虎视眈眈地觊觎着那些无辜的雏鸟。当然，对方是动物，讲道理根本讲不通。你说住手吧，雏鸟什么罪也没有——说了也毫无意义。所以只能像这样筑一个外敌闯不进来的巢来自卫。在这种鸟独特的生态背后，正是这样残酷的现实。”\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 41,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00035",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00035\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"話なんて一切通じません\",\"draftExcerpt\":\"讲道理是根本讲不通的\",\"reason\":\"「一切」的绝对否定在初译中化为「根本」，强度略减，且「是……的」句式稍显拖沓。\",\"suggestion\":\"改为「讲道理根本讲不通」。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"“它们栖身的野生世界，时刻与危险为邻。猴子、蛇，还有大型昆虫这些天敌，正虎视眈眈地觊觎着那些无辜的雏鸟。当然，对方是动物，讲道理根本讲不通。你说住手吧，雏鸟什么罪也没有——说了也毫无意义。所以只能像这样筑一个外敌闯不进来的巢来自卫。在这种鸟独特的生态背后，正是这样残酷的现实。”\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 42,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00035",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00035\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"やめてくれ、雛には何の罪もないんだと言ったところで意味がないんです\",\"draftExcerpt\":\"你说住手吧，雏鸟什么罪也没有，说了也毫无意义\",\"reason\":\"「なんだ」与「たところで」的让步关系在逗号串中被冲淡，读来像两个独立分句。\",\"suggestion\":\"用破折号连成一句：「你说住手吧，雏鸟什么罪也没有——说了也毫无意义」。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"“它们栖身的野生世界，时刻与危险为邻。猴子、蛇，还有大型昆虫这些天敌，正虎视眈眈地觊觎着那些无辜的雏鸟。当然，对方是动物，讲道理根本讲不通。你说住手吧，雏鸟什么罪也没有——说了也毫无意义。所以只能像这样筑一个外敌闯不进来的巢来自卫。在这种鸟独特的生态背后，正是这样残酷的现实。”\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 43,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00036",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00036\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"淀みなく語りながら、鳥井はターゲットの反応をつぶさに観察していた\",\"draftExcerpt\":\"鸟井一边流畅地说着，一边细致地观察着目标的反应\",\"reason\":\"「一边……一边……」再加两个「着」形成对称框架，节奏被抹平，且「细致地观察着」的「着」字堆叠。\",\"suggestion\":\"改为「一边行云流水地说着，一边不动声色地细细观察目标的反应」。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"鸟井一边行云流水地说着，一边不动声色地细细观察目标的反应。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 44,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00036",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00036\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"淀みなく語りながら\",\"draftExcerpt\":\"一边流畅地说着\",\"reason\":\"此处是鸟井以营业话术游说客户的场景，叙述紧贴其娴熟推销的质感；「流畅」语域偏中性，未传达「淀みなく」的游刃有余。\",\"suggestion\":\"「流畅」改为「行云流水」，保留「つぶさに」的细致观察义。\",\"dimension\":\"character_voice\",\"proposedTranslation\":\"鸟井一边行云流水地说着，一边不动声色地细细观察目标的反应。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 45,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00037",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00037\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"一連のトークの最中で\",\"draftExcerpt\":\"在这一连串的谈话中\",\"reason\":\"「トーク」在此指鸟井的推销话术，「谈话」偏一般化。\",\"suggestion\":\"改为「在这一连串话术中」。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"register\",\"proposedTranslation\":\"在这一连串话术中，这位老人足足点了五次头。说到最后，还轻轻嘀咕了一声“原来如此”。眨眼的次数也少得出奇。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:27.152Z"
+  },
+  {
+    "finding_id": 13,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00055",
+    "category": "accuracy",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00055\",\"category\":\"accuracy\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"チェックメイト。\",\"draftExcerpt\":\"将军。\",\"revisedExcerpt\":\"将死。\",\"reason\":\"チェックメイト即 checkmate，是棋局终局意义上的“将死”；中文棋类术语中“将军”只指 check，尚未分胜负。下一句“契約獲得は確実だ”表明鸟井认定胜局已定，译成“将军”削弱了这层收尾的确定感。\",\"suggestion\":\"改为“将死。”\",\"proposedTranslation\":\"将死。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 14,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00057",
+    "category": "accuracy",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00057\",\"category\":\"accuracy\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"この程度で笑みが 零 こぼ れてしまうほど、安い経験を鳥井は積んできていない。\",\"draftExcerpt\":\"鸟井还没廉价到因为这点事就笑出来的地步。\",\"revisedExcerpt\":\"这种程度就露出笑意，未免太没见过世面——鸟井攒下的经验，还没廉价到这个地步。\",\"reason\":\"原文说的是“経験”廉价（即经验太浅薄），并非人本身廉价；初译把主语偷换成鸟井本人，且漏掉了“経験を積む”这一“积累经验”的含义。\",\"suggestion\":\"让“经验”成为被修饰的对象，如“鸟井攒下的经验，还没廉价到……的地步”。\",\"proposedTranslation\":\"这种程度就露出笑意，未免太没见过世面——鸟井攒下的经验，还没廉价到这个地步。接下来，才是让对方大量买下更高价商品的战斗。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 9,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00058",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00058\",\"category\":\"style\",\"priority\":\"optional\",\"dimension\":\"deterministic_check\",\"detector\":\"numeric-token-mismatch\",\"confidence\":\"heuristic\",\"reviewStrength\":\"weak\",\"reason\":\"原文与译文中的数字序列不同；这可能是数值遗漏、增添或格式转换，需要结合上下文人工确认。\",\"suggestion\":\"\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:33.855Z"
+  },
+  {
+    "finding_id": 15,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00058",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00058\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"一度お 家 うち に上がってご説明してもよろしいでしょうか？\",\"draftExcerpt\":\"不知道能不能进您家里，向您详细说明一下？\",\"reason\":\"「お家に上がる」是上门进入宅内的郑重说法，初译“进您家里”偏直白且与“向您”重复。\",\"suggestion\":\"改为“不知道能否进您家里，向您详细说明一下？”\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"「当然。装上本公司的防盗摄像头之后，至今还没有一户人家遭过强盗。我们也根据您的预算准备了各种方案，不知道能否进您家里，向您详细说明一下？」\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 16,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00059",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00059\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"鳥井は冷静に分析する。\",\"draftExcerpt\":\"鸟井冷静地分析。\",\"reason\":\"“分析”后缺体貌助词，读来生硬如电报体；原文为叙述性现在时，补一助词更顺。\",\"suggestion\":\"改为“鸟井冷静地分析着。”\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"rhythm\",\"proposedTranslation\":\"一百五十万是榨得出来的——鸟井冷静地分析着。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 17,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00060",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00060\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"たっぷり時間をかけて\",\"draftExcerpt\":\"花足时间\",\"reason\":\"“花足时间”不是自然搭配，原文“たっぷり”强调充裕、毫不吝惜。\",\"suggestion\":\"改为“花上大把时间”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"就花上大把时间，把这位老人巢里的东西好好蹂躏一番吧。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 18,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00061",
+    "category": "accuracy",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00061\",\"category\":\"accuracy\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"月額二万円のアフターサービス\",\"draftExcerpt\":\"每月两万円的售后服务\",\"revisedExcerpt\":\"每月两万元的售后服务\",\"reason\":\"目标语言为中文，金额单位应使用“元”而非日文“円”；原文金额本身不变。\",\"suggestion\":\"改为“每月两万元的售后服务”。\",\"proposedTranslation\":\"最新式的防盗摄像头、感应灯、灭火器，再加上每月两万元的售后服务——把这些一并促成签约之后，鸟井离开了目标的家。停在附近停车场的车是大发的 Mira e:S，而且还是二手货。对年收入两千万出头的鸟井来说，这东西跟玩具没什么两样，可开着比客户还贵的车去上门推销的蠢货，不适合干这一行。出于同样的理由，手表和西装他也一律挑便宜的量产货。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 19,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00061",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00061\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"鳥井はターゲット宅を後にする。近くの駐車場に 停 と めていた車はダイハツのミライース。\",\"draftExcerpt\":\"鸟井离开了目标的家。停在附近停车场的车是大发的 Mira e:S，\",\"reason\":\"「ターゲット宅」在文中是“目标”这位客户的宅邸，直译“目标的家”略显生硬；后句“停在附近停车场的车是……”为英语式判断句，主语落点不自然。\",\"suggestion\":\"改为“鸟井离开了目标的宅子。他停在附近停车场的，是一辆大发的 Mira e:S”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"translationese\",\"proposedTranslation\":\"最新式的防盗摄像头、感应灯、灭火器，再加上每月两万元的售后服务——把这些一并促成签约之后，鸟井离开了目标的家。停在附近停车场的车是大发的 Mira e:S，而且还是二手货。对年收入两千万出头的鸟井来说，这东西跟玩具没什么两样，可开着比客户还贵的车去上门推销的蠢货，不适合干这一行。出于同样的理由，手表和西装他也一律挑便宜的量产货。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-review-adoption\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 10,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00063",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00063\",\"category\":\"style\",\"priority\":\"optional\",\"dimension\":\"deterministic_check\",\"detector\":\"numeric-token-mismatch\",\"confidence\":\"heuristic\",\"reviewStrength\":\"weak\",\"reason\":\"原文与译文中的数字序列不同；这可能是数值遗漏、增添或格式转换，需要结合上下文人工确认。\",\"suggestion\":\"\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:33.855Z"
+  },
+  {
+    "finding_id": 20,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00063",
+    "category": "accuracy",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00063\",\"category\":\"accuracy\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"朝七時から夜七時までの半日で\",\"draftExcerpt\":\"从早上七点到晚上七点，半天时间里\",\"revisedExcerpt\":\"从早上七点到晚上七点，十二个小时里\",\"reason\":\"早上七点到晚上七点是十二小时，用“半天”与原文数字自相矛盾；日语“半日”在此是宽泛指“大半天”，中文若照译会与时间区间冲突。\",\"suggestion\":\"改为“十二个小时里”或“整整一天里”。\",\"proposedTranslation\":\"从早上七点到晚上七点，十二个小时里，鸟井跑了一百二十四户人家，拿下了七份合同。平均单价在八十万前后，也就是说一天赚了五百六十万左右。对一个几乎没有什么销售业绩的新区域来说，在开拓期能有这样的成绩，算不坏了。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 21,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00063",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00063\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"ロクに販売実績もない新規エリアの開拓期にしては、悪くない結果だと思う。\",\"draftExcerpt\":\"作为一个几乎没有任何销售实绩的新区域的开拓期，这成绩算不坏了。\",\"reason\":\"“作为一个……的开拓期”主宾搭配不当，主语“这成绩”与“开拓期”错位，句法明显受英文框架影响。\",\"suggestion\":\"改为“对一个几乎没有什么销售业绩的新区域来说，在开拓期能有这样的成绩，算不坏了”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"从早上七点到晚上七点，十二个小时里，鸟井跑了一百二十四户人家，拿下了七份合同。平均单价在八十万前后，也就是说一天赚了五百六十万左右。对一个几乎没有什么销售业绩的新区域来说，在开拓期能有这样的成绩，算不坏了。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-review-adoption\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 22,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00064",
+    "category": "accuracy",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00064\",\"category\":\"accuracy\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"ウォーターサーバー・太陽光パネル・給湯器・各種リフォーム\",\"draftExcerpt\":\"净水器、太阳能板、热水器、各种翻修\",\"revisedExcerpt\":\"饮水机、太阳能板、热水器、各种翻修\",\"reason\":\"「ウォーターサーバー」指桶装水饮水机（冷水/热水供应机），并非净水器（浄水器）；原词所指设备不同。\",\"suggestion\":\"改为“饮水机”。\",\"proposedTranslation\":\"而且，鸟井任职的豪斯帕特纳兹公司的基本战略是「能榨的客人就榨到极限」。买过防盗相关商品的客户会被放进重点名单，接着被持续推销净水器、太阳能板、热水器、各种翻修之类杂七杂八的商品。比如最后签约的大村那样的小有钱人，一辈子大概能从他身上拿到五百万以上。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 23,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00067",
+    "category": "accuracy",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00067\",\"category\":\"accuracy\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"運動ができるわけでもなく\",\"draftExcerpt\":\"运动也不行\",\"revisedExcerpt\":\"运动也不行，社团活动也不过是随便玩玩。\",\"reason\":\"原文是「できるわけでもない」，说的是够不上擅长，并不等于完全不会；初译「运动也不行」意思略重。\",\"suggestion\":\"改为「运动也不行」可保留口语力度，但如果要贴近原意，可写成「运动也谈不上擅长」；此处先按原句力度保留「运动也不行」，把重点放在下一句的译法上。\",\"proposedTranslation\":\"成绩拔尖只到小学为止，上了中学以后，他一路滑落到连「平庸」都算过奖的水平。运动也不行，社团活动也不过是随便玩玩。倒不是不良少年，可不上课的日子也很多。他靠惯性升上了当地的公立高中，却没考取任何在现实社会里用得上的资格。升学所需的学力当然没有，连学费也拿不出。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review-insertion-evidence\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 24,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00067",
+    "category": "accuracy",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00067\",\"category\":\"accuracy\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"授業に出ない日も多かった\",\"draftExcerpt\":\"可翘课的日子也很多\",\"revisedExcerpt\":\"可不上课的日子也很多\",\"reason\":\"「授業に出ない」只是没去上课，原文没有明说是否是主动「翘课」；初译多了一层逃课的主动意味。\",\"suggestion\":\"改用「不上课」。\",\"proposedTranslation\":\"成绩拔尖只到小学为止，上了中学以后，他一路滑落到连「平庸」都算过奖的水平。运动也不行，社团活动也不过是随便玩玩。倒不是不良少年，可不上课的日子也很多。他靠惯性升上了当地的公立高中，却没考取任何在现实社会里用得上的资格。升学所需的学力当然没有，连学费也拿不出。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 25,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00067",
+    "category": "accuracy",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00067\",\"category\":\"accuracy\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"大学に進める学力も、資金すらも持ち合わせていない\",\"draftExcerpt\":\"当然，升学的能力他也没有，连钱也没有。\",\"revisedExcerpt\":\"升学所需的学力当然没有，连学费也拿不出。\",\"reason\":\"原文说的是升入大学的学力与所需资金（学费）；初译把「学力」泛化为「升学的能力」，把「資金」泛化为「钱」，语义边界偏宽。\",\"suggestion\":\"明确为「升学所需的学力」与「学费」，并保留「すら」的递进语气。\",\"proposedTranslation\":\"成绩拔尖只到小学为止，上了中学以后，他一路滑落到连「平庸」都算过奖的水平。运动也不行，社团活动也不过是随便玩玩。倒不是不良少年，可不上课的日子也很多。他靠惯性升上了当地的公立高中，却没考取任何在现实社会里用得上的资格。升学所需的学力当然没有，连学费也拿不出。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 26,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00067",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00067\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"凡庸というのも過大評価に思えるほどの学力に収束していった\",\"draftExcerpt\":\"他的水平一路收敛到连「平庸」都算过奖的程度\",\"revisedExcerpt\":\"他一路滑落到连「平庸」都算过奖的水平\",\"reason\":\"「收敛」是数学/统计学色彩很强的词，用来描述成绩下滑显得生硬；「一路滑落到……的水平」更符合中文叙述语感，也保留了原文略带的冷幽默。\",\"suggestion\":\"将「收敛」改为「滑落」，并把「程度」改为「水平」以贴合「学力」。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"evidenceSegmentIds\":[\"OEBPS-c1S-xhtml-00067\"],\"proposedTranslation\":\"成绩拔尖只到小学为止，上了中学以后，他一路滑落到连「平庸」都算过奖的水平。运动也不行，社团活动也不过是随便玩玩。倒不是不良少年，可不上课的日子也很多。他靠惯性升上了当地的公立高中，却没考取任何在现实社会里用得上的资格。升学所需的学力当然没有，连学费也拿不出。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-review-adoption\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 11,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00068",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00068\",\"category\":\"style\",\"priority\":\"optional\",\"dimension\":\"deterministic_check\",\"detector\":\"numeric-token-mismatch\",\"confidence\":\"heuristic\",\"reviewStrength\":\"weak\",\"reason\":\"原文与译文中的数字序列不同；这可能是数值遗漏、增添或格式转换，需要结合上下文人工确认。\",\"suggestion\":\"\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:33.855Z"
+  },
+  {
+    "finding_id": 27,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00068",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00068\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"そんな鳥井は、一八年前、高校卒業後に 完全歩合制 フルコミッション の営業会社に飛び込んだ。\",\"draftExcerpt\":\"这样的鸟井，十八年前，高中一毕业就跳进了一家全额提成制的销售公司。\",\"revisedExcerpt\":\"这样的鸟井，十八年前，高中一毕业就跳进了一家全额提成制的销售公司。\",\"reason\":\"全句已经通顺，只是保留原样即可，无需修改。\",\"suggestion\":\"无需改动。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"evidenceSegmentIds\":[\"OEBPS-c1S-xhtml-00068\"],\"proposedTranslation\":\"这样的鸟井，在大学那几年，一脚踏进了某家做「complete commission」（完全提成制）的销售公司。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 28,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00068",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00068\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"完全歩合制 フルコミッション\",\"draftExcerpt\":\"全额提成制\",\"revisedExcerpt\":\"「complete commission」（完全提成制）\",\"reason\":\"原文把日文概念与英文术语并列，带有行业黑话/注脚式效果；若直译只留下「全额提成制」，会丢掉这层双语并置的趣味。\",\"suggestion\":\"可保留「全额提成制」，但用引号或括注保留英文原词；若担心读者误以为是混淆，则维持现状。\",\"dimension\":\"character_voice\",\"evidenceSegmentIds\":[\"OEBPS-c1S-xhtml-00068\"],\"proposedTranslation\":\"这样的鸟井，在大学那几年，一脚踏进了某家做「complete commission」（完全提成制）的销售公司。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 12,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00069",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00069\",\"category\":\"style\",\"priority\":\"optional\",\"dimension\":\"deterministic_check\",\"detector\":\"numeric-token-mismatch\",\"confidence\":\"heuristic\",\"reviewStrength\":\"weak\",\"reason\":\"原文与译文中的数字序列不同；这可能是数值遗漏、增添或格式转换，需要结合上下文人工确认。\",\"suggestion\":\"\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:33.855Z"
+  },
+  {
+    "finding_id": 29,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00069",
+    "category": "style",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00069\",\"category\":\"style\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"基本給の二万円\",\"draftExcerpt\":\"只发两万円的基本工资\",\"revisedExcerpt\":\"就只发两万日元基本工资\",\"reason\":\"“两万円”直接沿用了日文“万円”的写法，不是中文的自然表述；此处金额以日元为单位，应当本地化。\",\"suggestion\":\"改为“两万日元”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"那家公司后来触犯了《特定商业交易法》，被勒令停业，最终倒闭——客观来看，那里简直是地狱。签不到合同，就只发两万日元基本工资，可被指标追着跑的前辈员工全都撒手不管培训。五十名新员工被塞进大巴，运到东京市内的各个住宅区，只丢下一句命令：不卖出太阳能板就别回来。第二天早上的例会上，同期只剩下四十二人；一周后剩三十四人，一个月后只剩十七人。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 30,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00069",
+    "category": "style",
+    "priority": "must_fix",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00069\",\"category\":\"style\",\"priority\":\"must_fix\",\"sourceExcerpt\":\"運ばれ、太陽光パネルを売るまで帰ってくるなという命令だけを言い渡された\",\"draftExcerpt\":\"运到都内各处的住宅区，只丢下一句「不把太阳能板卖出去就别回来」\",\"revisedExcerpt\":\"运到东京市内的各个住宅区，只丢下一句命令：不卖出太阳能板就别回来\",\"reason\":\"“只丢下一句”在此处受英文式“只+句+引号内容”结构牵引，读来生硬；“都内”保留日语省略，也凸显翻译腔。\",\"suggestion\":\"补出宾语“命令”，并将“都内”改为“东京市内”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"translationese\",\"proposedTranslation\":\"那家公司后来触犯了《特定商业交易法》，被勒令停业，最终倒闭——客观来看，那里简直是地狱。签不到合同，就只发两万日元基本工资，可被指标追着跑的前辈员工全都撒手不管培训。五十名新员工被塞进大巴，运到东京市内的各个住宅区，只丢下一句命令：不卖出太阳能板就别回来。第二天早上的例会上，同期只剩下四十二人；一周后剩三十四人，一个月后只剩十七人。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-bilingual-review\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 31,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00069",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00069\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"二日目の朝礼に参加した同期は四二人にまで減り、一週間後には三四人、一ヵ月後にはたった一七人しか残らなかった\",\"draftExcerpt\":\"第二天参加早会的同期已经减到四十二人，一周后是三十四人，一个月后只剩下十七人\",\"revisedExcerpt\":\"第二天早上的例会上，同期只剩下四十二人；一周后剩三十四人，一个月后只剩十七人\",\"reason\":\"人数递减是原文刻意安排的节奏，初译基本保留，不过后两个数字的并列略显平铺。\",\"suggestion\":\"略微收紧递降的节奏，使人数递减的停顿更利落。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"syntax\",\"proposedTranslation\":\"那家公司后来触犯了《特定商业交易法》，被勒令停业，最终倒闭——客观来看，那里简直是地狱。签不到合同，就只发两万日元基本工资，可被指标追着跑的前辈员工全都撒手不管培训。五十名新员工被塞进大巴，运到东京市内的各个住宅区，只丢下一句命令：不卖出太阳能板就别回来。第二天早上的例会上，同期只剩下四十二人；一周后剩三十四人，一个月后只剩十七人。\",\"applicationStatus\":\"applied\",\"applicationMethod\":\"automatic-review-adoption\"}",
+    "status": "applied",
+    "created_at": "2026-12-18T04:37:04.476Z"
+  },
+  {
+    "finding_id": 1,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00070",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00070\",\"category\":\"style\",\"priority\":\"optional\",\"dimension\":\"deterministic_check\",\"detector\":\"numeric-token-mismatch\",\"confidence\":\"heuristic\",\"reviewStrength\":\"weak\",\"reason\":\"原文与译文中的数字序列不同；这可能是数值遗漏、增添或格式转换，需要结合上下文人工确认。\",\"suggestion\":\"\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:18.997Z"
+  },
+  {
+    "finding_id": 5,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00070",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00070\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"それから彼は似たような 営業会社を転々とし、行く先々でトップ営業に上り詰めていった。\",\"draftExcerpt\":\"此后他在几家性质相近的销售公司之间辗转，每到一处都爬上了销售榜首的位置。\",\"revisedExcerpt\":\"此后他在几家性质类似的销售公司间辗转，每到一处都爬上了销售榜首。\",\"reason\":\"“之间辗转”中“之间”与“辗转”语义重叠；“榜首的位置”也显冗余。\",\"suggestion\":\"改作“在几家性质类似的公司间辗转”“爬上销售榜首”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"redundancy\",\"proposedTranslation\":\"即使以当时的标准衡量，那家公司也只配叫作黑心企业，而鸟井从第一年起就常在公司内部表彰中榜上有名。入职两年便当上了区域组长，第三年更创下了单月销售额的新纪录。公司倒闭，他没能拿到满意的报酬，但这已足够让他确信自己的才能。此后他在几家性质类似的销售公司间辗转，每到一处都爬上了销售榜首。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:33.849Z"
+  },
+  {
+    "finding_id": 2,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00073",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00073\",\"category\":\"style\",\"priority\":\"optional\",\"dimension\":\"deterministic_check\",\"detector\":\"numeric-token-mismatch\",\"confidence\":\"heuristic\",\"reviewStrength\":\"weak\",\"reason\":\"原文与译文中的数字序列不同；这可能是数值遗漏、增添或格式转换，需要结合上下文人工确认。\",\"suggestion\":\"\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:18.997Z"
+  },
+  {
+    "finding_id": 6,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00073",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00073\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"話している内容は平凡なのになぜか契約が取れる営業は、往々にして人に好かれる何かを持ち合わせている。\",\"draftExcerpt\":\"有些销售员讲的内容平平无奇，却不知为何总能签下合同，往往是因为身上带着某种招人喜欢的东西。\",\"revisedExcerpt\":\"往往是因为身上带着某种讨人喜欢的地方。\",\"reason\":\"“招人喜欢的东西”搭配偏口语，与全句书面语域不协调。\",\"suggestion\":\"改为“讨人喜欢的地方”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"第二是——外表讨喜。这与美丑无关，“不知为什么就是让人觉得可信的长相”男女皆有。有些销售员讲的内容平平无奇，却不知为何总能签下合同，往往是因为身上带着某种讨人喜欢的地方。人这种动物，一见面的六秒之内就会决定是否信任对方，所以说这也是重要因素。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:33.849Z"
+  },
+  {
+    "finding_id": 3,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00074",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00074\",\"category\":\"style\",\"priority\":\"optional\",\"dimension\":\"deterministic_check\",\"detector\":\"numeric-token-mismatch\",\"confidence\":\"heuristic\",\"reviewStrength\":\"weak\",\"reason\":\"原文与译文中的数字序列不同；这可能是数值遗漏、增添或格式转换，需要结合上下文人工确认。\",\"suggestion\":\"\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:18.997Z"
+  },
+  {
+    "finding_id": 4,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00076",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00076\",\"category\":\"style\",\"priority\":\"optional\",\"dimension\":\"deterministic_check\",\"detector\":\"numeric-token-mismatch\",\"confidence\":\"heuristic\",\"reviewStrength\":\"weak\",\"reason\":\"原文与译文中的数字序列不同；这可能是数值遗漏、增添或格式转换，需要结合上下文人工确认。\",\"suggestion\":\"\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:18.997Z"
+  },
+  {
+    "finding_id": 7,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00077",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00077\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"スマホを横向きにし、ワイヤレスイヤホンを両耳に突っ込んでいる。\",\"draftExcerpt\":\"他把手机横过来，两只耳朵里都塞着无线耳机。\",\"revisedExcerpt\":\"他横着手机，两只耳朵里都塞着无线耳机。\",\"reason\":\"“把手机横过来”像是动作过程，原文描述的是持握状态。\",\"suggestion\":\"改为“他横着手机”。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"自动售货机旁边有一块吸烟区，只摆着一个立式烟灰缸，一名新员工正坐在那里。他横着手机，两只耳朵里都塞着无线耳机。多半是一边抽烟，一边刷视频或者玩手游吧。销售公司哪家离职率都高，名字他并没有一一记住。\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:33.849Z"
+  },
+  {
+    "finding_id": 8,
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "segment_id": "OEBPS-c1S-xhtml-00084",
+    "category": "style",
+    "priority": "optional",
+    "finding_json": "{\"id\":\"OEBPS-c1S-xhtml-00084\",\"category\":\"style\",\"priority\":\"optional\",\"sourceExcerpt\":\"「勉強熱心ですね。新人のうちはそうでないと」\",\"draftExcerpt\":\"“很好学嘛。还是个新人，就该这样。”\",\"revisedExcerpt\":\"“挺用功的嘛。新人就得这样。”\",\"reason\":\"「勉強熱心」在职场语境里指肯下功夫、用功，译成“很好学”偏指爱学习，“还是个新人”也把原文「新人のうちは」（身为新人的阶段）转成了带点揶揄的让步感，前后语气的衔接略生硬。\",\"suggestion\":\"改为“挺用功的嘛。新人就得这样。”，保留前辈略带俯视的肯定口吻，同时更贴合职场场景。\",\"dimension\":\"chinese_literary_editing\",\"editingAspect\":\"diction\",\"proposedTranslation\":\"“挺用功的嘛。新人就得这样。”\",\"applicationStatus\":\"pending\"}",
+    "status": "pending",
+    "created_at": "2026-12-18T04:36:33.849Z"
+  }
+]

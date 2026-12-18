@@ -1,0 +1,42 @@
+[
+  {
+    "run_id": "c28c2aff-0870-4921-ab7b-31c0a38f776a",
+    "source_revision_id": "5ae6c6d6-48e1-4d50-ac93-672afd329b6e",
+    "prompt_revision_id": "b2098cf7-0ceb-423c-991d-bc004d0ed400",
+    "literary_memory_revision_id": "43d49856-fc64-4d1e-ac1b-a9431bffab57",
+    "status": "completed",
+    "scope_json": "{\"type\":\"ids\",\"ids\":[\"OEBPS-c1S-xhtml-00006\",\"OEBPS-c1S-xhtml-00007\",\"OEBPS-c1S-xhtml-00008\",\"OEBPS-c1S-xhtml-00009\",\"OEBPS-c1S-xhtml-00010\",\"OEBPS-c1S-xhtml-00011\",\"OEBPS-c1S-xhtml-00012\",\"OEBPS-c1S-xhtml-00013\",\"OEBPS-c1S-xhtml-00014\",\"OEBPS-c1S-xhtml-00015\",\"OEBPS-c1S-xhtml-00016\",\"OEBPS-c1S-xhtml-00017\",\"OEBPS-c1S-xhtml-00018\",\"OEBPS-c1S-xhtml-00019\",\"OEBPS-c1S-xhtml-00020\",\"OEBPS-c1S-xhtml-00021\",\"OEBPS-c1S-xhtml-00038\",\"OEBPS-c1S-xhtml-00039\",\"OEBPS-c1S-xhtml-00040\",\"OEBPS-c1S-xhtml-00041\",\"OEBPS-c1S-xhtml-00042\",\"OEBPS-c1S-xhtml-00043\",\"OEBPS-c1S-xhtml-00044\",\"OEBPS-c1S-xhtml-00045\",\"OEBPS-c1S-xhtml-00046\",\"OEBPS-c1S-xhtml-00047\",\"OEBPS-c1S-xhtml-00048\",\"OEBPS-c1S-xhtml-00049\",\"OEBPS-c1S-xhtml-00050\",\"OEBPS-c1S-xhtml-00051\",\"OEBPS-c1S-xhtml-00052\",\"OEBPS-c1S-xhtml-00053\"]}",
+    "run_fingerprint": "5f2b0f510da1fff95a64bcba4c378472e3b9c838f36e536a644217f82b3d941e",
+    "provider": "workbuddy",
+    "model": "auto",
+    "source_lang": "ja",
+    "target_lang": "zh",
+    "translation_mode": "literary",
+    "review_enabled": 1,
+    "parent_run_id": null,
+    "created_at": "2026-12-18T05:03:57.354Z",
+    "started_at": "2026-12-18T05:03:57.359Z",
+    "finished_at": "2026-12-18T05:05:46.265Z",
+    "error": null
+  },
+  {
+    "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+    "source_revision_id": "5ae6c6d6-48e1-4d50-ac93-672afd329b6e",
+    "prompt_revision_id": "b2098cf7-0ceb-423c-991d-bc004d0ed400",
+    "literary_memory_revision_id": "43d49856-fc64-4d1e-ac1b-a9431bffab57",
+    "status": "partial",
+    "scope_json": "{\"type\":\"ids\",\"ids\":[\"OEBPS-c1S-xhtml-00006\",\"OEBPS-c1S-xhtml-00007\",\"OEBPS-c1S-xhtml-00008\",\"OEBPS-c1S-xhtml-00009\",\"OEBPS-c1S-xhtml-00010\",\"OEBPS-c1S-xhtml-00011\",\"OEBPS-c1S-xhtml-00012\",\"OEBPS-c1S-xhtml-00013\",\"OEBPS-c1S-xhtml-00014\",\"OEBPS-c1S-xhtml-00015\",\"OEBPS-c1S-xhtml-00016\",\"OEBPS-c1S-xhtml-00017\",\"OEBPS-c1S-xhtml-00018\",\"OEBPS-c1S-xhtml-00019\",\"OEBPS-c1S-xhtml-00020\",\"OEBPS-c1S-xhtml-00021\",\"OEBPS-c1S-xhtml-00022\",\"OEBPS-c1S-xhtml-00023\",\"OEBPS-c1S-xhtml-00024\",\"OEBPS-c1S-xhtml-00025\",\"OEBPS-c1S-xhtml-00026\",\"OEBPS-c1S-xhtml-00027\",\"OEBPS-c1S-xhtml-00028\",\"OEBPS-c1S-xhtml-00029\",\"OEBPS-c1S-xhtml-00030\",\"OEBPS-c1S-xhtml-00031\",\"OEBPS-c1S-xhtml-00032\",\"OEBPS-c1S-xhtml-00033\",\"OEBPS-c1S-xhtml-00034\",\"OEBPS-c1S-xhtml-00035\",\"OEBPS-c1S-xhtml-00036\",\"OEBPS-c1S-xhtml-00037\",\"OEBPS-c1S-xhtml-00038\",\"OEBPS-c1S-xhtml-00039\",\"OEBPS-c1S-xhtml-00040\",\"OEBPS-c1S-xhtml-00041\",\"OEBPS-c1S-xhtml-00042\",\"OEBPS-c1S-xhtml-00043\",\"OEBPS-c1S-xhtml-00044\",\"OEBPS-c1S-xhtml-00045\",\"OEBPS-c1S-xhtml-00046\",\"OEBPS-c1S-xhtml-00047\",\"OEBPS-c1S-xhtml-00048\",\"OEBPS-c1S-xhtml-00049\",\"OEBPS-c1S-xhtml-00050\",\"OEBPS-c1S-xhtml-00051\",\"OEBPS-c1S-xhtml-00052\",\"OEBPS-c1S-xhtml-00053\",\"OEBPS-c1S-xhtml-00054\",\"OEBPS-c1S-xhtml-00055\",\"OEBPS-c1S-xhtml-00056\",\"OEBPS-c1S-xhtml-00057\",\"OEBPS-c1S-xhtml-00058\",\"OEBPS-c1S-xhtml-00059\",\"OEBPS-c1S-xhtml-00060\",\"OEBPS-c1S-xhtml-00061\",\"OEBPS-c1S-xhtml-00062\",\"OEBPS-c1S-xhtml-00063\",\"OEBPS-c1S-xhtml-00064\",\"OEBPS-c1S-xhtml-00065\",\"OEBPS-c1S-xhtml-00066\",\"OEBPS-c1S-xhtml-00067\",\"OEBPS-c1S-xhtml-00068\",\"OEBPS-c1S-xhtml-00069\",\"OEBPS-c1S-xhtml-00070\",\"OEBPS-c1S-xhtml-00071\",\"OEBPS-c1S-xhtml-00072\",\"OEBPS-c1S-xhtml-00073\",\"OEBPS-c1S-xhtml-00074\",\"OEBPS-c1S-xhtml-00075\",\"OEBPS-c1S-xhtml-00076\",\"OEBPS-c1S-xhtml-00077\",\"OEBPS-c1S-xhtml-00078\",\"OEBPS-c1S-xhtml-00079\",\"OEBPS-c1S-xhtml-00080\",\"OEBPS-c1S-xhtml-00081\",\"OEBPS-c1S-xhtml-00082\",\"OEBPS-c1S-xhtml-00083\",\"OEBPS-c1S-xhtml-00084\",\"OEBPS-c1S-xhtml-00085\"]}",
+    "run_fingerprint": "5f2b0f510da1fff95a64bcba4c378472e3b9c838f36e536a644217f82b3d941e",
+    "provider": "workbuddy",
+    "model": "auto",
+    "source_lang": "ja",
+    "target_lang": "zh",
+    "translation_mode": "literary",
+    "review_enabled": 1,
+    "parent_run_id": null,
+    "created_at": "2026-12-18T04:34:54.080Z",
+    "started_at": "2026-12-18T04:34:54.086Z",
+    "finished_at": "2026-12-18T04:37:27.270Z",
+    "error": "本次运行有 32 个片段未能完成，已生成的译文已保留。这不代表译文质量不合格；请查看“未完成片段详情”了解原因，需要时可只重试这些片段。"
+  }
+]

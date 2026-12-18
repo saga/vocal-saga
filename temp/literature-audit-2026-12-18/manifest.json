@@ -1,0 +1,95 @@
+{
+  "created_at": "2026-12-18T05:16:04.508872+00:00",
+  "project_id": "00bbab58-f5eb-4908-865d-2fbf3344c4af",
+  "run_id": "b4455a89-8dd7-4f69-9088-03e0ac1a5b03",
+  "sqlite_snapshot": "VACUUM INTO from project.sqlite at 2026-12-18T13:15+08:00",
+  "file_count": 17,
+  "total_bytes": 9159591,
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 5340,
+      "sha256": "3340b5d35ccc01283b6262961c28cecd83164dcff3a57cd32edfe660029f662c"
+    },
+    {
+      "path": "logs/error-lines.txt",
+      "bytes": 2900,
+      "sha256": "a4bad59137d3a1ce2b243547e4a96d386111df4f1b465e49f9726d4916cefd3c"
+    },
+    {
+      "path": "logs/run-b4455a89.log",
+      "bytes": 29363,
+      "sha256": "534acb052963dd1c06389c43ff0ed97445bc564abb2314478d7149073d64231c"
+    },
+    {
+      "path": "logs/run-request-ids.txt",
+      "bytes": 19382,
+      "sha256": "3539e389f9abf56dfdd235785e65c96492195001a56dc7a8e39dcb97c4c8d5be"
+    },
+    {
+      "path": "db/project.sqlite",
+      "bytes": 8142848,
+      "sha256": "7f21735915ed1b3a5cb3716318ac54fe6a695ffc205b785dbb8ff6af7a81eac9"
+    },
+    {
+      "path": "db/schema.sql",
+      "bytes": 9522,
+      "sha256": "13e9a031a37897927035793dc6028c5f8aa44a540ee8d4ff735a434ff1f682fb"
+    },
+    {
+      "path": "runs/context_graph_runs.json",
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "path": "runs/failed_segments_detail.json",
+      "bytes": 16758,
+      "sha256": "4782b8c314e41c07e6af61fd03404802b25078b61c00db62d39aeab361797bf9"
+    },
+    {
+      "path": "runs/project_events.json",
+      "bytes": 709291,
+      "sha256": "f919c64fd2d424e06dd31911edc7f8af226f6e32df6c1200b052844371b93945"
+    },
+    {
+      "path": "runs/prompt_revisions.json",
+      "bytes": 32897,
+      "sha256": "d5a0302e37258f8cfd5738f9ce6d94213708e611af11a37e52e74001c04e8700"
+    },
+    {
+      "path": "runs/quality_evaluations.json",
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "path": "runs/review_findings.json",
+      "bytes": 50790,
+      "sha256": "8693a46d47243f5c23dbc88853865746fec3a0eef495881d7602d9d57b69f49f"
+    },
+    {
+      "path": "runs/run_segments.json",
+      "bytes": 29554,
+      "sha256": "1b7e92c6d01f65ba8b1c46bf42b6cd38e83e0555fa9f2832d459888211a79ec0"
+    },
+    {
+      "path": "runs/source_revisions.json",
+      "bytes": 599,
+      "sha256": "0c62e65ff54ac60114d7b48297a13e107ba4305a0997b76cee6b211d1d89b92e"
+    },
+    {
+      "path": "runs/translation_briefs.json",
+      "bytes": 88837,
+      "sha256": "890299a20fd3129b7c8c96932d8b6f7c3cd794f096b07ebd0784f79f036e7d7b"
+    },
+    {
+      "path": "runs/translation_results.json",
+      "bytes": 16834,
+      "sha256": "bede5bb24f663817f5952d19136a01dadc1cffc595d530c89cba0504dd925759"
+    },
+    {
+      "path": "runs/translation_runs.json",
+      "bytes": 4672,
+      "sha256": "03f1ec5d8285ec23542d6aba50746ba49a6dbd625c1d3cd0b71ee3c0c25446ab"
+    }
+  ]
+}
