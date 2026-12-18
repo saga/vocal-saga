@@ -26,7 +26,7 @@ test('a source-grounded literary style must-fix blocks the book quality gate unt
       ],
     });
     ensureTestContextGraph(store, project);
-    const run = store.createRun(project.projectId, { scope: { type: 'all' } });
+    const run = store.createRun(project.projectId, { scope: { type: 'ids', ids: ['p1'] } });
     const draft = '一层雪的帷幕覆盖了窗户。';
     store.saveCandidate(project.projectId, run.runId, 'p1', draft);
     store.saveFinding(project.projectId, run.runId, 'p1', {
