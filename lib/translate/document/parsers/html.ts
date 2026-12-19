@@ -1,4 +1,4 @@
-import type { DocumentSegment, ParsedDocument, SegmentKind } from '../types';
+import type { DocumentImage, DocumentSegment, ParsedDocument, SegmentKind } from '../types';
 import { DEFAULT_MAX_SEGMENT_CHARS, splitLongText } from './text';
 
 /**
@@ -126,6 +126,22 @@ function kindForTag(tag: string): { kind: SegmentKind; level?: number } {
 export interface ParseHtmlOptions {
   maxSegmentChars?: number;
   fileName?: string;
+  /** 收集 <img>/<svg><image> 引用并记录其在片段流中的位置（EPUB 用）。 */
+  collectImages?: boolean;
+  /** 把标签里的 src 解析为容器内实际存在的路径；返回 null 表示忽略。 */
+  resolveImagePath?: (src: string) => string | null;
+}
+
+function parseTagAttributes(raw: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  const re = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(raw)) !== null) {
+    const name = (match[1] ?? '').toLowerCase();
+    if (!name) continue;
+    attrs[name] = decodeEntities(match[2] ?? match[3] ?? '');
+  }
+  return attrs;
 }
 
 export function parseHtmlDocument(
@@ -149,7 +165,10 @@ export function parseHtmlDocument(
   let kind: SegmentKind = 'paragraph';
   let level: number | undefined;
   let skipDepth = 0;
+  let svgDepth = 0;
   let inTitle = false;
+  /** 图片引用；beforeSegmentIndex 是记录时已产出的片段数量。 */
+  const rawImages: Array<{ src: string; alt?: string; beforeSegmentIndex: number }> = [];
   // 标签栈：用于判断"隐式块"（裸文本）该何时结束
   const tagStack: string[] = [];
 
@@ -191,6 +210,7 @@ export function parseHtmlDocument(
     const closeTag = match[1]?.toLowerCase();
     if (closeTag) {
       if (SKIP_TAGS.has(closeTag)) {
+        if (closeTag === 'svg' && svgDepth > 0) svgDepth--;
         skipDepth = Math.max(0, skipDepth - 1);
       } else {
         if (closeTag === 'title') inTitle = false;
@@ -213,7 +233,26 @@ export function parseHtmlDocument(
     }
 
     if (SKIP_TAGS.has(openTag)) {
+      if (openTag === 'svg' && !selfClosing) svgDepth++;
       if (!selfClosing) skipDepth++;
+      continue;
+    }
+    if (options.collectImages && (openTag === 'img' || openTag === 'image')) {
+      const insideSvg = svgDepth > 0;
+      if (openTag === 'img' ? skipDepth === 0 : insideSvg) {
+        const attrs = parseTagAttributes(match[3] ?? '');
+        const src = openTag === 'img'
+          ? (attrs.src || attrs['data-src'] || '')
+          : (attrs['xlink:href'] || attrs.href || attrs.src || '');
+        if (src) {
+          flush();
+          rawImages.push({
+            src: src.trim(),
+            ...(attrs.alt ? { alt: attrs.alt.trim() } : {}),
+            beforeSegmentIndex: index,
+          });
+        }
+      }
       continue;
     }
     if (skipDepth > 0) continue;
@@ -239,12 +278,28 @@ export function parseHtmlDocument(
   }
   flush();
 
-  if (!segments.length) warnings.push('未从 HTML 中提取到可翻译文本');
+  const images: DocumentImage[] = [];
+  if (options.collectImages) {
+    for (const image of rawImages) {
+      const resolved = options.resolveImagePath ? options.resolveImagePath(image.src) : image.src;
+      if (!resolved) continue;
+      images.push({
+        path: resolved,
+        ...(image.alt ? { alt: image.alt } : {}),
+        ...(image.beforeSegmentIndex < segments.length
+          ? { beforeSegmentId: 's' + image.beforeSegmentIndex }
+          : {}),
+      });
+    }
+  }
+
+  if (!segments.length && !images.length) warnings.push('未从 HTML 中提取到可翻译文本');
 
   return {
     format: 'html',
     title: title || (options.fileName ?? '').replace(/\.[^.]+$/, '') || '文档',
     segments,
+    ...(images.length ? { images } : {}),
     meta: {
       charCount: segments.reduce((n, s) => n + s.text.length, 0),
       segmentCount: segments.length,

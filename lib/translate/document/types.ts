@@ -53,15 +53,41 @@ export interface DocumentSegment {
   /** 字幕起止时间码（SRT/VTT），导出双语字幕时用。 */
   start?: string;
   end?: string;
+  /** EPUB spine 章节序号，仅用于阅读分页按章节顺序排序。 */
+  chapterIndex?: number;
+}
+
+/**
+ * 文档中的插图（当前仅 EPUB 解析产出）。
+ *
+ * 图片二进制不放进 ParsedDocument（避免 IndexedDB 会话快照膨胀），
+ * 阅读器用原始 File + JSZip 按 path 现取现转 blob URL。
+ */
+export interface DocumentImage {
+  /** 图片在源容器内的路径（EPUB 为 ZIP 内路径）。 */
+  path: string;
+  alt?: string;
+  /** 所属章节 path（EPUB）。 */
+  chapterPath?: string;
+  /** 所属章节标题（EPUB，纯图片章节分页标题用）。 */
+  chapterTitle?: string;
+  /** 所属章节在 spine 中的顺序。 */
+  chapterIndex?: number;
+  /** 插在该 segment id 之前；缺省表示章节末尾（或纯图片章节）。 */
+  beforeSegmentId?: string;
 }
 
 export interface ParsedDocument {
   format: DocumentFormat;
   title: string;
   segments: DocumentSegment[];
+  /** EPUB 插图列表，按阅读顺序排列；其他格式缺省。 */
+  images?: DocumentImage[];
   meta: {
     charCount: number;
     segmentCount: number;
+    /** PDF 总页数（受解析页数上限约束），用于在阅读器展示无文字页的原页图片。 */
+    pageCount?: number;
     /**
      * 解析过程中的非致命提示，例如
      * "PDF 第 3 页无可提取文字，可能是扫描件"。

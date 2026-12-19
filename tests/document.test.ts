@@ -118,6 +118,24 @@ describe('parseHtmlDocument', () => {
     expect(doc.segments[0]?.text).toBe('正文');
   });
 
+  it('collectImages 收集 img/svg image 并记录片段位置', () => {
+    const html = `<html><body>
+      <p>Before image.</p>
+      <figure><img src="../images/pic.png" alt="A picture"/><figcaption>Caption text.</figcaption></figure>
+      <svg xmlns="http://www.w3.org/2000/svg"><image xlink:href="../images/cover.jpg"/></svg>
+      <p>After image.</p>
+    </body></html>`;
+    const doc = parseHtmlDocument(html, {
+      collectImages: true,
+      resolveImagePath: (src) => (src.startsWith('../') ? 'OEBPS/' + src.slice(3) : null),
+    });
+    expect(doc.segments.map((s) => s.text)).toEqual(['Before image.', 'Caption text.', 'After image.']);
+    expect(doc.images).toEqual([
+      { path: 'OEBPS/images/pic.png', alt: 'A picture', beforeSegmentId: 's1' },
+      { path: 'OEBPS/images/cover.jpg', beforeSegmentId: 's2' },
+    ]);
+  });
+
 
 });
 
