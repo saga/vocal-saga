@@ -69,7 +69,22 @@ function tokenizeClass(el: Element): string[] {
  *   - 后缀:    "post-social-share" endsWith "-social-share"
  *   - 不匹配:  "social-shareholder-list" (前缀 'social-share' 后不是 '-' 或 '_')
  */
+/**
+ * 状态修饰前缀 token（`has-toc` / `with-sidebar` / `no-footer`）只描述容器具备或
+ * 缺少某特性，不是该特性组件本身。若让它们参与前后缀匹配，`has-toc` 会命中
+ * `toc` 噪声模式，把整个正文容器（如 treasure-deck 的 `<section class="slide
+ * has-toc">`）整棵剪掉。带这些前缀的 token 一律不参与 class 模式匹配。
+ */
+const STATE_MODIFIER_PREFIXES = [
+  'has-', 'has_', 'with-', 'with_', 'without-', 'without_', 'no-', 'no_',
+] as const;
+
+function isStateModifierToken(token: string): boolean {
+  return STATE_MODIFIER_PREFIXES.some((prefix) => token.startsWith(prefix));
+}
+
 function matchesSkipClass(token: string, pattern: string): boolean {
+  if (isStateModifierToken(token)) return false;
   return (
     token === pattern ||
     token.startsWith(pattern + '-') ||

@@ -2944,3 +2944,42 @@ describe('extractBlocks - Mintlify heading anchors leak a ZWSP (regression)', ()
     }
   });
 });
+
+describe('state modifier class tokens', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('does not treat state modifier tokens (has-toc / has-sidebar) as noise classes', () => {
+    // treasure-deck 幻灯片：<section class="slide layout-columns has-toc active">。
+    // has-toc 表示“该页带目录”，不是目录容器本身；此前被后缀规则误判为 toc 噪声，
+    // 整页 0 块。has-sidebar 同理，只是布局状态声明。
+    for (const cls of ['has-toc', 'with-sidebar', 'no-sidebar']) {
+      const el = document.createElement('div');
+      el.className = cls;
+      el.textContent = 'Container content.';
+      expect(shouldSkipByClass(el)).toBe(false);
+    }
+    const toc = document.createElement('div');
+    toc.className = 'toc';
+    expect(shouldSkipByClass(toc)).toBe(true);
+  });
+
+  it('extracts slide content inside a has-toc container', () => {
+    setupHTML(`
+      <section class="slide layout-columns has-toc active">
+        <header><h1>Slide title</h1></header>
+        <ul>
+          <li>First bullet with enough text to translate.</li>
+        </ul>
+        <p>Body paragraph inside the slide container.</p>
+      </section>
+    `);
+    const blocks = extractBlocks(document);
+    expect(blocks.map((b) => b.text)).toEqual([
+      'Slide title',
+      'First bullet with enough text to translate.',
+      'Body paragraph inside the slide container.',
+    ]);
+  });
+});

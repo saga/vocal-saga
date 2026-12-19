@@ -7,6 +7,7 @@ import {
   markGlobalNoise,
 } from '../lib/translate/contentHelper';
 import { matchSiteRule } from '../lib/translate/rules';
+import { buildNodeMap } from '../lib/translate/blockExtractor';
 import { parseHTML } from 'linkedom';
 
 function setupHTML(html: string): Document {
@@ -893,4 +894,84 @@ describe('markGlobalNoise: share/social widget detection', () => {
     expect(blocks.length).toBeGreaterThan(4);
   });
 
+});
+
+describe('prepareDocument slide deck extraction', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('extracts only the active slide from a has-toc slide deck and maps blocks to DOM', () => {
+    document.body.innerHTML = `
+      <div class="deck">
+        <section class="slide layout-columns has-toc active" style="visibility: visible">
+          <nav class="slide-toc"><a href="#slide-2">Contents link list</a></nav>
+          <div class="slide-body">
+            <header><h1>Active slide title</h1></header>
+            <p>The visible slide paragraph that should be translated.</p>
+          </div>
+          <aside class="notes" hidden><p>Speaker notes should not be translated.</p></aside>
+        </section>
+        <section class="slide layout-columns has-toc" style="visibility: hidden">
+          <div class="slide-body">
+            <h1>Hidden next slide</h1>
+            <p>Hidden next slide paragraph should not be translated.</p>
+          </div>
+        </section>
+      </div>
+    `;
+
+    const { blocks, fullText } = prepareDocument(
+      document,
+      'https://xerial.org/slides/2026-12-17-ddia2-in-30min/',
+    );
+
+    expect(fullText).toContain('Active slide title');
+    expect(fullText).toContain('visible slide paragraph');
+    expect(fullText).not.toContain('Contents link list');
+    expect(fullText).not.toContain('Speaker notes');
+    expect(fullText).not.toContain('Hidden next slide');
+    expect(buildNodeMap(blocks, document).size).toBe(blocks.length);
+  });
+
+  it('accepts a prose root even when most of its text sits in skipped code blocks', () => {
+    // 代码密集页面：<pre> 文本被 walker 按规则跳过，不应因此把根候选判成“抽取稀疏”。
+    const code = 'const value = computeSomething(42);\n'.repeat(400);
+    document.body.innerHTML = `
+      <main>
+        <h1>Documentation Title</h1>
+        <p>This documentation page explains how the configuration loader works in practice.</p>
+        <pre><code>${code}</code></pre>
+      </main>
+    `;
+
+    const { blocks, fullText } = prepareDocument(document, 'https://example.com/docs');
+
+    expect(fullText).toContain('Documentation Title');
+    expect(fullText).toContain('configuration loader works in practice');
+    expect(fullText).not.toContain('computeSomething');
+    expect(buildNodeMap(blocks, document).size).toBe(blocks.length);
+  });
+});
+
+describe('extractFromDataIsland non-prose filtering', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('ignores chart config JSON whose long strings are CSS values', () => {
+    // treasure-deck 幻灯片把 ECharts 配置放在 <script type="application/json"> 里，
+    // color-mix(...) 这类 CSS 值不是正文，不能抽成无法回填 DOM 的 data-island 块。
+    document.body.innerHTML = `
+      <div id="__next"></div>
+      <script type="application/json">
+        ${JSON.stringify({
+          itemStyle: { color: 'color-mix(in srgb, var(--deck-fg) 18%, var(--deck-bg))' },
+          series: [{ name: '原著から日本語版の発売まで', type: 'bar', data: [28, 9] }],
+        })}
+      </script>
+    `;
+
+    expect(extractFromDataIsland(document)).toEqual([]);
+  });
 });

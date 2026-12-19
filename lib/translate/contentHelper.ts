@@ -334,6 +334,32 @@ function hasMultipleContentRegions(main: Element): boolean {
     regionTextLength / mainTextLength >= 0.35;
 }
 
+/**
+ * 永远不产出翻译块的子树：代码 / 表格 / 脚本 / 媒体 / 隐藏内容。
+ * 评估根候选覆盖率时若把它们计入分母，代码密集页面（文档站、幻灯片）会因为
+ * walker 按规则跳过这些子树而被误判为「抽取稀疏」，进而拒绝真正的正文根。
+ */
+const NON_TRANSLATABLE_TEXT_SELECTOR = [
+  'script', 'style', 'noscript', 'template',
+  'pre', 'code', 'kbd', 'samp', 'var', 'tt',
+  'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'caption',
+  'svg', 'math', 'canvas', 'iframe', 'video', 'audio', 'object', 'embed',
+  '[hidden]', '[aria-hidden="true"]',
+].join(',');
+
+/** 估算根节点里「可被翻译」的文本长度（剔除不可翻译子树）。 */
+function measureTranslatableTextLength(root: Element): number {
+  try {
+    const clone = root.cloneNode(true) as Element;
+    for (const el of Array.from(clone.querySelectorAll(NON_TRANSLATABLE_TEXT_SELECTOR))) {
+      el.remove();
+    }
+    return (clone.textContent || '').trim().length;
+  } catch {
+    return (root.textContent || '').trim().length;
+  }
+}
+
 function findArticleRoot(
   doc: Document,
   pageUrl: string,
@@ -396,7 +422,8 @@ function findArticleRoot(
 
     const extractedLength = probeBlocks.reduce((sum, block) => sum + block.text.length, 0);
     const rootTextLength = (probeRoot.textContent || '').trim().length;
-    const coverage = rootTextLength > 0 ? extractedLength / rootTextLength : 0;
+    const translatableTextLength = measureTranslatableTextLength(probeRoot);
+    const coverage = translatableTextLength > 0 ? extractedLength / translatableTextLength : 0;
     // extractBlocks 从 root 的子节点开始遍历，因此额外检查候选自身及其祖先是否处于
     // 编辑器、hidden 或 aria-hidden 容器；否则被屏蔽的候选根可能因“root 不访问自身”而漏过。
     const blockedAncestor = !!candidateRoot.closest(
@@ -405,7 +432,7 @@ function findArticleRoot(
     const clearlyIncomplete =
       blockedAncestor ||
       probeBlocks.length === 0 ||
-      (rootTextLength >= 600 && (extractedLength < 120 || coverage < 0.08));
+      (translatableTextLength >= 600 && (extractedLength < 120 || coverage < 0.08));
     const strategy = candidate.strategy + (expanded.expanded ? '-header-expand' : '');
 
     console.log(
@@ -458,6 +485,23 @@ const DATA_ISLAND_SKIP_FIELDS =
 /** 短于此长度的字符串不算正文（过滤标题、面包屑、按钮文案）。 */
 const DATA_ISLAND_MIN_TEXT_LEN = 50;
 
+/**
+ * 明显不是自然语言的字符串：CSS 值、URL、代码片段。
+ * 任意 `application/json` 脚本（图表配置、分析埋点、主题 token）也可能带长字符串，
+ * 例如 ECharts 配置里的 `color-mix(in srgb, var(--deck-fg) 18%, var(--deck-bg))`，
+ * 不能把它当正文抽出来（这种块没有 DOM 节点，也无法回填）。
+ */
+const DATA_ISLAND_NON_PROSE_PATTERNS: readonly RegExp[] = [
+  /^(?:https?:\/\/|data:|mailto:|tel:|\/\/)/i,
+  /\bvar\(--/,
+  /^(?:color-mix|rgba?|hsla?|hwb|oklch|oklab|lab|lch|color|url|calc|min|max|clamp|linear-gradient|radial-gradient|conic-gradient|translate[xyz]?|scale[xyz]?|rotate|skew[xy]?|matrix(?:3d)?|cubic-bezier|steps)\(/i,
+  /^(?:function|const|let|var|return|import|export|class)\b/,
+];
+
+function isNonProseDataIslandString(text: string): boolean {
+  return DATA_ISLAND_NON_PROSE_PATTERNS.some((pattern) => pattern.test(text));
+}
+
 /** DataIsland 块类型：保留结构信息, 让 chunk builder 优化分块 */
 interface DataIslandBlock {
   text: string;
@@ -486,6 +530,7 @@ function walkDataIsland(
     if (seen.has(trimmed)) return;
 
     if (fieldName && DATA_ISLAND_SKIP_FIELDS.test(fieldName)) return;
+    if (isNonProseDataIslandString(trimmed)) return;
 
     const isPriority = fieldName && DATA_ISLAND_PRIORITY_FIELDS.test(fieldName);
     if (!isPriority && trimmed.length < DATA_ISLAND_MIN_TEXT_LEN) return;
