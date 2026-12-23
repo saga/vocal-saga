@@ -776,6 +776,8 @@ async function runTranslationPipeline(
       '.fanyi-translation {',
       '  display: block;',
       '  margin: 0.2em 0 0.4em 0;',
+      // 保留模型译文中的换行/空行（HN 列表项、论坛多段评论），不糊成一整段
+      '  white-space: pre-line;',
       // 说明：早期版本使用 `border-left: 3px solid currentColor` 作为视觉分隔，
       // 但 currentColor 在绝大多数页面解析为黑色，导致中文译文段前出现明显的竖黑条，
       // 视觉上像原文被"涂改"。移除该 border，保留 padding 维持缩进感。

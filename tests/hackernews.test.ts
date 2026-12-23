@@ -48,6 +48,22 @@ describe('Hacker News extraction', () => {
     expect(blocks[0]!.text).toContain('Second paragraph of the same block.');
   });
 
+  it('preserves <br> line breaks and paragraph breaks inside HN comments', () => {
+    document.body.innerHTML = `
+      <table>
+        <tr><td>
+          <div class="comment"><div class="commtext c00">Intro paragraph with enough text to translate.<p>Second paragraph first line<br>second line of the same paragraph<br><br>third line after blank break.</p></div></div>
+        </td></tr>
+      </table>
+    `;
+
+    const blocks = extractBlocks(document, HN_URL);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]!.text).toBe(
+      'Intro paragraph with enough text to translate.\n\nSecond paragraph first line\nsecond line of the same paragraph\n\nthird line after blank break.',
+    );
+  });
+
   it('reconciles client block snapshot for marked HN HTML', () => {
     const { document: doc } = parseHTML(`
       <div class="toptext" data-fanyi-block-id="b1">First paragraph.<p>Second paragraph.</p></div>

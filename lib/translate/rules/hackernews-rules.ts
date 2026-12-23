@@ -62,5 +62,5 @@ export const hackernewsRule: SiteRule = {
   // （div[style="margin-top:2px…"] / 顶栏 <td>）会被判为有效块抓出来翻译。
   excludeFromTextSelectors: ['.comhead', '.pagetop', '.reply'],
   promptInstructions:
-    'This is Hacker News. Keep navigation terms, voting-related vocabulary, YC-specific terminology, and code snippets untranslated. Comment threads are the primary content: translate them faithfully and preserve the conversational tone.',
+    'This is Hacker News. Keep navigation terms, voting-related vocabulary, YC-specific terminology, and code snippets untranslated. Comment threads are the primary content: translate them faithfully and preserve the conversational tone. Preserve paragraph breaks and line breaks between list-like lines from the source text (keep newline characters in translated_text).',
 };

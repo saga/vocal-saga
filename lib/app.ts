@@ -12,7 +12,9 @@ export const TRANSLATION_CSS = [
   // 兜底：旧版本注入的 `border-left: 3px solid currentColor` 在多数页面解析为黑色，
   // 表现为中文译文段前的竖黑条。强制覆盖，确保历史缓存也被修正。
   'border-left:0!important;border-left-width:0!important;max-width:100%!important;',
-  'box-sizing:border-box!important;order:1!important;margin-top:.3em!important}',
+  'box-sizing:border-box!important;order:1!important;margin-top:.3em!important;',
+  // 保留模型译文中的换行/空行（HN 列表项、论坛多段评论），不糊成一整段
+  'white-space:pre-line!important}',
   // 媒体元素兜底约束：原站 CSS 缺失/被拦截时（典型：内容哈希 CSS 404 后
   // Chrome ORB 拦掉整张样式表），`width:100%` 类的布局类全部失效，图片会
   // 按原始像素宽度（2560px）渲染，撑出横向滚动条。这里兜底压回容器内。

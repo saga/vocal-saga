@@ -163,6 +163,12 @@ function collectTextExcluding(
     const childEl = child as Element;
     if (matchesAnySelector(childEl, selectors)) continue;
     const childTag = childEl.tagName.toLowerCase();
+    // <br> 是显式换行（HN 评论里常以 <p> 分段 + <br> 分行），textContent 不含它，
+    // 不补 '\n' 会把多行/列表合并成一句话。
+    if (childTag === 'br') {
+      out.push('\n');
+      continue;
+    }
     if (
       out.length > 0 &&
       (DIRECT_SET.has(childTag) || isParagraphLikeElement(childEl, pageUrl))
@@ -192,7 +198,8 @@ function getBlockText(
   if (!selectors) return normalizeBlockText(el.textContent ?? '');
   const parts: string[] = [];
   collectTextExcluding(el, selectors, parts, pageUrl);
-  return normalizeBlockText(parts.join(''));
+  // <br><br> 与 <p> 边界相邻时可能叠出 3+ 个换行，收敛为空行段落间距。
+  return normalizeBlockText(parts.join('')).replace(/\n{3,}/g, '\n\n');
 }
 
 /** 缓存 isValidText 结果（文本按站点规则剔除装饰后计算） */
