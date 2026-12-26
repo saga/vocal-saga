@@ -214,6 +214,7 @@ async function queryWorkbuddyRaw(
   timeoutMs = REQUEST_TIMEOUT_MS,
   onSessionId?: (sessionId: string) => void,
   contextWindow?: number,
+  signal?: AbortSignal,
 ): Promise<{ text: string; structuredOutput: unknown; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention; providerReportedModels: string[] }> {
   const startedAt = Date.now();
   const cacheRetention = resolveEnvCacheRetention(options.env);
@@ -221,23 +222,36 @@ async function queryWorkbuddyRaw(
   let contextWorkspace: { cwd: string; cleanup: () => void } | undefined;
   let query: (AsyncIterable<unknown> & { interrupt?: () => unknown }) | undefined;
   let timedOut = false;
+  let aborted = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
-  let rejectTimeout!: (error: Error) => void;
-  const timeoutPromise = new Promise<never>((_resolve, reject) => { rejectTimeout = reject; });
+  let rejectExternal!: (error: Error) => void;
+  // 与模型流式消费竞速的外部拒绝 Promise：超时或外部 AbortSignal 触发时都立即结束宿主等待。
+  const timeoutPromise = new Promise<never>((_resolve, reject) => { rejectExternal = reject; });
   const requestInterrupt = (): void => {
     if (!query) return;
-    try { Promise.resolve(query.interrupt?.()).catch(() => {}); } catch { /* timeout remains authoritative */ }
+    try { Promise.resolve(query.interrupt?.()).catch(() => {}); } catch { /* 外部截止时间/取消始终生效 */ }
   };
   const timeoutError = () => new Error('Workbuddy 调用超时（' + (timeoutMs / 1000).toFixed(0) + 's 内未返回）');
+  const abortError = () => new Error('模型调用已取消（任务被取消或客户端已断开）');
+  const onAbort = (): void => {
+    if (aborted || timedOut) return;
+    aborted = true;
+    requestInterrupt();
+    rejectExternal(abortError());
+  };
   timer = setTimeout(() => {
     timedOut = true;
     logWarn('agent', '一次性调用超时 · ' + (timeoutMs / 1000).toFixed(0) + 's · request=' + String(_requestId).slice(0, 40)
       + ' · 上限可用 LOCAL_AGENT_TIMEOUT_MS（普通调用）/ LOCAL_AGENT_REVIEW_TIMEOUT_MS（审校）/ LOCAL_AGENT_ANALYSIS_TIMEOUT_MS（全书预处理）调整');
     requestInterrupt();
-    rejectTimeout(timeoutError());
+    rejectExternal(timeoutError());
   }, timeoutMs);
   timer.unref?.();
+  if (signal) {
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  }
 
   let text = '';
   let structuredOutput: unknown;
@@ -284,7 +298,7 @@ async function queryWorkbuddyRaw(
     queryCreateStartedAt = Date.now();
     query = sdk.query({ prompt, options: effectiveOptions });
     queryCreatedAt = Date.now();
-    if (timedOut) requestInterrupt();
+    if (timedOut || aborted) requestInterrupt();
 
     iterator = query[Symbol.asyncIterator]();
     const consume = (async () => {
@@ -326,7 +340,7 @@ async function queryWorkbuddyRaw(
         }
       } finally {
         // 超时之后停止本地消费；迟到的消息不得再改动宿主 Run。
-        if (timedOut && iterator?.return) {
+        if ((timedOut || aborted) && iterator?.return) {
           void Promise.resolve(iterator.return()).catch(() => {});
         }
       }
@@ -343,9 +357,11 @@ async function queryWorkbuddyRaw(
 
     await Promise.race([consume, timeoutPromise]);
     if (timedOut) throw timeoutError();
+    if (aborted) throw abortError();
     return { text: text.trim(), structuredOutput, usage, cacheRetention, providerReportedModels, ...(sessionId ? { sessionId } : {}) };
   } catch (error) {
     if (timedOut) throw timeoutError();
+    if (aborted) throw abortError();
     if (query) {
       requestInterrupt();
       if (iterator?.return) void Promise.resolve(iterator.return()).catch(() => {});
@@ -354,6 +370,7 @@ async function queryWorkbuddyRaw(
     // 一个 SDK query 都没建起来时，配置或入参校验错误也要保持可读。
     throw error;
   } finally {
+    signal?.removeEventListener('abort', onAbort);
     if (timer) clearTimeout(timer);
     if (heartbeat) clearInterval(heartbeat);
     contextWorkspace?.cleanup();
@@ -420,12 +437,12 @@ export async function runWorkbuddy(
   prompt: string,
   systemPrompt: string,
   requestId = 'unknown',
-  _sessionScope?: string,
   taskProfile?: CodeBuddyTaskProfile,
+  signal?: AbortSignal,
 ): Promise<{ text: string; usage: TurnUsage | null; providerReportedModels: string[] }> {
   const result = await queryWorkbuddyRaw(
     agent, prompt, systemPrompt, buildWorkbuddyOptions(agent, undefined, taskProfile), requestId,
-    REQUEST_TIMEOUT_MS, undefined, taskProfile?.contextWindow,
+    REQUEST_TIMEOUT_MS, undefined, taskProfile?.contextWindow, signal,
   );
   if (!result.text) throw new Error('Workbuddy 已结束，但没有返回译文');
   return { text: result.text, usage: result.usage, providerReportedModels: result.providerReportedModels };
@@ -464,13 +481,13 @@ export async function runWorkbuddyStructured(
   systemPrompt: string,
   schema: Record<string, unknown>,
   requestId = 'unknown',
-  _sessionScope?: string,
   taskProfile?: CodeBuddyTaskProfile,
   options: {
     timeoutMs?: number;
     sessionId?: string;
     persistSession?: boolean;
     onSessionId?: (sessionId: string) => void;
+    signal?: AbortSignal;
   } = {},
 ): Promise<{ parsed: Record<string, any> | any[]; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention; providerReportedModels: string[] }> {
   let result: { text: string; structuredOutput: unknown; usage: TurnUsage | null; sessionId?: string; cacheRetention: CodeBuddyPromptCacheRetention; providerReportedModels: string[] };
@@ -481,7 +498,7 @@ export async function runWorkbuddyStructured(
   result = await queryWorkbuddyRaw(
     agent, prompt, systemPrompt,
     buildWorkbuddyOptions(agent, schema, taskProfile, options),
-    requestId, timeoutMs, options.onSessionId, taskProfile?.contextWindow,
+    requestId, timeoutMs, options.onSessionId, taskProfile?.contextWindow, options.signal,
   );
   const context = 'request=' + String(requestId).slice(0, 40);
   const structured = unwrapStructuredOutputForCodeBuddy(result.structuredOutput, schema, context);
@@ -507,11 +524,10 @@ export async function runWorkbuddyJson(
   systemPrompt: string,
   schema: Record<string, unknown>,
   requestId = 'unknown',
-  _sessionScope?: string,
   taskProfile?: CodeBuddyTaskProfile,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<{ parsed: Record<string, any>; usage: TurnUsage | null; providerReportedModels: string[] }> {
-  const result = await runWorkbuddyStructured(agent, prompt, systemPrompt, schema, requestId, _sessionScope, taskProfile, options);
+  const result = await runWorkbuddyStructured(agent, prompt, systemPrompt, schema, requestId, taskProfile, options);
   if (!result.parsed || typeof result.parsed !== 'object' || Array.isArray(result.parsed)) {
     throw new Error('Workbuddy 返回内容不是预期 JSON 对象');
   }

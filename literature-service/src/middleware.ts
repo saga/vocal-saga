@@ -85,6 +85,23 @@ export function addCors(req: Request, res: Response): boolean {
   return true;
 }
 
+/**
+ * 为长任务 HTTP 请求构造「客户端提前断开」的中断信号。
+ * 注意必须监听 res 的 close 并用 res.writableEnded 排除正常响应结束：
+ * Node 18+ 中请求体消费完后 req 也会触发 close，直接监听 req.on('close') 会在刚调模型时就误触发取消。
+ */
+export function createDisconnectAbortSignal(res: Response): { signal: AbortSignal; dispose: () => void } {
+  const controller = new AbortController();
+  const onClose = (): void => {
+    if (!res.writableEnded && !controller.signal.aborted) controller.abort();
+  };
+  res.on('close', onClose);
+  return {
+    signal: controller.signal,
+    dispose: () => { res.removeListener('close', onClose); },
+  };
+}
+
 /** 从 Host 头取出主机名：去端口、去 IPv6 方括号、转小写。 */
 export function requestHostname(req: Request): string {
   const hostHeader = String(req.headers.host || '').trim().toLowerCase();

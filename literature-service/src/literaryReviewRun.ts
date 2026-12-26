@@ -15,6 +15,7 @@ import { buildLiteraryReviewSchema, REVIEW_FOCUS_CATEGORIES } from './literarySc
 import {
   isChineseLiteraryFindingGrounded,
   isLiteraryReviewFindingGrounded,
+  normalizeEvidenceText,
   validateSegments,
 } from './literaryShared.ts';
 import { buildChineseLiteraryEditingPrompt, buildLiteraryReviewPrompt } from './literaryPrompts.ts';
@@ -42,7 +43,7 @@ type PreparedReview = {
  * @param sessionScope 可选会话范围。
  * @returns 审校结果（translations、reviewedIds、missingIds、findings、usage 等）。
  */
-export async function runLiteraryReview(body: any, requestId: string, sessionScope?: string) {
+export async function runLiteraryReview(body: any, requestId: string, sessionScope?: string, signal?: AbortSignal) {
   const prepared = prepareReviewInputs(body);
   const { segments, reviewFocus, styleReviewScope, chineseMonolingualEdit, translationBrief } = prepared;
   const { systemPrompt, prompt, contextChars } = chineseMonolingualEdit
@@ -65,7 +66,7 @@ export async function runLiteraryReview(body: any, requestId: string, sessionSco
   const modelRun = await runAgentJson(
     agent, prompt, systemPrompt, reviewSchema, requestId, sessionScope,
     reviewProfile,
-    { timeoutMs: getReviewTimeoutMs(reviewTask) },
+    { timeoutMs: getReviewTimeoutMs(reviewTask), signal },
   );
   const parsed = modelRun.result;
   // 审校调用的耗时/轮次/模型必须进日志：它现在占整个 run 的 80%+，
@@ -229,6 +230,8 @@ export function collectReviewResults(
  * 替换/删除型修复：原问题摘录已不再出现在修订译文中。
  * 插入型修复（例如补前引号、补标点）：必须额外提供 revisedExcerpt，
  * 它应逐字出现在修订译文中，并包含原 draftExcerpt 及新增的修订内容。
+ * 漏译修复（draftExcerpt 为空，因为缺陷就是「初译没译出来」）：初译不存在可摘的缺陷原文，
+ * 改为要求 sourceExcerpt 在原文可定位（外层校验）且 revisedExcerpt 逐字出现在修订译文中。
  * 仅仅改变了整段译文、或只提供一句建议，不足以关闭 must-fix。
  */
 function isMustFixRepairGrounded(
@@ -238,9 +241,14 @@ function isMustFixRepairGrounded(
   revisedExcerpt: string,
 ): boolean {
   const before = typeof draftExcerpt === 'string' ? draftExcerpt.trim() : '';
-  if (!before || candidateText.trim() === originalDraft.trim() || !originalDraft.includes(before)) return false;
-  if (!candidateText.includes(before)) return true;
   const after = typeof revisedExcerpt === 'string' ? revisedExcerpt.trim() : '';
+  if (candidateText.trim() === originalDraft.trim()) return false;
+  if (!before) {
+    // 漏译补齐：draftExcerpt 为空，必须以非空补入引文 revisedExcerpt 作为落地证据。
+    return after.length >= 2 && candidateText.includes(after);
+  }
+  if (!originalDraft.includes(before)) return false;
+  if (!candidateText.includes(before)) return true;
   return after.length > before.length && after !== before &&
     after.includes(before) && candidateText.includes(after);
 }
@@ -273,9 +281,14 @@ function collectSegmentFindings(input: {
       typeof item.draftExcerpt === 'string' ? item.draftExcerpt.trim().slice(0, 240) : '';
     if (chineseMonolingualEdit && candidateText === original.draft) continue;
     // 单语发现只能锚定在编辑当时看到的那份确切中文草稿上。
+    // 双语漏译（omission）天然没有 draftExcerpt：允许 draftExcerpt 为空，
+    // 但 sourceExcerpt 必须能在原文逐字定位（规范化后 >=2 字符）。
+    const omissionSourceQuote = normalizeEvidenceText(sourceExcerpt);
+    const isOmissionGrounded = !draftExcerpt && omissionSourceQuote.length >= 2 &&
+      normalizeEvidenceText(original.source).includes(omissionSourceQuote);
     if (chineseMonolingualEdit
       ? !isChineseLiteraryFindingGrounded(original.draft, targetExcerpt)
-      : !isLiteraryReviewFindingGrounded(original.source, original.draft, sourceExcerpt, draftExcerpt)) continue;
+      : !(draftExcerpt ? isLiteraryReviewFindingGrounded(original.source, original.draft, sourceExcerpt, draftExcerpt) : isOmissionGrounded)) continue;
     // Voice-only review is advisory. Expression/full/combined reviews may raise a
     // style issue to must_fix only when the reviewer explicitly identifies a concrete
     // defect; the quoted excerpt must then be repaired in the returned translation.
@@ -302,9 +315,11 @@ function collectSegmentFindings(input: {
         ...({
           applicationStatus: mustFixResolved ? 'applied' as const : 'pending' as const,
           ...(mustFixResolved ? {
-            applicationMethod: candidateText.includes(draftExcerpt)
-              ? 'automatic-bilingual-review-insertion-evidence'
-              : 'automatic-bilingual-review',
+            applicationMethod: !draftExcerpt
+              ? 'automatic-bilingual-review-omission-evidence'
+              : candidateText.includes(draftExcerpt)
+                ? 'automatic-bilingual-review-insertion-evidence'
+                : 'automatic-bilingual-review',
           } : {}),
         }),
       } : item.category === 'style' ? {} : {

@@ -37,9 +37,13 @@ import {
 import { CONTEXT_GRAPH_ANALYSIS_VERSION, ensureSchema } from './contextGraphSchema.ts';
 import { graphAnalysisPrompt } from './contextGraphPrompts.ts';
 import { sourceLanguageMatches } from './languageMatch.ts';
+import { isOwnedByOtherLiveProcess, OWNER_HEARTBEAT_INTERVAL_MS } from './runProcessOwnership.ts';
 
 // 记录确切的在跑 run；项目级布尔值分不清是过期 run 还是另一个源文版本的 run。
 export const activeAnalyses = new Map<string, string>();
+
+/** 本进程内正在执行的预处理 runId → AbortController：供取消接口立即中断在飞模型调用。 */
+export const analysisAbortControllers = new Map<string, AbortController>();
 
 /**
  * 协调数据库中残留的陈旧预处理运行记录。
@@ -51,10 +55,15 @@ export function reconcileOrphanedContextGraphRun(projectId: string, db: Database
   db.exec('BEGIN IMMEDIATE');
   try {
     const row = db.prepare(
-      "SELECT status FROM context_graph_runs WHERE run_id = ? AND status IN ('queued','running')"
-    ).get(runId) as { status?: string } | undefined;
+      "SELECT status, owner_pid, heartbeat_at FROM context_graph_runs WHERE run_id = ? AND status IN ('queued','running')"
+    ).get(runId) as { status?: string; owner_pid?: number | null; heartbeat_at?: string | null } | undefined;
     if (!row) {
       db.exec('COMMIT');
+      return;
+    }
+    // 跨进程保护：另一个仍存活进程持有的预处理不是孤儿，绝不能因本进程 activeAnalyses 没记录就判失败。
+    if (isOwnedByOtherLiveProcess(row.owner_pid, row.heartbeat_at)) {
+      db.exec('ROLLBACK');
       return;
     }
 
@@ -95,7 +104,7 @@ export function reconcileOrphanedContextGraphRun(projectId: string, db: Database
  * 模型只负责提出候选；只有引用指向本次样本且 quote 能在对应 source segment 中验证时，
  * 节点、关系或章节摘要才可能持久化。phase/progress 与终态事件供 UI 恢复进度和定位失败。
  */
-async function runAnalysis(projectId: string, runId: string): Promise<void> {
+async function runAnalysis(projectId: string, runId: string, signal?: AbortSignal): Promise<void> {
   const store = getDocumentProjectStore();
   const prepared = await prepareAnalysisInputs(store, projectId, runId);
   const {
@@ -146,17 +155,17 @@ async function runAnalysis(projectId: string, runId: string): Promise<void> {
   if (strategy === 'B') {
     const staged = await runStagedWorkflow({
       store, db, revisionId, projectId, runId, prompt, initialProgress, agent, taskProfile,
-      sampleIds, samples, modelAnalysisStartedAt, workflowSessionId,
+      sampleIds, samples, modelAnalysisStartedAt, workflowSessionId, signal,
     });
     data = staged.data;
     workflowSessionId = staged.workflowSessionId;
   } else {
-    data = await runSingleShotAnalysis({ db, projectId, revisionId, runId, prompt, agent, taskProfile, modelAnalysisStartedAt });
+    data = await runSingleShotAnalysis({ db, projectId, revisionId, runId, prompt, agent, taskProfile, modelAnalysisStartedAt, signal });
   }
 
   const style = await completeStyleGuide({
     db, projectId, revisionId, runId, prompt, data, strategy, agent, taskProfile,
-    modelAnalysisStartedAt, sampleIds, samples, workflowSessionId: workflowSessionId || undefined,
+    modelAnalysisStartedAt, sampleIds, samples, workflowSessionId: workflowSessionId || undefined, signal,
   });
 
   persistAnalysisGraph({
@@ -197,9 +206,11 @@ export function startContextGraphAnalysis(
   if (!segmentCount) throw Object.assign(new Error('当前来源版本没有可分析的文档片段。'), { status: 409 });
   assertNoActiveTranslation(projectId, db, options.ignoreQueuedRunId);
   const existing = db.prepare(
-    "SELECT run_id FROM context_graph_runs WHERE source_revision_id = ? AND status IN ('queued','running') ORDER BY started_at DESC, rowid DESC LIMIT 1"
-  ).get(revisionId) as { run_id?: string } | undefined;
-  if (existing?.run_id && activeAnalyses.get(projectId) === existing.run_id) {
+    "SELECT run_id, owner_pid, heartbeat_at FROM context_graph_runs WHERE source_revision_id = ? AND status IN ('queued','running') ORDER BY started_at DESC, rowid DESC LIMIT 1"
+  ).get(revisionId) as { run_id?: string; owner_pid?: number | null; heartbeat_at?: string | null } | undefined;
+  if (existing?.run_id && (activeAnalyses.get(projectId) === existing.run_id ||
+      isOwnedByOtherLiveProcess(existing.owner_pid, existing.heartbeat_at))) {
+    // 本进程或其他仍存活本机进程正在执行该来源版本的分析：直接返回已运行，绝不抢占重开。
     return { accepted: true, alreadyRunning: true, runId: existing.run_id };
   }
   if (existing?.run_id) {
@@ -267,9 +278,10 @@ export function startContextGraphAnalysis(
     completedStages: [],
     stageResults: [],
   };
+  const startedAtIso = new Date().toISOString();
   db.prepare(
-    'INSERT INTO context_graph_runs(run_id, source_revision_id, status, phase, progress_json, started_at) VALUES (?, ?, \'queued\', \'queued\', ?, ?)'
-  ).run(runId, revisionId, JSON.stringify(initialRunProgress), new Date().toISOString());
+    'INSERT INTO context_graph_runs(run_id, source_revision_id, status, phase, progress_json, started_at, owner_pid, heartbeat_at) VALUES (?, ?, \'queued\', \'queued\', ?, ?, ?, ?)'
+  ).run(runId, revisionId, JSON.stringify(initialRunProgress), startedAtIso, process.pid, startedAtIso);
   if (resume) {
     const previousSessionId = getMeta(db, revisionId, workflowSessionKey(resume.runId));
     if (typeof previousSessionId === 'string' && previousSessionId.trim()) {
@@ -283,16 +295,29 @@ export function startContextGraphAnalysis(
     assignment: ['a', 'b'].includes(String(strategyMode).trim().toLowerCase()) ? 'configured' : 'alternating-ab',
   });
   activeAnalyses.set(projectId, runId);
-  void runAnalysis(projectId, runId).catch((error) => {
+  const abortController = new AbortController();
+  analysisAbortControllers.set(runId, abortController);
+  // 心跳租约覆盖扫描、各阶段模型调用与文风补全，供其他进程识别本分析仍在存活运行。
+  const heartbeatTimer = setInterval(() => {
+    try {
+      db.prepare('UPDATE context_graph_runs SET heartbeat_at = ? WHERE run_id = ? AND owner_pid = ?')
+        .run(new Date().toISOString(), runId, process.pid);
+    } catch { /* 心跳失败不中断分析 */ }
+  }, OWNER_HEARTBEAT_INTERVAL_MS);
+  heartbeatTimer.unref();
+  void runAnalysis(projectId, runId, abortController.signal).catch((error) => {
     const message = (error instanceof Error ? error.message : String(error)).slice(0, 2000);
     try {
       const context = getDocumentProjectStore().getProjectContext(projectId);
       ensureSchema(context.db);
       context.db.exec('BEGIN IMMEDIATE');
       try {
-        context.db.prepare("UPDATE context_graph_runs SET status = 'failed', phase = 'failed', error = ?, finished_at = ? WHERE run_id = ?")
+        // 只在 Run 仍处于活动状态时写失败：若用户已通过取消接口写过失败终态与终态事件，这里不再重复写。
+        const changed = context.db.prepare("UPDATE context_graph_runs SET status = 'failed', phase = 'failed', error = ?, finished_at = ? WHERE run_id = ? AND status IN ('queued','running')")
           .run(message, new Date().toISOString(), runId);
-        getDocumentProjectStore().appendEvent(projectId, runId, 'context-graph.failed', { error: message, recovery: 'analysis-error' });
+        if (Number(changed.changes || 0) > 0) {
+          getDocumentProjectStore().appendEvent(projectId, runId, 'context-graph.failed', { error: message, recovery: 'analysis-error' });
+        }
         context.db.exec('COMMIT');
       } catch (writeError) {
         try { context.db.exec('ROLLBACK'); } catch { /* preserve the persistence error */ }
@@ -301,9 +326,48 @@ export function startContextGraphAnalysis(
     } catch (persistError) {
       logError('context-graph', 'unable to persist failure · ' + (persistError instanceof Error ? persistError.message : String(persistError)));
     }
-    // context-graph.failed 已经写了同样错误的简明终态摘要。
-    // 普通失败不必把同一个 Error 对象与堆栈再打一遍。
-  }).finally(() => { if (activeAnalyses.get(projectId) === runId) activeAnalyses.delete(projectId); });
+  }).finally(() => {
+    clearInterval(heartbeatTimer);
+    analysisAbortControllers.delete(runId);
+    try { db.prepare('UPDATE context_graph_runs SET owner_pid = NULL WHERE run_id = ? AND owner_pid = ?').run(runId, process.pid); } catch { /* 尽力释放 */ }
+    if (activeAnalyses.get(projectId) === runId) activeAnalyses.delete(projectId);
+  });
   return { accepted: true, alreadyRunning: false, runId };
+}
+
+/**
+ * 取消当前项目正在进行的全书预处理。
+ * 原子地把数据库行收敛到 failed（phase='cancelled'，保持 status 取值集合兼容既有 UI 与查询），
+ * 随后中断本进程内的 AbortController；在飞的 SDK query 会立即 interrupt，其余阶段在波次边界停止。
+ * persistAnalysisGraph 还会二次校验 Run 状态，拒绝取消后迟到的图谱写入。
+ */
+export function cancelContextGraphAnalysis(projectId: string): { cancelled: boolean; runId?: string; reason?: string } {
+  const { db, revisionId } = graphContext(projectId);
+  const active = db.prepare(
+    "SELECT run_id FROM context_graph_runs WHERE source_revision_id = ? AND status IN ('queued','running') ORDER BY started_at DESC, rowid DESC LIMIT 1",
+  ).get(revisionId) as { run_id?: string } | undefined;
+  if (!active?.run_id) return { cancelled: false, reason: 'no-active-analysis' };
+  const runId = active.run_id;
+  const message = '用户已取消全书预处理';
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const changed = db.prepare(
+      "UPDATE context_graph_runs SET status = 'failed', phase = 'cancelled', error = ?, finished_at = ? WHERE run_id = ? AND status IN ('queued','running')",
+    ).run(message, new Date().toISOString(), runId);
+    if (Number(changed.changes || 0) === 0) {
+      db.exec('COMMIT');
+      return { cancelled: false, runId, reason: 'already-finished' };
+    }
+    getDocumentProjectStore().appendEvent(projectId, runId, 'context-graph.failed', {
+      error: message, reason: 'user-cancelled', recovery: 'user-cancel',
+    });
+    db.exec('COMMIT');
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* 事务可能已回滚 */ }
+    throw error;
+  }
+  const controller = analysisAbortControllers.get(runId);
+  controller?.abort();
+  return { cancelled: true, runId };
 }
 

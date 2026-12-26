@@ -9,7 +9,7 @@ import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { LOG_RESPONSE_PREVIEW, STORE_CONTENT } from './config.ts';
 import { requestMetadata, saveHistory } from './db.ts';
-import { sendApiError, sendJson } from './middleware.ts';
+import { createDisconnectAbortSignal, sendApiError, sendJson } from './middleware.ts';
 import { logError, logInfo } from './log.ts';
 import { normalizeMessages, parseAgentModel, parseJsonValue } from './json.ts';
 import { runAgent, runAgentStructured } from './agents/runner.ts';
@@ -40,7 +40,8 @@ export function isSupportedLongTask(req: Request, url: URL): boolean {
 /**
  * 文档会话作用域键：按文档指纹/角色/模型/语言方向/Prompt 签名隔离会话。
  *
- * 无效或缺失的 documentSessionId 返回 undefined，保留一次性/共享行为。
+ * 无效或缺失的 documentSessionId 返回 undefined。
+ * 仅用于日志中的任务来源分类标记；生产 Workbuddy/OpenCode 调用均为独立 query，不复用多轮对话会话。
  */
 function buildDocumentSessionScope(
   body: any,
@@ -86,6 +87,8 @@ type LongTaskOutcome = { agent: Agent; output: string };
 export async function handleLongTaskRequest(req: Request, res: Response, url: URL): Promise<void> {
   const startedAt = Date.now();
   const requestId = randomUUID();
+  // 客户端提前断开连接（如扩展刷新/关闭）时立刻中断在飞的模型请求，避免白跑满超时。
+  const disconnect = createDisconnectAbortSignal(res);
   // 请求上下文默认值：body/agent/output 在 try 中填充，catch 中复用。
   let body: any = {};
   let agent: Agent = { provider: 'unknown', model: '' };
@@ -96,10 +99,10 @@ export async function handleLongTaskRequest(req: Request, res: Response, url: UR
       throw Object.assign(new Error('JSON 请求体必须是对象'), { status: 400 });
     }
     const outcome = url.pathname === '/v1/chat/completions'
-      ? await runChatCompletion(res, url, body, requestId)
+      ? await runChatCompletion(res, url, body, requestId, disconnect.signal)
       : url.pathname.endsWith('/analyze')
-        ? await runLiteraryAnalysisRequest(res, url, body, requestId)
-        : await runStandaloneReview(res, url, body, requestId);
+        ? await runLiteraryAnalysisRequest(res, url, body, requestId, disconnect.signal)
+        : await runStandaloneReview(res, url, body, requestId, disconnect.signal);
     agent = outcome.agent;
     output = outcome.output;
 
@@ -116,11 +119,13 @@ export async function handleLongTaskRequest(req: Request, res: Response, url: UR
   // 统一错误处理：记录历史与日志，按端点返回 OpenAI 兼容或标准错误信封。
   } catch (error: any) {
     await reportLongTaskFailure({ req, res, url, requestId, startedAt, body, agent, output, error });
+  } finally {
+    disconnect.dispose();
   }
 }
 
 /** OpenAI 兼容 chat completions：支持文本与 JSON/结构化输出模式。 */
-async function runChatCompletion(res: Response, url: URL, body: any, requestId: string): Promise<LongTaskOutcome> {
+async function runChatCompletion(res: Response, url: URL, body: any, requestId: string, signal?: AbortSignal): Promise<LongTaskOutcome> {
   if (typeof body.model !== 'string' || !body.model.trim()) throw Object.assign(new Error('model 是必填字段'), { status: 400 });
   const normalized = normalizeMessages(body.messages);
   const agent = parseAgentModel(body.model);
@@ -148,23 +153,20 @@ async function runChatCompletion(res: Response, url: URL, body: any, requestId: 
     ' structured=' + String(!!jsonSchema) +
     ' storeContent=' + String(STORE_CONTENT),
   );
-  // 为文档任务构建会话作用域，复用同一文档/角色的对话历史。
+  // 构造用于日志标记的会话作用域字符串（仅标识来源，不开启多轮会话复用）。
   const sessionScope = buildDocumentSessionScope(body, agent, 'translation', body.metadata);
   const taskProfiles = body.metadata?.taskProfiles;
   const taskProfile = taskProfiles && typeof taskProfiles === 'object'
     ? getCodeBuddyTaskProfile({ taskProfiles }, 'translation')
     : undefined;
-  if (sessionScope) {
-    logInfo('local-agent', '[' + requestId + '] session-scope role=translation scope=document-task');
-  }
   let turnUsage: { result: unknown; usage: unknown } | null = null;
   let output: string;
   if (jsonSchema) {
-    const structured = await runAgentStructured(agent, prompt, normalized.systemPrompt, jsonSchema, requestId, sessionScope, taskProfile);
+    const structured = await runAgentStructured(agent, prompt, normalized.systemPrompt, jsonSchema, requestId, sessionScope, taskProfile, { signal });
     output = JSON.stringify(structured.result);
     turnUsage = structured;
   } else {
-    const r = await runAgent(agent, prompt, normalized.systemPrompt, requestId, sessionScope, taskProfile);
+    const r = await runAgent(agent, prompt, normalized.systemPrompt, requestId, sessionScope, taskProfile, signal);
     output = r.result;
     turnUsage = r;
     if (jsonMode) output = parseJsonObjectOutput(output, requestId, url.pathname, agent);
@@ -207,12 +209,12 @@ function parseJsonObjectOutput(output: string, requestId: string, pathname: stri
 }
 
 /** 文学分析端点：调用 runLiteraryAnalysis 生成实体/关系等。 */
-async function runLiteraryAnalysisRequest(res: Response, url: URL, body: any, requestId: string): Promise<LongTaskOutcome> {
+async function runLiteraryAnalysisRequest(res: Response, url: URL, body: any, requestId: string, signal?: AbortSignal): Promise<LongTaskOutcome> {
   const agent = parseAgentModel(body.model || 'auto', body.runtime || body.provider || '');
   logStart(url.pathname, requestId, agent, body);
   // 分析任务的会话作用域（与翻译/审校隔离）。
   const sessionScope = buildDocumentSessionScope(body, agent, 'analysis');
-  const result = await runLiteraryAnalysis(body, requestId, sessionScope);
+  const result = await runLiteraryAnalysis(body, requestId, sessionScope, signal);
   sendJson(res, 200, result);
   return { agent, output: JSON.stringify(result) };
 }
@@ -227,7 +229,7 @@ async function runLiteraryAnalysisRequest(res: Response, url: URL, body: any, re
  * TranslationBrief/voiceContext；两者都要用本次提交的源文、
  * 以及服务端过滤过的、有源文依据的文学记忆投影重建。
  */
-async function runStandaloneReview(res: Response, url: URL, body: any, requestId: string): Promise<LongTaskOutcome> {
+async function runStandaloneReview(res: Response, url: URL, body: any, requestId: string, signal?: AbortSignal): Promise<LongTaskOutcome> {
   const agent = parseAgentModel(body.model || 'auto', body.runtime || body.provider || '');
   logStart(url.pathname, requestId, agent, body);
   // 审校任务的会话作用域（与翻译/分析隔离）。
@@ -267,7 +269,7 @@ async function runStandaloneReview(res: Response, url: URL, body: any, requestId
       voiceContext: buildStandaloneReviewVoiceContext(safeInput),
     },
   };
-  const result = await runLiteraryReviewWithMissingRetry(reviewInput, requestId, sessionScope);
+  const result = await runLiteraryReviewWithMissingRetry(reviewInput, requestId, sessionScope, signal);
   sendJson(res, 200, result);
   return { agent, output: JSON.stringify(result) };
 }
@@ -316,7 +318,10 @@ async function reportLongTaskFailure(input: {
   if (error instanceof Error && error.stack) {
     logError('local-agent', '[' + requestId + '] stack=' + error.stack);
   }
-  if (res.headersSent) {
+  if (res.destroyed || res.writableEnded) {
+    // 客户端已断开：响应无处发送，仅保留上面的失败/中断日志与历史。
+    return;
+  } else if (res.headersSent) {
     res.end();
   } else if (url.pathname === '/v1/chat/completions') {
     // 保持 OpenAI 兼容的错误外壳，别让 SDK 客户端解析失败。

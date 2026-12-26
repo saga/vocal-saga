@@ -18,23 +18,34 @@ if (existsSync(envPath)) {
   process.loadEnvFile(envPath);
 }
 
-// 进程级兜底：没有这两个监听时，未捕获异常只会让进程静默退出，
-// 终端里看不到任何线索，扩展端只会表现为「连不上本机服务」。
+// 进程级兜底：记录完整错误上下文，绝不静默退出。
 process.on('unhandledRejection', (reason) => {
   const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
   logError('local-agent', '未处理的 Promise 拒绝：' + message);
 });
 process.on('uncaughtException', (error) => {
-  logError('local-agent', '未捕获的异常（继续运行，避免整条翻译链路被动中断）：' + (error?.stack || String(error)));
+  // Node 官方约定：uncaughtException 后进程可能处于不一致状态，继续运行风险远大于重启。
+  // 记录完整堆栈后显式退出；中断的 Run 有 SQLite 检查点与下次启动的所有权恢复兜底。
+  logError('local-agent', '未捕获的异常，进程退出以避免状态损坏（重启后可恢复任务）：' + (error?.stack || String(error)));
+  process.exit(1);
 });
+
+const { startLocalAgentServer } = await import('./server.ts');
+const { closeDocumentProjectStoreForShutdown } = await import('./documents/projectStore.ts');
+const { closeDatabaseForShutdown } = await import('./db.ts');
+const server = startLocalAgentServer();
+
+let shuttingDown = false;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
-    logInfo('local-agent', '收到 ' + signal + '，进程退出');
-    // 注册监听会覆盖 Node 的默认终止行为，必须显式退出；
-    // 否则进程会「收到了停止信号但仍然活着」，端口一直被占。
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logInfo('local-agent', '收到 ' + signal + '，停止监听并释放 SQLite 连接后退出');
+    try { server.close(); } catch { /* 忽略重复 close */ }
+    try { server.closeAllConnections?.(); } catch { /* 旧版本兼容 */ }
+    try { closeDocumentProjectStoreForShutdown(); } catch { /* 尽力释放 */ }
+    try { closeDatabaseForShutdown(); } catch { /* 尽力释放 */ }
+    // 注册信号监听会覆盖 Node 默认终止行为，清理完成后必须显式退出。
     process.exit(0);
   });
 }
-
-const { startLocalAgentServer } = await import('./server.ts');
-startLocalAgentServer();

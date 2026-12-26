@@ -10,7 +10,7 @@
  */
 
 import { logInfo } from '../log.ts';
-import { isWorthCanonicalEntityMapping, validateCanonicalTarget } from './canonicalEntityPolicy.ts';
+import { isWorthCanonicalEntityMapping, normalizeCanonicalEntityKind, validateCanonicalTarget } from './canonicalEntityPolicy.ts';
 import {
   allSourceSegments,
   extractiveSummary,
@@ -193,16 +193,19 @@ function nodeNames(row: any): string[] {
 }
 
 /**
- * 节点是否被人工拒绝过。判据是「类型 + 名字（含别名）」任一对上墓碑记录，
- * 类型比较用 normalize 后全等，不做通配——同名不同类（人物与地点同名）不该互相牵连。
+ * 节点是否被人工拒绝过。判据是「类型 + 名字（含别名）」对上墓碑记录。
+ * 类型比较与 translationContextDelta / LiteraryMemory sanitize 保持同一规则：
+ * kind 为 'other'（任一侧未标明具体类别）时按保守通配处理——优先防止用户删掉的实体
+ * 因后续模型输出漏填 kind 而被重新注入（同名不同具体类别的小概率误伤可由用户重新编辑恢复）。
  */
 function isRejectedGraphNode(row: any, rejectedEntityTombstones: any[]): boolean {
   let attributes: any = {};
   try { attributes = JSON.parse(row.attributes_json || '{}'); } catch { attributes = {}; }
-  const kind = normalize(row.kind === 'character' ? 'person' : (attributes.entityKind || 'other'));
+  // 两侧统一过 normalizeCanonicalEntityKind：模型写的 location/human 等别名也归一成 place/person 再比较。
+  const kind = normalizeCanonicalEntityKind(row.kind === 'character' ? 'person' : (attributes.entityKind || 'other'));
   const names = new Set(nodeNames(row));
   return rejectedEntityTombstones.some((tombstone) => {
-    const rejectedKind = normalize(tombstone.kind || 'other');
+    const rejectedKind = normalizeCanonicalEntityKind(tombstone.kind || 'other');
     const kindMatches = rejectedKind === kind || rejectedKind === 'other' || kind === 'other';
     const rejectedNames = [tombstone.source, ...(Array.isArray(tombstone.aliases) ? tombstone.aliases : [])]
       .map((name) => normalize(name)).filter(Boolean);
@@ -255,6 +258,8 @@ function selectVisibleNodes(ctx: BundleContext): {
     'SELECT * FROM context_graph_nodes WHERE source_revision_id = ? AND status IN (\'candidate\', \'confirmed\') ORDER BY kind, name'
   ).all(revisionId) as any[]).filter((row) =>
     visibleNodeIds.has(row.node_id) && !ctx.isRejectedGraphNode(row) && ctx.appearedBefore(row.name));
+  // 提前做一次分词 haystack，避免在「节点 × 别名」内层循环里反复对整段源文做正则替换。
+  const wordHaystack = ' ' + ctx.normalizedSource.replace(/[^a-z0-9]+/gi, ' ') + ' ';
   const matched: MatchedNode[] = [];
   for (const row of nodes) {
     let attributes: any = {};
@@ -267,7 +272,7 @@ function selectVisibleNodes(ctx: BundleContext): {
     for (const name of names) {
       if (name.length < 2) continue;
       const hit = /^[a-z0-9 _.'’-]+$/i.test(name)
-        ? (' ' + ctx.normalizedSource.replace(/[^a-z0-9]+/gi, ' ') + ' ').includes(' ' + name.replace(/[^a-z0-9]+/gi, ' ').trim() + ' ')
+        ? wordHaystack.includes(' ' + name.replace(/[^a-z0-9]+/gi, ' ').trim() + ' ')
         : ctx.normalizedSource.includes(name);
       if (hit) score += name === normalize(row.name) ? 4 : 2;
     }

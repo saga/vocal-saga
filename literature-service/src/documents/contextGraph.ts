@@ -30,6 +30,7 @@ export {
 } from './contextGraphPrompts.ts';
 export {
   startContextGraphAnalysis,
+  cancelContextGraphAnalysis,
 } from './contextGraphRun.ts';
 export {
   getContextGraphStatus,

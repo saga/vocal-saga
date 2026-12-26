@@ -6,12 +6,12 @@
 import type { Request, Response } from 'express';
 import { getDocumentProjectStore, type DocumentProjectStore } from './projectStore.ts';
 import { MAX_DOCUMENT_SOURCE_BYTES } from './documentStrategy.ts';
-import { startProjectTranslationRun, isProjectRunActive } from './translationAgent.ts';
+import { startProjectTranslationRun, isProjectRunActive, cancelProjectTranslationRun } from './translationAgent.ts';
 import { sendApiError, sendJson } from '../middleware.ts';
 import { handleDocumentModelComparisonRoute } from './documentModelComparison.ts';
 import { logError, logWarn } from '../log.ts';
 import { parseDocumentFile } from './ingest.ts';
-import { startContextGraphAnalysis, getContextGraph, getContextGraphStatus, reviewContextGraphItem, reviewContextGraphItems } from './contextGraph.ts';
+import { startContextGraphAnalysis, cancelContextGraphAnalysis, getContextGraph, getContextGraphStatus, reviewContextGraphItem, reviewContextGraphItems } from './contextGraph.ts';
 import { runProjectQualityAudit } from './qualityAudit.ts';
 import { createQualityRepairRun } from './qualityRepairRun.ts';
 import {
@@ -93,7 +93,8 @@ interface ProjectRouteContext extends ProjectApiRequest {
  * 因为同一资源下的端点差异主要是路径形状，而不是资源语义。
  */
 export async function handleDocumentProjectRequest(req: Request, res: Response, url: URL): Promise<boolean> {
-  if (!url.pathname.startsWith('/api/documents/projects')) return false;
+  // 必须精确匹配集合根或带子路径的项目路由，避免把 /api/documents/projectsXYZ 误分发到集合接口。
+  if (url.pathname !== '/api/documents/projects' && !url.pathname.startsWith('/api/documents/projects/')) return false;
   const method = req.method.toUpperCase();
   const pathParts = url.pathname.split('/').filter(Boolean).map(decoded);
   try {
@@ -338,6 +339,16 @@ async function handleProjectDetail(context: ProjectRouteContext): Promise<boolea
     return true;
   }
   if (pathParts.length === 4 && method === 'DELETE') {
+    // 归档前先取消仍在活动/可恢复状态的 Run 并中断在飞模型调用：
+    // 归档只改 catalog 标记，若不在归档前收尾，后台 Run 仍会继续烧模型额度并在后续写库时反复 404。
+    for (const activeRun of store.listRuns(projectId, 200)) {
+      if (!['queued', 'running', 'paused', 'awaiting_acceptance'].includes(String(activeRun.status))) continue;
+      if (store.setRunStatus(projectId, activeRun.runId, 'cancelled', '项目已归档，自动停止运行')) {
+        store.markRunSegments(projectId, activeRun.runId, store.getRun(projectId, activeRun.runId).segments
+          .filter((item: any) => ['pending', 'running'].includes(item.status)).map((item: any) => item.id), 'cancelled');
+      }
+      cancelProjectTranslationRun(projectId, activeRun.runId);
+    }
     store.archiveProject(projectId);
     sendJson(res, 200, { archived: true, projectId });
     return true;
@@ -414,8 +425,8 @@ async function handleProjectSourceRoutes(context: ProjectRouteContext): Promise<
   }
   if (pathParts.length === 7 && pathParts[4] === 'segments' && pathParts[6] === 'translation' && method === 'PUT') {
     const body = bodyObject(req.body);
-    if (typeof body.text !== 'string') {
-      throw Object.assign(new Error('text 必须是字符串；如需清空译文，请显式传入空字符串'), { status: 400 });
+    if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 20000) {
+      throw Object.assign(new Error('text 必须是 1-20000 字符的非空字符串（人工译文不能为空）'), { status: 400 });
     }
     const saved = store.saveManualEdit(projectId, pathParts[5]!, body.text);
     sendJson(res, 200, saved);
@@ -462,6 +473,10 @@ async function handleContextGraphRoutes(context: ProjectRouteContext): Promise<b
   }
   if (pathParts.length === 6 && pathParts[4] === 'context-graph' && pathParts[5] === 'analyze' && method === 'POST') {
     sendJson(res, 202, { preprocessing: startContextGraphAnalysis(projectId) });
+    return true;
+  }
+  if (pathParts.length === 6 && pathParts[4] === 'context-graph' && pathParts[5] === 'cancel' && method === 'POST') {
+    sendJson(res, 200, cancelContextGraphAnalysis(projectId));
     return true;
   }
   if (pathParts.length === 6 && pathParts[4] === 'context-graph' && pathParts[5] === 'review' && method === 'POST') {
@@ -553,6 +568,8 @@ async function handleRunRoutes(context: ProjectRouteContext): Promise<boolean> {
       sendJson(res, 200, { run, alreadyRunning: true });
       return true;
     }
+    // 跨进程互斥：若另一个本机进程（如另一个服务实例或 CLI）正在执行该 Run，返回 409 而不是改状态重跑。
+    store.assertRunNotOwnedByOtherProcess(projectId, runId);
     if (!store.setRunStatus(projectId, runId, 'queued', null)) {
       sendApiError(res, 409, '运行已结束，不能继续恢复：' + store.getRunStatus(projectId, runId), '运行已结束，不能继续恢复：' + store.getRunStatus(projectId, runId), { run: store.getRun(projectId, runId) });
       return true;
@@ -574,6 +591,8 @@ async function handleRunRoutes(context: ProjectRouteContext): Promise<boolean> {
       return true;
     }
     store.markRunSegments(projectId, runId, run.segments.filter((item: any) => ['pending', 'running'].includes(item.status)).map((item: any) => item.id), 'cancelled');
+    // 立即中断本进程内仍在飞的 SDK query / CLI 子进程，而不是等当前模型调用自然超时。
+    cancelProjectTranslationRun(projectId, runId);
     sendJson(res, 200, { run: store.getRun(projectId, runId) });
     return true;
   }

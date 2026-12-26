@@ -10,7 +10,7 @@ import { ANALYSIS_TIMEOUT_MS } from '../config.ts';
 import { type parseAgentModel } from '../json.ts';
 import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
 import { runAgentStructured } from '../agents/runner.ts';
-import { formatTurnUsageLog } from '../agents/usage.ts';
+import { formatTurnUsageLog, summarizeTurnUsage } from '../agents/usage.ts';
 import { logInfo, logWarn } from '../log.ts';
 import {
   DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
@@ -67,6 +67,7 @@ type StagedWorkflowState = {
   aggregate: Record<string, any>;
   /** style 阶段沿用 run 级 session key，恢复时一并回传调用方。 */
   workflowSessionId: string;
+  signal?: AbortSignal;
 };
 
 /**
@@ -87,6 +88,7 @@ export async function runStagedWorkflow(input: {
   samples: Segment[];
   modelAnalysisStartedAt: number;
   workflowSessionId: string;
+  signal?: AbortSignal;
 }): Promise<{ data: Record<string, any>; workflowSessionId: string }> {
   const { db, runId, initialProgress, modelAnalysisStartedAt } = input;
   const stageTimeoutConfigured = Number(process.env.LOCAL_AGENT_CONTEXT_GRAPH_STAGE_TIMEOUT_MS);
@@ -104,10 +106,12 @@ export async function runStagedWorkflow(input: {
     checkpointSourceRunId: (typeof initialProgress.resumedFromRunId === 'string' ? initialProgress.resumedFromRunId : '') || runId,
     aggregate: {},
     workflowSessionId: input.workflowSessionId,
+    signal: input.signal,
   };
   if (state.workflowSessionId) state.stageSessionIds.set('style', state.workflowSessionId);
 
   for (let waveIndex = 0; waveIndex < CONTEXT_GRAPH_STAGE_WAVES.length; waveIndex++) {
+    if (state.signal?.aborted) throw new Error('全书预处理已取消');
     const stages = resolveWaveStages(waveIndex);
     if (!stages.length) continue;
     // 同波次只写一次 phase：并发阶段各自写会让 UI 的阶段读数来回跳动。
@@ -150,6 +154,7 @@ async function runWorkflowStage(
   waveIndex: number,
   state: StagedWorkflowState,
 ): Promise<void> {
+  if (state.signal?.aborted) throw new Error('全书预处理已取消');
   if (restoreStageCheckpoint(stage, state)) return;
   const { store, db, projectId, runId } = state;
 
@@ -237,40 +242,78 @@ async function executeStageCall(
   );
   const stageSchema = buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, stage.id);
   const stageStartedAt = Date.now();
-  const callStage = (
+  // 每次阶段调用（含紧凑重试）都把输入快照、输出与 token 用量落进事件账本（ADR-0002），支持外部取消。
+  const callStage = async (
     callPrompt: string,
     callSchema: Record<string, unknown>,
     resumeSessionId: string,
     persistSessionId = true,
-  ) =>
-    runAgentStructured(
-      { provider: agent.provider, model: agent.model },
-      callPrompt,
-      DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
-      callSchema,
-      runId + ':' + stage.id,
-      'context-graph:' + projectId + ':' + revisionId + ':' + runId,
-      taskProfile,
-      {
-        timeoutMs: stageTimeoutMs,
-        // hy4flash 会给嵌套对象附加 observation 等无关键；按阶段 schema 裁掉后再校验，
-        // 避免因为良性多余字段白白重跑一整轮阶段。
-        sanitizeExtras: true,
-        ...(agent.provider === 'workbuddy' ? {
-          persistSession: true,
-          ...(resumeSessionId ? { sessionId: resumeSessionId } : {}),
-          ...(persistSessionId
-            ? { onSessionId: (newSessionId: string) => rememberStageSession(stage.id, newSessionId, state) }
-            : {}),
-        } : {}),
-      },
-    );
+    isCompactRetry = false,
+  ) => {
+    const requestId = runId + ':' + stage.id + (isCompactRetry ? ':compact' : '');
+    const auditStage = 'context-graph:' + stage.id;
+    const storeRef = state.store;
+    storeRef.appendEvent(projectId, runId, 'context-graph.audit.input', {
+      stage: auditStage, workflowStage: stage.id, requestId, provider: agent.provider,
+      model: agent.model || '<runtime-default>', isCompactRetry,
+      audit: { systemPrompt: DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT, userPrompt: callPrompt, schema: callSchema },
+    });
+    const startedAt = Date.now();
+    try {
+      const result = await runAgentStructured(
+        { provider: agent.provider, model: agent.model },
+        callPrompt,
+        DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
+        callSchema,
+        requestId,
+        'context-graph:' + projectId + ':' + revisionId + ':' + runId,
+        taskProfile,
+        {
+          timeoutMs: stageTimeoutMs,
+          signal: state.signal,
+          // hy4flash 会给嵌套对象附加 observation 等无关键；按阶段 schema 裁掉后再校验，
+          // 避免因为良性多余字段白白重跑一整轮阶段。
+          sanitizeExtras: true,
+          ...(agent.provider === 'workbuddy' ? {
+            persistSession: true,
+            ...(resumeSessionId ? { sessionId: resumeSessionId } : {}),
+            ...(persistSessionId
+              ? { onSessionId: (newSessionId: string) => rememberStageSession(stage.id, newSessionId, state) }
+              : {}),
+          } : {}),
+        },
+      );
+      storeRef.appendEvent(projectId, runId, 'context-graph.audit.output', {
+        stage: auditStage, workflowStage: stage.id, requestId, durationMs: Date.now() - startedAt,
+        audit: { response: result.result },
+      });
+      const usageSummary = summarizeTurnUsage(result.usage);
+      if (usageSummary) {
+        storeRef.appendEvent(projectId, runId, 'model.usage', {
+          stage: auditStage, workflowStage: stage.id, task: 'contextGraph', batchIndex: 0, requestId,
+          provider: agent.provider,
+          model: result.providerReportedModels?.[result.providerReportedModels.length - 1] || agent.model || '<runtime-default>',
+          thinkingMode: taskProfile.thinkingMode, effort: taskProfile.effort, isCompactRetry,
+          ...usageSummary,
+        });
+      }
+      return result;
+    } catch (error) {
+      storeRef.appendEvent(projectId, runId, 'context-graph.audit.failed', {
+        stage: auditStage, workflowStage: stage.id, requestId, isCompactRetry,
+        durationMs: Date.now() - startedAt,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  };
 
   let stageRun;
   let usedCompactRetry = false;
   try {
     stageRun = await callStage(stagePrompt, stageSchema, sessionId);
   } catch (error) {
+    if (state.signal?.aborted) throw error;
     // 0.3.310 下 hy4flash 在全书规模输出上偶发把 StructuredOutput 参数写成 `{}`，
     // CLI 耗尽重试后报 "No response received from model"；也可能捕获到结果但
     // 字段不齐/条目超限（如 styleEvidence 漏掉 observation）。两类都是输出问题，
@@ -292,6 +335,7 @@ async function executeStageCall(
       buildCompactStageSchema(ANALYSIS_SCHEMA, stage.id),
       '',
       false,
+      true,
     );
   }
   if (stageRun.usage) logInfo('context-graph', 'B 阶段 ' + stage.id + ' · ' + formatTurnUsageLog(stageRun.usage));

@@ -102,11 +102,12 @@ export function getReviewTimeoutMs(task: LiteraryReviewTask): number {
 // 单个调用常常超过普通翻译批次的阈值。给这类长任务单独设上限，
 // 避免把「正常的慢」误判成超时；仍然保留硬上限，防止真卡死时无限等待。
 export const ANALYSIS_TIMEOUT_MS = positiveIntegerEnv('LOCAL_AGENT_ANALYSIS_TIMEOUT_MS', 900_000, 30_000);
-// 长驻会话池：大小对齐扩展侧扇出；单会话最多复用轮数（防历史变长导致变慢变贵）。
-// 复用轮数只是上限；实际上下文长度、时延与成本取决于 Prompt、输入长度和运行时。
-export const WORKBUDDY_POOL_SIZE = positiveIntegerEnv('LOCAL_AGENT_POOL_SIZE', 6, 1);
-/** 单个会话最多复用几轮；超过就换新会话，避免历史越滚越长导致变慢变贵。 */
-export const WORKBUDDY_POOL_MAX_USES = positiveIntegerEnv('LOCAL_AGENT_POOL_MAX_USES', 10, 1);
+/**
+ * 单个 Run 的并发调用预算上限（初译与审校共享的全局额度基数）。
+ * 所有翻译/审校调用统一走独立 query()（不复用多轮 Session），因此该值只约束并发子请求数，
+ * 不代表会话池容量；不同 Run 之间仍受本机 Provider 并发限额约束。
+ */
+export const RUN_CONCURRENCY_BUDGET = positiveIntegerEnv('LOCAL_AGENT_RUN_CONCURRENCY_BUDGET', 6, 1);
 /** 普通接口的请求体上限。文档导入单独放宽，见下方 MAX_DOCUMENT_BODY_BYTES。 */
 export const MAX_BODY_BYTES = 24 * 1024 * 1024;
 // 文档项目创建会把整本书的片段正文放进一个 JSON 请求。20 MiB 源文件解析出的正文按 UTF-8

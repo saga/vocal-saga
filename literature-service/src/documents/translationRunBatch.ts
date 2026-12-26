@@ -35,6 +35,8 @@ export interface RunBatchScope {
   reviewDrainConcurrency: number;
   reviewLimiter: ConcurrencyLimiter;
   reviewTasks: Array<{ batchIndex: number; task: Promise<unknown> }>;
+  /** 本 Run 的中断信号：取消 API 触发后立刻停止后续批次、重试与在飞模型流。 */
+  signal?: AbortSignal;
 }
 
 /** 一批片段在审校阶段的共享状态；初译结果与候选集合在同一批内被反复读写。 */
@@ -139,7 +141,7 @@ export async function processBatch(
 
   // 落盘之前再检查一次 stop；取消之后不许任何迟到的模型响应提交，
   // 哪怕它和一次重试失败是在同一轮里回来的。
-  if (store.getRunStatus(projectId, runId) === 'cancelled') {
+  if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) {
     store.appendEvent(projectId, runId, 'batch.discarded', {
       batchIndex, reason: 'cancelled before candidate commit',
     });
@@ -241,8 +243,8 @@ async function runModelAttempts(
   // 同一模型重复调用只会复现同样的格式错误。fallback 只影响模型选择，
   // 提示词、思考强度、缓存档位与批次预算保持不变。
   const fallbackModel = getCodeBuddyTaskProfile(batchContext.prompt?.config || {}, 'translation').fallbackModel;
-  for (let attempt = 0; attempt < scope.strategy.maxModelAttempts && pending.size > 0; attempt++) {
-    if (store.getRunStatus(projectId, runId) === 'cancelled') {
+  for (let attempt = 0; attempt < scope.strategy.maxModelAttempts && pending.size > 0 && !scope.signal?.aborted; attempt++) {
+    if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) {
       store.appendEvent(projectId, runId, 'batch.discarded', {
         batchIndex, reason: 'cancelled before model call',
       });
@@ -251,7 +253,7 @@ async function runModelAttempts(
     const current = Array.from(pending.values());
     const currentGroups = current.length ? [current] : [];
     for (let groupIndex = 0; groupIndex < currentGroups.length; groupIndex++) {
-      if (store.getRunStatus(projectId, runId) === 'cancelled') {
+      if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) {
         store.appendEvent(projectId, runId, 'batch.discarded', {
           batchIndex, reason: 'cancelled before retry chunk', retryChunkIndex: groupIndex + 1,
         });
@@ -263,9 +265,9 @@ async function runModelAttempts(
       try {
         const retryModel = resolveRetryModel(fallbackModel, attempt) || undefined;
         const output = await translateBatch(
-          batchContext, group, callId, batchIndex, precedingSegments, translationBrief, retryModel,
+          batchContext, group, callId, batchIndex, precedingSegments, translationBrief, retryModel, scope.signal,
         );
-        if (store.getRunStatus(projectId, runId) === 'cancelled') {
+        if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) {
           store.appendEvent(projectId, runId, 'batch.discarded', {
             batchIndex, reason: 'cancelled while model call was in flight',
           });
@@ -288,6 +290,10 @@ async function runModelAttempts(
         }
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
+        // 取消/中断信号触发时立即终止剩余重试预算，不再写 model.call.failed 或继续发起调用。
+        if (scope.signal?.aborted || store.getRunStatus(projectId, runId) === 'cancelled') {
+          return { cancelled: true, lastError };
+        }
         store.appendEvent(projectId, runId, 'model.call.failed', {
           batchIndex, attempt: attempt + 1, retryChunkIndex: groupIndex + 1,
           retryChunkCount: currentGroups.length, requestedIds: group.map((item) => item.id),
@@ -359,7 +365,7 @@ function saveBatchContextDelta(
 async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Promise<void> {
   const { store, projectId, runId, batches } = scope;
   const { batchContext, batchIndex, translations, failedIds } = state;
-  if (store.getRunStatus(projectId, runId) === 'cancelled') {
+  if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) {
     store.appendEvent(projectId, runId, 'review.discarded', {
       batchIndex, reason: 'cancelled before reviewer started',
     });
@@ -389,7 +395,7 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
 
   // 三个强度都运行本地确定性检查；它只产生可追溯 findings，不直接改写译文。
   const deterministicComplete = await runDeterministicReview(scope, state);
-  if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+  if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) return;
   if (!deterministicComplete) {
     state.reviewTaskOutcomes.push({
       task: 'deterministic', stage: 'deterministic-review', status: 'partial',
@@ -414,12 +420,12 @@ async function runBatchReview(scope: RunBatchScope, state: BatchReviewState): Pr
         await runStyleReview(scope, state, {
           task: 'chineseEditorial', chineseMonolingualEdit: true,
         });
-        if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+        if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) return;
       }
       await runStyleReview(scope, state, {
         task: 'styleReview', chineseMonolingualEdit: false, styleReviewScope: targetIsChinese ? 'voice' : 'full',
       });
-      if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+      if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) return;
       await runBilingualReview(scope, state, 'accuracy');
     }
   } catch (error) {
@@ -523,7 +529,7 @@ function reconcileDeterministicMustFixFindings(scope: RunBatchScope, state: Batc
 /** 审校终态以最后的准确性终审为准；任何未完成子任务都会使结果降为 partial。 */
 function emitBatchReviewCompleted(scope: RunBatchScope, state: BatchReviewState): void {
   const { store, projectId, runId, batches, reviewStrength } = scope;
-  if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+  if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) return;
   const accuracy = state.reviewTaskOutcomes.find((item) => item.task === 'accuracyReview');
   reconcileDeterministicMustFixFindings(scope, state);
   let reviewStatus: 'completed' | 'partial' | 'failed' | 'timeout' = 'completed';
@@ -652,7 +658,7 @@ async function runStyleReview(
 ): Promise<void> {
   const { store, projectId, runId } = scope;
   const { batchContext, batchIndex, batch, reviewedItems, translations, initialDrafts, translationBrief } = state;
-  if (store.getRunStatus(projectId, runId) === 'cancelled') return;
+  if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) return;
   const startedAt = Date.now();
   const task = options.task;
   const stage = task === 'chineseEditorial'
@@ -696,9 +702,9 @@ async function runStyleReview(
         id: item.id, source: item.text, draft: translations.get(item.id)!,
         kind: item.kind, contextPath: item.contextPath,
       })),
-    }, runId + '-' + stage + '-' + batchIndex, taskScope);
+    }, runId + '-' + stage + '-' + batchIndex, taskScope, scope.signal);
 
-    if (store.getRunStatus(projectId, runId) === 'cancelled') {
+    if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) {
       store.appendEvent(projectId, runId, 'review.discarded', {
         batchIndex, stage, reason: 'cancelled while reviewer was in flight',
       });
@@ -864,7 +870,7 @@ async function runBilingualReview(
       initialDraft: state.initialDrafts.get(item.id),
       kind: item.kind, contextPath: item.contextPath,
     })),
-    }, requestId, reviewScope);
+    }, requestId, reviewScope, scope.signal);
   } catch (error) {
     state.reviewTaskOutcomes.push({
       task: 'accuracyReview', stage, status: reviewFailureStatus(error),
@@ -874,7 +880,7 @@ async function runBilingualReview(
     throw error;
   }
 
-  if (store.getRunStatus(projectId, runId) === 'cancelled') {
+  if ((store.getRunStatus(projectId, runId) === 'cancelled' || scope.signal?.aborted)) {
     restoreInitialDrafts(state);
     store.appendEvent(projectId, runId, 'review.discarded', {
       batchIndex, stage, reason: 'cancelled while accuracy reviewer was in flight',

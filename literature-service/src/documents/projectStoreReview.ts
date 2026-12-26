@@ -476,9 +476,13 @@ export function acceptCandidates(store: DocumentProjectStore, projectId: string,
       if (sameSourceManual || newerAccepted) {
         if (sameSourceManual) preservedManual.push(row.segment_id);
         else preservedNewerAccepted.push(row.segment_id);
+        // 同步把 candidate_result_id 指向实际保留的已采纳译文。
+        // 否则行状态已是 accepted，runSummary 却仍按旧 candidate_result_id join 出被跳过的候选正文。
+        const preservedResultId = (sameSourceManual as { result_id?: string } | undefined)?.result_id ||
+          (newerAccepted?.result_id || row.candidate_result_id);
         db.prepare(
-          "UPDATE run_segments SET status = 'accepted', updated_at = ? WHERE run_id = ? AND segment_id = ?",
-        ).run(now, runId, row.segment_id);
+          "UPDATE run_segments SET status = 'accepted', candidate_result_id = ?, updated_at = ? WHERE run_id = ? AND segment_id = ?",
+        ).run(preservedResultId, now, runId, row.segment_id);
         continue;
       }
       db.prepare(

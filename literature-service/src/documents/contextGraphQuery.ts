@@ -5,7 +5,10 @@
  * 单独成模块后可以让 UI 侧的读取逻辑独立演进。
  */
 
+import { type DatabaseSync } from 'node:sqlite';
 import { getDocumentProjectStore } from './projectStore.ts';
+import { normalizeCanonicalEntityKind } from './canonicalEntityPolicy.ts';
+import { isOwnedByOtherLiveProcess } from './runProcessOwnership.ts';
 import {
   assertNoActiveTranslation,
   getMeta,
@@ -43,10 +46,12 @@ export function getContextGraphStatus(projectId: string, runId?: string): Record
     ).get(revisionId) as any)?.count || 0),
   };
   const activeRows = db.prepare(
-    "SELECT run_id FROM context_graph_runs WHERE source_revision_id = ? AND status IN ('queued','running')"
-  ).all(revisionId) as Array<{ run_id: string }>;
+    "SELECT run_id, owner_pid, heartbeat_at FROM context_graph_runs WHERE source_revision_id = ? AND status IN ('queued','running')"
+  ).all(revisionId) as Array<{ run_id: string; owner_pid?: number | null; heartbeat_at?: string | null }>;
   for (const activeRow of activeRows) {
-    if (activeAnalyses.get(projectId) !== activeRow.run_id) {
+    // 另一个进程（如 CLI）正在跑的分析不在本进程 activeAnalyses 里，但也不是孤儿。
+    if (activeAnalyses.get(projectId) !== activeRow.run_id &&
+        !isOwnedByOtherLiveProcess(activeRow.owner_pid, activeRow.heartbeat_at)) {
       reconcileOrphanedContextGraphRun(
         projectId, db, activeRow.run_id,
         '检测到没有对应执行任务的陈旧预处理记录；已收敛为失败，可重新分析。',
@@ -293,10 +298,18 @@ export function reviewContextGraphItems(
         now, item.id, revisionId,
       );
     }
-    // 调用方给了更新后的 LiteraryMemory 投影时，让它与图谱拒绝
-    // 处在同一个 SQLite 写事务里。记忆校验失败会回滚所有节点/边决定，
-    // 而不是留下两个不一致的投影。
-    if (memory !== undefined) store.saveLiteraryMemory(projectId, memory);
+    // 服务端必须持久化拒绝墓碑，不能只依赖扩展传来的 memory 投影。
+    // 否则单条 review（不带 memory）只改了图谱 status，LiteraryMemory 里的活动实体/关系和
+    // 后续 context_delta 重建仍可能把被拒绝项带回来。
+    // 与节点/边状态更新放在同一个 SQLite 写事务内，记忆校验失败整体回滚。
+    const tombstones = deriveRejectedTombstones(db, revisionId, normalized);
+    if (memory !== undefined || tombstones.length) {
+      const baseMemory = memory !== undefined
+        ? (memory && typeof memory === 'object' && !Array.isArray(memory) ? { ...(memory as Record<string, any>) } : {})
+        : readStoredMemorySnapshot(db);
+      const mergedTombstones = mergeTombstoneLists(baseMemory.rejectedItems, tombstones);
+      store.saveLiteraryMemory(projectId, { ...baseMemory, rejectedItems: mergedTombstones });
+    }
     for (const item of reviewed) {
       store.appendEvent(projectId, null, 'context-graph.reviewed', {
         type: item.type, id: item.id, previousStatus: item.previousStatus,
@@ -310,6 +323,68 @@ export function reviewContextGraphItems(
   }
 
   return reviewed;
+}
+
+/** 直接读取当前持久化的 LiteraryMemory JSON（纯读，不触发 getCurrentLiteraryMemory 的兼容写迁移）。 */
+function readStoredMemorySnapshot(db: DatabaseSync): Record<string, any> {
+  const revision = db.prepare("SELECT value FROM project_meta WHERE key = 'current_literary_memory_revision_id'").get() as { value?: string } | undefined;
+  if (!revision?.value) return {};
+  const row = db.prepare('SELECT memory_json FROM literary_memory_revisions WHERE memory_revision_id = ?').get(revision.value) as { memory_json?: string } | undefined;
+  try {
+    const parsed = JSON.parse(row?.memory_json || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch { return {}; }
+}
+
+/** 按服务端真实的图谱节点/边记录生成拒绝墓碑（实体含规范类型与别名；关系含主谓宾）。 */
+function deriveRejectedTombstones(
+  db: DatabaseSync,
+  revisionId: string,
+  items: Array<{ type: string; id: string; status: string }>,
+): Array<Record<string, any>> {
+  const tombstones: Array<Record<string, any>> = [];
+  for (const item of items) {
+    if (item.status !== 'rejected') continue;
+    if (item.type === 'node') {
+      const row = db.prepare('SELECT name, kind, attributes_json FROM context_graph_nodes WHERE node_id = ? AND source_revision_id = ?').get(item.id, revisionId) as any;
+      if (!row) continue;
+      let attributes: any = {};
+      try { attributes = JSON.parse(row.attributes_json || '{}'); } catch { attributes = {}; }
+      const kind = normalizeCanonicalEntityKind(row.kind === 'character' ? 'person' : (attributes.entityKind || 'other'));
+      const aliases = Array.isArray(attributes.aliases)
+        ? attributes.aliases.filter((value: unknown): value is string => typeof value === 'string' && !!value.trim()).slice(0, 8).map((value: string) => value.trim().slice(0, 80))
+        : [];
+      tombstones.push({ type: 'entity', source: String(row.name || '').slice(0, 120), kind, aliases });
+    } else {
+      const edge = db.prepare('SELECT source_node_id, target_node_id, kind, attributes_json FROM context_graph_edges WHERE edge_id = ? AND source_revision_id = ?').get(item.id, revisionId) as any;
+      if (!edge) continue;
+      const sourceNode = db.prepare('SELECT name FROM context_graph_nodes WHERE node_id = ? AND source_revision_id = ?').get(edge.source_node_id, revisionId) as { name?: string } | undefined;
+      const targetNode = db.prepare('SELECT name FROM context_graph_nodes WHERE node_id = ? AND source_revision_id = ?').get(edge.target_node_id, revisionId) as { name?: string } | undefined;
+      let attributes: any = {};
+      try { attributes = JSON.parse(edge.attributes_json || '{}'); } catch { attributes = {}; }
+      const subject = String(sourceNode?.name || '').slice(0, 120);
+      const object = String(targetNode?.name || '').slice(0, 120);
+      const predicate = String(attributes.predicate || edge.kind || '').slice(0, 100);
+      if (subject && predicate && object) tombstones.push({ type: 'relationship', subject, predicate, object });
+    }
+  }
+  return tombstones;
+}
+
+/** 合并既有墓碑与新墓碑，按键去重，避免每次 review 都往 rejectedItems 塞重复项。 */
+function mergeTombstoneLists(existing: unknown, additions: Array<Record<string, any>>): Array<Record<string, any>> {
+  const result: Array<Record<string, any>> = Array.isArray(existing) ? [...existing] : [];
+  const keyOf = (item: Record<string, any>) => item.type === 'entity'
+    ? ['entity', String(item.source || '').toLowerCase(), String(item.kind || 'other')]
+    : ['relationship', String(item.subject || '').toLowerCase(), String(item.predicate || '').toLowerCase(), String(item.object || '').toLowerCase()];
+  const keys = new Set(result.map((item) => keyOf(item || {}).join('\u0000')));
+  for (const item of additions) {
+    const key = keyOf(item).join('\u0000');
+    if (keys.has(key)) continue;
+    keys.add(key);
+    result.push(item);
+  }
+  return result;
 }
 
 /**

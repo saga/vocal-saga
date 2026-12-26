@@ -23,9 +23,6 @@ import {
 export { parseAgentModel, buildAgentPrompt, parseJsonObject, parseJsonValue, normalizeMessages } from './json.ts';
 export { validateSegments } from './literary.ts';
 
-const app = express();
-app.disable('x-powered-by');
-
 /**
  * 组装并启动本机 HTTP 服务。
  *
@@ -33,6 +30,9 @@ app.disable('x-powered-by');
  * 然后才注册来源/Host 检查与 body parser，最后开始监听。不要把大请求体解析移到安全校验之前。
  */
 export function startLocalAgentServer() {
+  // 每次调用创建独立 Express app，避免测试/多次启动把中间件叠加到模块级单例上。
+  const app = express();
+  app.disable('x-powered-by');
   if (!['127.0.0.1', 'localhost', '::1'].includes(HOST)) {
     throw new Error('LOCAL_AGENT_HOST 必须是 loopback 地址（默认 127.0.0.1），本服务不允许监听局域网');
   }
@@ -169,4 +169,5 @@ export function startLocalAgentServer() {
     clearInterval(pollingTimer);
     flushPolling();
   });
+  return server;
 }

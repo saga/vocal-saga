@@ -141,6 +141,12 @@ export function persistAnalysisGraph(input: GraphPersistInput): void {
   const { db } = ctx;
   db.exec('BEGIN IMMEDIATE');
   try {
+    // 防迟到写入闸门：预处理若在模型调用期间被取消（status 已改为 failed/非活动状态），
+    // 即使某个不响应 interrupt 的 Provider 后来返回了完整结果，也绝不能覆盖或复活图谱。
+    const runRow = db.prepare('SELECT status FROM context_graph_runs WHERE run_id = ?').get(ctx.runId) as { status?: string } | undefined;
+    if (!runRow || !['queued', 'running'].includes(String(runRow.status))) {
+      throw new Error('全书预处理已取消或已结束，拒绝写入迟到图谱结果（状态：' + String(runRow?.status || 'missing') + '）');
+    }
     // 在事务里重建模型生成的图谱条目，但保留用户决定，
     // 以及那些仍被存活的用户确认/拒绝边引用的模型默认端点。
     clearReplaceableModelGeneratedContextGraphItems(db, ctx.revisionId);

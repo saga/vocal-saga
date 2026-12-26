@@ -25,11 +25,49 @@ export function getLogFilePath(): string {
   return path.join(dataDir, 'logs', 'local-agent.log');
 }
 
+/** 单个日志文件的最大体积（默认 10 MiB），超出后滚动到同名 `.1` 备份（最多保留 2 份，防止无限增长）。 */
+const DEFAULT_MAX_LOG_BYTES = 10 * 1024 * 1024;
+const LOG_ROTATION_CHECK_INTERVAL = 100;
+
+let trackedLogPath = '';
+let trackedLogBytes = 0;
+let logSizeCheckCountdown = 0;
+
+/**
+ * 当 filePath 超过 maxBytes 时滚动为 `${filePath}.1`（覆盖上一份 .1 备份）。
+ * 只保留一个滚动备份，控制磁盘占用有界；返回是否发生了滚动。
+ */
+export function rotateLogFileIfNeeded(filePath: string, maxBytes = DEFAULT_MAX_LOG_BYTES): boolean {
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size <= maxBytes) return false;
+    const backupPath = filePath + '.1';
+    try { fs.rmSync(backupPath, { force: true }); } catch { /* 备份不存在时忽略 */ }
+    fs.renameSync(filePath, backupPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** 追加一行到日志文件；失败时静默，避免日志本身影响主流程。 */
 export function appendLogToFile(line: string): void {
   try {
     const file = getLogFilePath();
     fs.mkdirSync(path.dirname(file), { recursive: true });
+    // 摊销大小检查：每 100 行才 stat 一次文件大小，避免高频日志放大同步 IO 开销。
+    if (trackedLogPath !== file || logSizeCheckCountdown <= 0) {
+      trackedLogPath = file;
+      logSizeCheckCountdown = LOG_ROTATION_CHECK_INTERVAL;
+      try { trackedLogBytes = fs.statSync(file).size; } catch { trackedLogBytes = 0; }
+      if (rotateLogFileIfNeeded(file)) trackedLogBytes = 0;
+    }
+    logSizeCheckCountdown -= 1;
+    const lineBytes = Buffer.byteLength(line + '\n', 'utf8');
+    trackedLogBytes += lineBytes;
+    if (trackedLogBytes > DEFAULT_MAX_LOG_BYTES) {
+      if (rotateLogFileIfNeeded(file)) trackedLogBytes = 0;
+    }
     // 必须是真实换行。历史版本这里写成 '\\n'（字面反斜杠 + n），导致整个日志文件只有
     // 一个物理行，wc -l / tail / grep -n 全部失效，1.2 MB 的日志无法按行检索。
     fs.appendFileSync(file, line + '\n', { encoding: 'utf8' });

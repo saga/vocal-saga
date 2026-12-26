@@ -10,7 +10,8 @@ import { ANALYSIS_TIMEOUT_MS } from '../config.ts';
 import { type parseAgentModel } from '../json.ts';
 import { getCodeBuddyTaskProfile } from '../agents/taskProfiles.ts';
 import { runAgentStructured } from '../agents/runner.ts';
-import { formatTurnUsageLog } from '../agents/usage.ts';
+import { formatTurnUsageLog, summarizeTurnUsage } from '../agents/usage.ts';
+import { getDocumentProjectStore } from './projectStore.ts';
 import { logInfo, logWarn } from '../log.ts';
 import {
   ANALYSIS_SCHEMA,
@@ -33,6 +34,71 @@ import {
   type ContextGraphAnalysisStrategy,
 } from './contextGraphWorkflow.ts';
 
+/**
+ * Context Graph 模型调用的统一审计账本与用量事件（ADR-0002）：
+ * 每次真实模型调用都落盘输入快照、原始结构化输出/失败错误，以及 model.usage token 计量，
+ * 不再只把 token 打印到文件日志里导致预处理费用在账本中缺失。
+ */
+async function runAuditedContextGraphCall(input: {
+  projectId: string;
+  runId: string;
+  stage: string;
+  requestId: string;
+  systemPrompt: string;
+  userPrompt: string;
+  schema: Record<string, unknown>;
+  agent: ReturnType<typeof parseAgentModel>;
+  taskProfile: ReturnType<typeof getCodeBuddyTaskProfile>;
+  options: {
+    timeoutMs: number;
+    signal?: AbortSignal;
+    persistSession?: boolean;
+    sessionId?: string;
+    onSessionId?: (sessionId: string) => void;
+  };
+}): Promise<Awaited<ReturnType<typeof runAgentStructured>>> {
+  const store = getDocumentProjectStore();
+  const { projectId, runId, stage, requestId, systemPrompt, userPrompt, schema, agent, taskProfile, options } = input;
+  const eventStage = 'context-graph:' + stage;
+  store.appendEvent(projectId, runId, 'context-graph.audit.input', {
+    stage: eventStage, requestId, provider: agent.provider, model: agent.model || '<runtime-default>',
+    timeoutMs: options.timeoutMs,
+    audit: { systemPrompt, userPrompt, schema },
+  });
+  const startedAt = Date.now();
+  try {
+    const result = await runAgentStructured(
+      { provider: agent.provider, model: agent.model },
+      userPrompt, systemPrompt, schema, requestId,
+      'context-graph:' + projectId + ':' + runId + ':' + stage,
+      taskProfile,
+      options,
+    );
+    store.appendEvent(projectId, runId, 'context-graph.audit.output', {
+      stage: eventStage, requestId, durationMs: Date.now() - startedAt,
+      audit: { response: result.result },
+    });
+    const usageSummary = summarizeTurnUsage(result.usage);
+    if (usageSummary) {
+      store.appendEvent(projectId, runId, 'model.usage', {
+        stage: eventStage, task: 'contextGraph', batchIndex: 0, requestId,
+        provider: agent.provider,
+        model: result.providerReportedModels?.[result.providerReportedModels.length - 1] || agent.model || '<runtime-default>',
+        thinkingMode: taskProfile.thinkingMode, effort: taskProfile.effort,
+        ...usageSummary,
+      });
+    }
+    return result;
+  } catch (error) {
+    store.appendEvent(projectId, runId, 'context-graph.audit.failed', {
+      stage: eventStage, requestId, durationMs: Date.now() - startedAt,
+      error: error instanceof Error ? error.message : String(error),
+      audit: { userPrompt },
+    });
+    throw error;
+  }
+}
+
 /** A 方案：一次结构化调用产出整本图谱；失败即整体失败，不做部分采纳。 */
 export async function runSingleShotAnalysis(input: {
   db: DatabaseSync;
@@ -43,18 +109,15 @@ export async function runSingleShotAnalysis(input: {
   agent: ReturnType<typeof parseAgentModel>;
   taskProfile: ReturnType<typeof getCodeBuddyTaskProfile>;
   modelAnalysisStartedAt: number;
+  signal?: AbortSignal;
 }): Promise<Record<string, any>> {
-  const { db, projectId, revisionId, runId, prompt, agent, taskProfile, modelAnalysisStartedAt } = input;
-  const analysisRun = await runAgentStructured(
-    { provider: agent.provider, model: agent.model },
-    prompt,
-    DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
-    ANALYSIS_SCHEMA,
-    runId,
-    'context-graph:' + projectId + ':' + revisionId + ':' + runId,
-    taskProfile,
-    { timeoutMs: ANALYSIS_TIMEOUT_MS },
-  );
+  const { db, projectId, runId, prompt, agent, taskProfile, modelAnalysisStartedAt } = input;
+  const analysisRun = await runAuditedContextGraphCall({
+    projectId, runId, stage: 'single-shot', requestId: runId,
+    systemPrompt: DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT, userPrompt: prompt, schema: ANALYSIS_SCHEMA,
+    agent, taskProfile,
+    options: { timeoutMs: ANALYSIS_TIMEOUT_MS, signal: input.signal },
+  });
   if (analysisRun.usage) logInfo('context-graph', formatTurnUsageLog(analysisRun.usage));
   const output = analysisRun.result;
   if (!output || Array.isArray(output)) throw new Error('Context Graph 分析返回了非对象结果。');
@@ -84,6 +147,7 @@ export async function completeStyleGuide(input: {
   sampleIds: Set<string>;
   samples: Segment[];
   workflowSessionId?: string;
+  signal?: AbortSignal;
 }): Promise<{
   styleRepairUsed: boolean;
   styleFieldCoverage: Record<string, boolean>;
@@ -106,19 +170,18 @@ export async function completeStyleGuide(input: {
     // 只补这些字段，而不是拿一份空文风指南假装这轮完成了。
     logWarn('context-graph', '文风字段为空，启动定向补全 · strategy=' + strategy + ' · fields=' + missingStyleDimensions.join(','));
     const repairStartedAt = Date.now();
-    const repairRun = await runAgentStructured(
-      { provider: agent.provider, model: agent.model },
-      buildContextGraphWorkflowPrompt(
-        'style', prompt, data, strategy === 'B' && agent.provider === 'workbuddy' && !!workflowSessionId,
-      ) + '\n\n上次结构化响应中的以下字段为空：' + missingStyleDimensions.join('、') +
-        '。请重新分析并全部填写这些字段；不能返回空字符串或空规则数组。保持其他字段的证据边界，不要编造原文证据。',
-      DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT,
-      buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'style'),
-      runId + ':style-repair',
-      'context-graph:' + projectId + ':' + revisionId + ':' + runId,
-      taskProfile,
-      {
+    const repairPrompt = buildContextGraphWorkflowPrompt(
+      'style', prompt, data, strategy === 'B' && agent.provider === 'workbuddy' && !!workflowSessionId,
+    ) + '\n\n上次结构化响应中的以下字段为空：' + missingStyleDimensions.join('、') +
+      '。请重新分析并全部填写这些字段；不能返回空字符串或空规则数组。保持其他字段的证据边界，不要编造原文证据。';
+    const repairRun = await runAuditedContextGraphCall({
+      projectId, runId, stage: 'style-repair', requestId: runId + ':style-repair',
+      systemPrompt: DEFAULT_CONTEXT_GRAPH_SYSTEM_PROMPT, userPrompt: repairPrompt,
+      schema: buildContextGraphWorkflowSchema(ANALYSIS_SCHEMA, 'style'),
+      agent, taskProfile,
+      options: {
         timeoutMs: Math.min(ANALYSIS_TIMEOUT_MS, 5 * 60 * 1000),
+        signal: input.signal,
         ...(strategy === 'B' && agent.provider === 'workbuddy' ? {
           persistSession: true,
           ...(workflowSessionId ? { sessionId: workflowSessionId } : {}),
@@ -128,7 +191,7 @@ export async function completeStyleGuide(input: {
           },
         } : {}),
       },
-    );
+    });
     if (!repairRun.result || Array.isArray(repairRun.result)) throw new Error('Context Graph 文风补全返回了非对象结果。');
     const repairedStyle = repairRun.result as Record<string, any>;
     Object.assign(data, repairedStyle);

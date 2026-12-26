@@ -25,6 +25,7 @@ import {
   createRun, appendEvent, addEvent, makeRunFingerprint, listRuns, getRun, getRunStatus, setRunStatus,
   markRunSegments, finishRun, getRunContext, runSummary, getRunSegmentIds, getRunSegmentsForExecution,
   getPrecedingSegments, getSegments, getEvents,
+  claimRunOwnership, touchRunHeartbeat, releaseRunOwnership, assertRunNotOwnedByOtherProcess,
 } from './projectStoreRuns.ts';
 import {
   savePrompt, listPrompts, publicPrompt, saveLiteraryMemory, getCurrentLiteraryMemory, listLiteraryMemoryRevisions,
@@ -548,6 +549,20 @@ export class DocumentProjectStore {
     return markRunSegments(this, projectId, runId, segmentIds, status, error);
   }
 
+  /** 跨进程执行租约：原子认领 / 心跳 / 释放 / 他人存活校验。实现见 projectStoreRuns.ts。 */
+  claimRunOwnership(projectId: string, runId: string): boolean {
+    return claimRunOwnership(this, projectId, runId);
+  }
+  touchRunHeartbeat(projectId: string, runId: string): void {
+    return touchRunHeartbeat(this, projectId, runId);
+  }
+  releaseRunOwnership(projectId: string, runId: string): void {
+    return releaseRunOwnership(this, projectId, runId);
+  }
+  assertRunNotOwnedByOtherProcess(projectId: string, runId: string): void {
+    return assertRunNotOwnedByOtherProcess(this, projectId, runId);
+  }
+
   /**
    * 原子提交一个模型批次的候选译文与审校发现，仅在 Run 活动时允许。
    * 状态检查与所有写入共享 BEGIN IMMEDIATE，防止取消/暂停请求在检查与迟到写入之间交错。
@@ -677,4 +692,22 @@ export function getDocumentProjectStore(): DocumentProjectStore {
 /** 仅测试使用：丢弃共享实例，下一次 getDocumentProjectStore 会重新初始化。 */
 export function resetDocumentProjectStoreForTests(): void {
   sharedStore = null;
+}
+
+/**
+ * 进程优雅退出前关闭共享 Store 打开的所有 SQLite 连接并释放文件句柄。
+ * 仅关闭数据库连接，不修改任何 Run 状态（残留 running Run 由下次启动按所有权租约恢复）。
+ */
+export function closeDocumentProjectStoreForShutdown(): void {
+  const store = sharedStore;
+  sharedStore = null;
+  if (!store) return;
+  for (const handle of store.projectDbs.values()) {
+    try { handle.close(); } catch { /* 已关闭 */ }
+  }
+  store.projectDbs.clear();
+  if (store.catalog) {
+    try { store.catalog.close(); } catch { /* 已关闭 */ }
+    store.catalog = undefined;
+  }
 }

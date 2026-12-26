@@ -219,7 +219,7 @@ function reviewAuditStage(input: Record<string, any>): string {
  * 一个小批次失败时继续处理其他小批次；有部分成功就返回部分结果并显式标记缺失，
  * 只有所有小批次都失败时才抛错。调用方据此保留未审校初译并标记 needs_review。
  */
-export async function runLiteraryReviewWithMissingRetry(input: Record<string, any>, requestId: string, sessionScope?: string): Promise<any> {
+export async function runLiteraryReviewWithMissingRetry(input: Record<string, any>, requestId: string, sessionScope?: string, signal?: AbortSignal): Promise<any> {
   const originalSegments = Array.isArray(input.segments) ? input.segments : [];
   const reviewContextGraph = input.translationBrief && typeof input.translationBrief === 'object'
     ? (input.translationBrief as any).contextGraph ?? null
@@ -285,6 +285,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
   let retryCallCount = 0;
 
   for (let chunkIndex = 0; chunkIndex < reviewGroups.length; chunkIndex++) {
+    if (signal?.aborted) throw new Error('文学审校已取消');
     const chunkSegments = reviewGroups[chunkIndex]!;
     const chunkIds = chunkSegments.map((segment: any) => String(segment.id));
     const chunkRequestId = reviewGroups.length > 1
@@ -316,7 +317,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
     const initialStartedAt = Date.now();
     modelCallCount++;
     try {
-      rawInitial = await runLiteraryReview(chunkInput, chunkRequestId, sessionScope);
+      rawInitial = await runLiteraryReview(chunkInput, chunkRequestId, sessionScope, signal);
       if (runId) recordRunModelCall(runId, { role: 'review', stage: stageName, durationMs: Date.now() - initialStartedAt });
       if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.output', {
         ...auditBase,
@@ -325,6 +326,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
         audit: { response: rawInitial },
       });
     } catch (error) {
+      if (signal?.aborted) throw error;
       const message = error instanceof Error ? error.message : String(error);
       if (runId) {
         recordRunModelCall(runId, {
@@ -364,7 +366,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
         modelCallCount++;
         retryCallCount++;
         try {
-          const rawRetry = await runLiteraryReview(retryInput, retryRequestId, sessionScope);
+          const rawRetry = await runLiteraryReview(retryInput, retryRequestId, sessionScope, signal);
           if (runId) recordRunModelCall(runId, { role: 'review', stage: stageName, retry: true, durationMs: Date.now() - retryStartedAt });
           if (projectId && runId) store.appendEvent(projectId, runId, 'review.audit.retry-output', {
             ...auditBase,
@@ -376,6 +378,7 @@ export async function runLiteraryReviewWithMissingRetry(input: Record<string, an
           const retry = restoreReview(rawRetry, retrySegments);
           chunkResult = mergeLiteraryReviewRetryResults(initial, retry, chunkIds);
         } catch (error) {
+          if (signal?.aborted) throw error;
           const retryError = error instanceof Error ? error.message : String(error);
           if (runId) {
             recordRunModelCall(runId, {

@@ -12,6 +12,7 @@ import { type RunStatus } from './documentStrategy.ts';
 import { logWorkflowEvent } from './documentWorkflowLog.ts';
 import { type CreateRunInput, type DocumentProjectStore } from './projectStore.ts';
 import { sanitizeProjectLiteraryMemory } from './voiceContext.ts';
+import { isOwnedByOtherLiveProcess } from './runProcessOwnership.ts';
 
 /**
  * 持久化一次翻译执行计划。
@@ -131,7 +132,7 @@ export function createRun(store: DocumentProjectStore, projectId: string, input:
     if (inFlight?.run_id) {
       throw Object.assign(new Error('当前文档已有尚未完成最终化的翻译任务：' + inFlight.run_id), { status: 409 });
     }
-    db.prepare('INSERT INTO translation_runs(run_id, source_revision_id, prompt_revision_id, literary_memory_revision_id, status, scope_json, run_fingerprint, provider, model, source_lang, target_lang, translation_mode, review_enabled, parent_run_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    db.prepare('INSERT INTO translation_runs(run_id, source_revision_id, prompt_revision_id, literary_memory_revision_id, status, scope_json, run_fingerprint, provider, model, source_lang, target_lang, translation_mode, review_enabled, parent_run_id, created_at, context_memory_committed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)')
       .run(runId, sourceRevisionId, promptRow.prompt_revision_id, literaryMemoryRevisionId, selected.length ? 'queued' : 'completed', JSON.stringify({ ...scope, type: scopeType }), runFingerprint,
         config.provider || 'workbuddy', config.model || 'auto', config.sourceLang || 'auto', config.targetLang || 'zh',
         config.translationMode || 'technical', config.literaryReview ? 1 : 0, input.parentRunId || null, createdAt);
@@ -175,6 +176,56 @@ export function appendEvent(store: DocumentProjectStore, projectId: string, runI
   } catch (error) {
     logError('document-agent', '事件写入失败 · ' + type + ' · ' + (error instanceof Error ? error.message : String(error)));
     throw error;
+  }
+}
+
+/**
+ * 原子认领 Run 的执行所有权（跨进程互斥）。
+ * 若 Run 已被另一个仍存活、心跳正常的进程持有，或已进入终态/awaiting_acceptance，返回 false（不抛错、不改对方状态）。
+ */
+export function claimRunOwnership(store: DocumentProjectStore, projectId: string, runId: string): boolean {
+  const db = store.openProjectDb(projectId);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare('SELECT status, owner_pid, heartbeat_at FROM translation_runs WHERE run_id = ?').get(runId) as {
+      status?: string; owner_pid?: number | null; heartbeat_at?: string | null;
+    } | undefined;
+    if (!row) throw Object.assign(new Error('找不到翻译运行：' + runId), { status: 404 });
+    const claimable = !['cancelled', 'completed', 'awaiting_acceptance'].includes(String(row.status)) &&
+      !isOwnedByOtherLiveProcess(row.owner_pid, row.heartbeat_at);
+    if (!claimable) {
+      db.exec('ROLLBACK');
+      return false;
+    }
+    db.prepare('UPDATE translation_runs SET owner_pid = ?, heartbeat_at = ? WHERE run_id = ?')
+      .run(process.pid, isoNow(), runId);
+    db.exec('COMMIT');
+    return true;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction may already have rolled back */ }
+    throw error;
+  }
+}
+
+/** 刷新本进程持有的 Run 心跳（只更新 owner_pid 仍属于当前进程的 Run，防止取消后迟到心跳复活所有权）。 */
+export function touchRunHeartbeat(store: DocumentProjectStore, projectId: string, runId: string): void {
+  store.openProjectDb(projectId).prepare('UPDATE translation_runs SET heartbeat_at = ? WHERE run_id = ? AND owner_pid = ?')
+    .run(isoNow(), runId, process.pid);
+}
+
+/** 释放本进程持有的 Run 所有权租约（执行结束或退出时调用）。 */
+export function releaseRunOwnership(store: DocumentProjectStore, projectId: string, runId: string): void {
+  store.openProjectDb(projectId).prepare('UPDATE translation_runs SET owner_pid = NULL, heartbeat_at = NULL WHERE run_id = ? AND owner_pid = ?')
+    .run(runId, process.pid);
+}
+
+/** 校验 Run 当前未被另一个存活进程执行；供 HTTP /resume 等路由在改状态前做跨进程防重。 */
+export function assertRunNotOwnedByOtherProcess(store: DocumentProjectStore, projectId: string, runId: string): void {
+  const row = store.openProjectDb(projectId).prepare('SELECT owner_pid, heartbeat_at FROM translation_runs WHERE run_id = ?').get(runId) as {
+    owner_pid?: number | null; heartbeat_at?: string | null;
+  } | undefined;
+  if (row && isOwnedByOtherLiveProcess(row.owner_pid, row.heartbeat_at)) {
+    throw Object.assign(new Error('该运行已由另一个本机进程正在执行（PID=' + row.owner_pid + '），拒绝重复恢复。'), { status: 409 });
   }
 }
 

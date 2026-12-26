@@ -120,3 +120,14 @@ export function takeRunUsage(runId: string): TurnUsage | null {
   runUsageTotals.delete(runId);
   return usage;
 }
+
+/**
+ * 无条件清空某 Run 的所有进程内遥测状态（幂等）。
+ * 用于 executeRun 的 finally 兜底：取消、暂停、预处理提前返回、抛错等不经过 finalizeRunExecution 的分支
+ * 也必须释放这些 Map 条目，避免长跑服务随 Run 数量持续累积内存。
+ */
+export function clearRunTelemetry(runId: string): void {
+  runUsageTotals.delete(runId);
+  runCallStats.delete(runId);
+  runReviewAdaptiveState.delete(runId);
+}

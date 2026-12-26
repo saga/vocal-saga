@@ -72,7 +72,12 @@ export function setTranslationCache(cacheKey: string, value: unknown, ttlMs: num
     throw Object.assign(new Error('单条缓存超过 2 MiB'), { status: 413 });
   }
   const now = Date.now();
-  const ttl = Number.isFinite(ttlMs) ? Math.max(60_000, Math.min(ttlMs, 90 * 24 * 60 * 60 * 1000)) : 7 * 24 * 60 * 60 * 1000;
+  // ttlMs=0 按路由契约表示“立即过期”（不生效缓存），其余正数钳制在 60s~365 天，与 localApiRoutes 校验一致。
+  const ttl = ttlMs === 0
+    ? 0
+    : Number.isFinite(ttlMs)
+      ? Math.max(60_000, Math.min(ttlMs, 365 * 24 * 60 * 60 * 1000))
+      : 7 * 24 * 60 * 60 * 1000;
   db!.prepare(
     'INSERT INTO translation_cache(cache_key, payload_json, created_at, expires_at, hits) VALUES (?, ?, ?, ?, 0) ' +
     'ON CONFLICT(cache_key) DO UPDATE SET payload_json=excluded.payload_json, created_at=excluded.created_at, expires_at=excluded.expires_at, hits=0'
@@ -106,7 +111,7 @@ export function normalizeDocumentSegments(input: unknown) {
  * 表最多保留最近 30 条会话。
  */
 export function saveDocumentSession(sessionId: string, title: string, format: string, payload: unknown, mergeExisting = false) {
-  if (!sessionId || sessionId.length > 200) throw Object.assign(new Error('sessionId 必须是 1-200 字符'), { status: 400 });
+  if (!sessionId || sessionId.length > 500) throw Object.assign(new Error('sessionId 必须是 1-500 字符'), { status: 400 });
   let storedPayload = payload;
   if (mergeExisting && payload && typeof payload === 'object' && !Array.isArray(payload)) {
     const existing = db!.prepare('SELECT payload_json FROM document_sessions WHERE session_id = ?').get(sessionId) as { payload_json?: string } | undefined;
@@ -190,4 +195,12 @@ export function saveHistory({ id, endpoint, agent, body, output, error, duration
     'DELETE FROM request_history WHERE id IN (' +
     'SELECT id FROM request_history ORDER BY created_at DESC LIMIT -1 OFFSET ?)'
   ).run(MAX_HISTORY_ROWS);
+}
+
+/** 进程优雅退出前关闭通用库句柄（释放 WAL 锁），幂等。 */
+export function closeDatabaseForShutdown(): void {
+  if (!db) return;
+  const handle = db;
+  db = undefined;
+  try { handle.close(); } catch { /* 已关闭 */ }
 }

@@ -7,6 +7,7 @@ import {
   applyCodeBuddyTaskPrompt,
   codeBuddyPromptCacheEnv,
   codeBuddyThinkingOption,
+  getCodeBuddyTaskProfile,
   normalizeCodeBuddyTaskProfile,
   normalizeCodeBuddyTaskProfiles,
   resolveEffectiveAgentModel,
@@ -22,9 +23,17 @@ test('literary translation defaults to disabled thinking at low effort', () => {
   assert.equal(DEFAULT_CODEBUDDY_TASK_PROFILES.translation.effort, 'low');
   assert.deepEqual(
     Object.values(DEFAULT_CODEBUDDY_TASK_PROFILES).map((profile) => profile.model),
-    Array(6).fill('hy4flash'),
-    'all Literature Service task defaults must match the extension model policy and must not silently fall back to GLM-5.3',
+    Array(6).fill(''),
+    'task profile defaults must inherit the project/run model instead of silently overriding it with a hardcoded model',
   );
+  // 常量表与归一化函数的实际默认值必须一致，不能出现常量与归一化默认值分裂。
+  const emptyProfile = getCodeBuddyTaskProfile({}, 'translation');
+  assert.equal(emptyProfile.model, DEFAULT_CODEBUDDY_TASK_PROFILES.translation.model);
+  assert.equal(emptyProfile.fallbackModel, DEFAULT_CODEBUDDY_TASK_PROFILES.translation.fallbackModel);
+  assert.equal(resolveEffectiveTaskModel('user-chosen-model', emptyProfile), 'user-chosen-model');
+  // 显式指定 taskProfile.model 时才覆盖基础模型；'auto' 视同未配置。
+  assert.equal(getCodeBuddyTaskProfile({ taskProfiles: { translation: { model: 'explicit-model' } } }, 'translation').model, 'explicit-model');
+  assert.equal(getCodeBuddyTaskProfile({ taskProfiles: { translation: { model: ' auto ' } } }, 'translation').model, '');
   // 防止缺省或非法配置意外开启初译 Thinking。
   const normalizedEmpty = normalizeCodeBuddyTaskProfiles(undefined);
   assert.equal(normalizedEmpty.translation.thinkingMode, 'disabled');

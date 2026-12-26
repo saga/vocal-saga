@@ -65,7 +65,9 @@
 - `failed` scope 必须 JOIN 失败记录所属的 `translation_runs`，限定当前 `source_revision_id` 并匹配当前 `source_hash`；当前 fingerprint 已自动采纳的译文和当前人工译文不得因历史失败再次入选。旧 fingerprint 的机器译文仍可进入修复范围。
 - `maxModelAttempts` 表示单个 batch 的模型调用总次数，包含首次调用；重试分组不得突破这个总预算。默认 2 次时，首次调用后最多再发起一次包含全部缺失 ID 的定向补齐调用。
 - 原始文件更新必须先完成临时文件写入和原子 rename，再在 SQLite 事务中登记文件 hash/size/path 并切换 current source revision。数据库提交失败必须清理新文件；任何路径都不得先切换 revision 再尝试写原始文件。
-- Run 必须保持 running 直到本轮 context delta 与 LiteraryMemory 的合并事务完成，再进入 awaiting_acceptance 并自动采纳。awaiting_acceptance 是未完成最终化状态，阻止创建下一 Run；服务重启时自动恢复 context-memory merge 与 candidate acceptance。
+- Run 最终化统一执行同一可恢复序列：`finishRun` 汇总状态 → 文学审校门禁判定（未通过自动采纳时转入 `partial` 并保留候选供手动 `/accept`，不得长期滞留 `awaiting_acceptance` 阻塞新建 Run、图谱审阅或来源更新）→ 受保护事务 `acceptCandidates` → 在同一 SQLite 写事务内用 `retainAcceptedEvidenceDeltas` 过滤后的已采纳证据增量合并 LiteraryMemory 并写入 `context_memory_committed = 1`。前台与重启恢复共用 `commitRunContextMemory`（`translationContextMemoryCommit.ts`）；恢复必须重放同一序列，并补做 `completed/partial` 但 `context_memory_committed = 0` 的 Run。
+- 跨进程执行互斥：Run 与 Context Graph 分析执行时持有 `owner_pid` + `heartbeat_at` 租约（每 5s 刷新、30s 超时，进程退出即失效）。任何启动恢复、`getContextGraphStatus` 或孤儿回收都不得把仍由**另一个本机存活进程**持有的 Run/预处理判为 `failed` 或重置其 `running` 片段；Run 执行前必须 `claimRunOwnership` 原子认领。
+- 取消必须立刻生效而非只改状态：Run `/cancel`、项目归档 DELETE（自动取消活动 Run）、Context Graph `/context-graph/cancel` 都必须触发本进程内对应的 `AbortController` 立即中断在飞模型流。Context Graph 取消落库为 `status='failed', phase='cancelled'`（保持 status 枚举兼容）并只写一次 `context-graph.failed`（`reason='user-cancelled'`）；`persistAnalysisGraph` 必须在事务内拒绝非活动 Run 的迟到结果。HTTP 长任务（`/v1/chat/completions`、文学分析/审校、`/api/agent/chat`）在响应未正常结束而客户端断开（`res` close 且 `!writableEnded`）时必须取消模型调用。
 - Candidate acceptance 必须验证 Run source revision 仍是当前版本，并保护同一 source hash 上所有更新的 accepted result（agent/imported/manual），不能只保护 manual。旧 Run 延迟恢复不得覆盖新 Run 的已采纳结果。
 - 中文单语文学编辑结果只能作为 provisional edit。必须由后续双语审校按 segment 明确覆盖并返回完整非空译文后，才可写入候选；以双语审校最终文本为准。未覆盖、missing、空/格式无效、retry 失败或审校调用异常的 segment 必须自动恢复初译，并确保 provisional edit 不进入候选、context delta 或 LiteraryMemory。部分覆盖按 segment 分别处理；若双语复核将某项改回初译，对应中文单语 finding 自动 dismissed 并记录 `automatic-bilingual-review-reverted`，不留待人工处理的 pending finding；不得要求用户点击确认。
 - 全书图谱、原文证据、章节摘要与人物/关系候选必须留在服务端；不得复制到扩展 LiteraryMemory。扩展轮询使用轻量 /context-graph/status 投影，不轮询完整节点/证据载荷。
@@ -78,7 +80,7 @@
 - 翻译时动态检索只注入当前批次真正匹配的人物/实体、相关关系与当前及之前章节摘要；禁止将整本书的所有记忆无差别塞入每个 Prompt，禁止注入后续章节摘要造成剧透。上下文必须设预算并有可观测的命中计数。
 - Context Graph 的来源版本、节点/边状态、结构化属性、证据和章节摘要必须影响文学运行指纹；图谱预处理或人工审核不能在翻译 Run 执行期间修改图谱，避免同一个 Run 的不同批次看到不同版本的上下文。
 - 每个文学批次构造并持久化一个版本固定的 TranslationBrief；初译和实际运行的 Reviewer 共用同一快照。快照包括受时间边界过滤的 glossary、前文、Context Graph 与 voice context，并记录 source/prompt/memory revision、source segment IDs、context hash、context size、知识边界和检索条目计数。检索按原文证据、当前片段相关性、时间边界与冗余决定注入内容。`contextBudgetChars` 是整个可选上下文的目标预算，按相关性裁剪历史译例、摘要、低相关画像和弱候选；用户确认译名、Run 规范译名、当前原文及必要的前文/术语不得被低优先级材料挤掉。1,000,000 字符是异常安全上限，不是检索目标；若核心上下文仍超出配置预算，应记录超额诊断，不得静默丢弃关键内容。Reviewer 不得为自己另造更宽或不同版本的上下文。
-- 时间边界按来源 ordinal 定义，而不只按章节名：图谱节点/关系只有在所有存储证据都早于当前批次第一个 source segment 时才能注入。只允许前两章的完整摘要；当前章节只允许用批次之前的原文片段构建前缀摘要，禁止使用包含当前批次之后内容的完整章节摘要。
+- 时间边界按来源 ordinal 定义，而不只按章节名：注入的图谱节点/关系必须满足其名称/别名在当前批次首段之前已出现（`ordinal < firstOrdinal`）且节点/边有早期证据；所有注入的证据引文必须取自 `ordinal <= knowledgeBoundary`（首段 ordinal - 1）的片段，role/traits/voice/significance/description 等自由文本属性必须逐条持有 `ordinal <= knowledgeBoundary` 的属性级证据（不得仅借节点存在替后文才揭示的属性背书）；规范译名映射仅暴露源名在当前或前文已出现的条目。只允许先前章节摘要与当前章节「批次之前」的原文前缀摘要，禁止注入包含当前批次之后内容的完整章节摘要。
 - 质量审计必须能在整书范围内定位缺失译文、用户确认术语漂移、重复原文表达译法差异，以及已有 Reviewer 标注的人物声线/文风问题。启发式发现只定位问题，不自动统一重复表达；有原文/译文证据的 Reviewer 修改自动形成 Run 候选，Run 最终化自动采纳有效候选，用户可事后修改或拒绝。
 - 定点返工必须创建新的 selected-ID Run，不覆盖较新的已采纳/人工译文；有效候选在 Run 最终化时自动采纳，用户修改/确认/拒绝优先。返工报告与 Run 必须保存来源版本及父运行关联，来源变化后旧报告不得发起返工。
 - M4 的前后对照必须验证相同来源版本、源/目标语言和精确的 segment ID 集合，拒绝比较仍在运行/暂停/取消的任务。记录 model calls、已知 prompt 字符和已知调用时延；若 Provider 没提供 token/billing 数据，不得推算或声称真实费用。A/B 映射在每个样本完成 overall 人工盲评前不得披露。

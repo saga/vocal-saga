@@ -9,7 +9,7 @@
  *   2. 模型目录  CodeBuddy 目录里有没有目标模型、费率是否为 0
  *   3. CLI 定位  PATH 里能不能找到 codebuddy
  *   4. 一次性调用 sdk.query()，最小 prompt，量 TTFT 与总耗时
- *   5. 池化会话  unstable_v2_createSession()（服务实际走的路径），并核对 CLI 进程的 --model
+ *   5. 生产适配层  走服务实际调用的 runWorkbuddyStructured()（sdk.query + StructuredOutput），核对模型与 JSON Schema 输出
  *   6. 真实请求  从 CLI 日志里读出「这一轮到底用了哪个模型」—— 这是唯一可信的证据
  *   7. HTTP 层   GET 探活 + POST /v1/chat/completions 端到端，验证运行中的进程用哪个模型
  *
@@ -45,7 +45,7 @@ try {
 
 const { DEFAULT_PROVIDER, DEFAULT_WORKBUDDY_MODEL, HOST, PORT, WORK_DIR, LOCAL_TOKEN } = await import('../src/config.ts');
 const { readModelCatalog, pickPreferredWorkbuddyModel } = await import('../src/agents/modelCatalog.ts');
-const { buildTextSessionOptions } = await import('../src/agents/workbuddyPool.ts');
+const { runWorkbuddyStructured } = await import('../src/agents/workbuddy.ts');
 
 /**
  * 被 IDE / Agent 托管时（环境里有 CODEBUDDY_SESSION_ID），本进程 fork 出来的 CLI 子进程
@@ -260,65 +260,33 @@ if (!DEFAULT_WORKBUDDY_MODEL) {
   }
 }
 
-// ---------------------------------------------------------------- 5. 池化会话
+// ---------------------------------------------------------------- 5. 生产适配层（sdk.query + StructuredOutput）
 
-head('池化会话（服务实际路径：unstable_v2_createSession）');
+head('生产结构化调用路径（runWorkbuddyStructured → sdk.query）');
 {
   const startedAt = Date.now();
-  const state = { text: '', firstTextAt: 0, subtype: undefined, structuredOutput: undefined, isError: false };
-  let session;
   try {
-    const sdk = await import('@tencent-ai/agent-sdk');
-    const options = buildTextSessionOptions({
-      provider: 'workbuddy',
-      model: DEFAULT_WORKBUDDY_MODEL,
-    });
-    info('传给 session 的 model', JSON.stringify(options.model ?? null));
-    session = sdk.unstable_v2_createSession({ ...options, cwd: WORK_DIR });
-    await withTimeout(session.connect(), TIMEOUT_MS, '会话 connect', () => session?.interrupt?.());
-    info('session.getModel()', JSON.stringify(session.getModel?.() ?? null));
-    // SDK 侧的 getModel() 只是内存状态，真正生效的是 CLI 进程的 --model 参数。
-    info('CLI 进程 --model', JSON.stringify(readCliModelArg(session.sessionId)));
-    if (DEFAULT_WORKBUDDY_MODEL && session.getModel?.() !== DEFAULT_WORKBUDDY_MODEL) {
-      warn('会话里的模型与请求的不一致：' + JSON.stringify(session.getModel?.()) + ' ≠ ' + JSON.stringify(DEFAULT_WORKBUDDY_MODEL));
-    }
-    await session.send(PROMPT);
-    await withTimeout((async () => {
-      for await (const message of session.stream()) {
-        const raw = collectText(message, state);
-        if (raw.type === 'result') break;
-      }
-    })(), TIMEOUT_MS, '池化会话', () => session?.interrupt?.());
+    const schema = {
+      type: 'object',
+      properties: { answer: { type: 'string' } },
+      required: ['answer'],
+      additionalProperties: false,
+    };
+    // 与服务生产路径完全一致：通过 workbuddy.ts 的 buildWorkbuddyOptions + query() 发起。
+    const agent = { provider: 'workbuddy', model: DEFAULT_WORKBUDDY_MODEL };
+    const result = await withTimeout(
+      runWorkbuddyStructured(agent, '返回 JSON：{"answer":"连通"}', '你是自检助手。', schema, 'connectivity-check-' + Date.now()),
+      TIMEOUT_MS,
+      '生产结构化调用',
+    );
     const total = Date.now() - startedAt;
-    const ttft = state.firstTextAt ? state.firstTextAt - startedAt : null;
-    if (state.text) ok('返回：' + JSON.stringify(state.text.slice(0, 80)));
-    else sdkIssue('会话没有返回文本（subtype=' + String(state.subtype) + '）');
-    info('TTFT', ttft === null ? '未收到文本' : ttft + 'ms');
+    const okAnswer = result.parsed && typeof result.parsed.answer === 'string' && result.parsed.answer.trim().length > 0;
+    if (okAnswer) ok('StructuredOutput 返回有效对象：' + JSON.stringify(result.parsed).slice(0, 80));
+    else fail('StructuredOutput 未返回预期 answer 字段：' + JSON.stringify(result.parsed).slice(0, 120));
     info('总耗时', total + 'ms');
+    info('provider 报告模型', result.providerReportedModels.join(', ') || '<未回报>');
   } catch (error) {
-    sdkIssue('会话失败：' + (error instanceof Error ? error.message : String(error)) + ' · ' + elapsed(startedAt));
-    reportPartial(state);
-  } finally {
-    try { session?.close(); } catch { /* 已关闭 */ }
-  }
-}
-
-/**
- * 从 CLI 子进程的启动参数里读出 --model。
- * 这是判断「模型到底有没有传下去」的唯一直接证据：SDK 的 getModel() 只反映内存状态，
- * 而 CLI 没收到 --model 时会静默回退到账号默认模型（可能收费、也可能不支持 json-schema）。
- */
-function readCliModelArg(sessionId) {
-  if (!sessionId) return null;
-  try {
-    const listing = execSync('pgrep -fl codebuddy-headless || true', { encoding: 'utf8' });
-    const line = listing.split('\n').find((row) => row.includes(sessionId));
-    if (!line) return null;
-    const args = line.split(' ').slice(2);
-    const at = args.indexOf('--model');
-    return at >= 0 ? args[at + 1] : null;
-  } catch {
-    return null;
+    sdkIssue('生产结构化调用失败：' + (error instanceof Error ? error.message : String(error)) + ' · ' + elapsed(startedAt));
   }
 }
 

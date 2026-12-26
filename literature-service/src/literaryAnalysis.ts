@@ -71,7 +71,7 @@ export function buildAnalysisMemoryContext(input: unknown): Record<string, unkno
  * @param sessionScope 可选会话范围。
  * @returns { analyzed, chapterTitle, memory }。
  */
-export async function runLiteraryAnalysis(body: any, requestId: string, sessionScope?: string) {
+export async function runLiteraryAnalysis(body: any, requestId: string, sessionScope?: string, signal?: AbortSignal) {
   const chapterTitle = typeof body.chapterTitle === 'string' ? body.chapterTitle.slice(0, 160) : '未命名章节';
   // 校验并规范化本章片段（1-24 个）。
   const segments = validateSegments(body.segments, 24, 'analyze');
@@ -82,6 +82,7 @@ export async function runLiteraryAnalysis(body: any, requestId: string, sessionS
   const modelRun = await runAgentJson(
     agent, prompt, DEFAULT_LITERARY_ANALYSIS_SYSTEM_PROMPT, LITERARY_ANALYSIS_SCHEMA, requestId, sessionScope,
     getCodeBuddyTaskProfile(body, 'literaryAnalysis'),
+    { signal },
   );
   const parsed = modelRun.result;
   if (modelRun.usage) logInfo('literary-analyze', formatTurnUsageLog(modelRun.usage) + ' · request=' + requestId.slice(0, 12));

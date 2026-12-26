@@ -47,4 +47,5 @@ export {
   autoAcceptFinishedRunCandidates,
   startProjectTranslationRun,
   isProjectRunActive,
+  cancelProjectTranslationRun,
 } from './translationRun.ts';

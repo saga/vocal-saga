@@ -656,7 +656,7 @@ async function scanFeatureChunkInWorker(
       if (message?.ok && message.features) result = message.features;
       else workerError = new Error(message?.error || 'Book scan worker returned an invalid response.');
     });
-    worker.once('error', (error) => { workerError = error; });
+    worker.once('error', (error: unknown) => { workerError = error instanceof Error ? error : new Error(String(error)); });
     worker.once('exit', (code) => {
       if (workerError) reject(workerError);
       else if (code !== 0) reject(new Error(`Book scan worker exited with code ${code}.`));

@@ -6,7 +6,7 @@
  */
 import { getCodeBuddyTaskProfile, resolveEffectiveTaskModel } from '../agents/taskProfiles.ts';
 import { summarizeTurnUsage } from '../agents/usage.ts';
-import { REVIEW_TIMEOUT_MS, WORKBUDDY_POOL_SIZE } from '../config.ts';
+import { REVIEW_TIMEOUT_MS, RUN_CONCURRENCY_BUDGET } from '../config.ts';
 import { parseAgentModel } from '../json.ts';
 import { logError, logInfo, logWarn, summarizeError } from '../log.ts';
 import {
@@ -18,6 +18,8 @@ import { applyAutomaticQualityRepairStrategy, normalizeDocumentTranslationStrate
 import { detectSourceLanguageMismatch, sourceLanguageMatches } from './languageMatch.ts';
 import { type DocumentProjectStore, getDocumentProjectStore } from './projectStore.ts';
 import { mergeTranslationContextDeltasIntoMemory, type ValidatedTranslationContextDelta } from './translationContextDelta.ts';
+import { commitRunContextMemory } from './translationContextMemoryCommit.ts';
+import { OWNER_HEARTBEAT_INTERVAL_MS } from './runProcessOwnership.ts';
 import { runProjectQualityAudit } from './qualityAudit.ts';
 import { createQualityRepairRun } from './qualityRepairRun.ts';
 import {
@@ -31,7 +33,7 @@ import {
 } from './translationConcurrency.ts';
 import { type TranslationItem } from './translationSchema.ts';
 import { buildBatches } from './translationBatchPlan.ts';
-import { takeRunCallStats, takeRunUsage } from './translationRunUsage.ts';
+import { clearRunTelemetry, takeRunCallStats, takeRunUsage } from './translationRunUsage.ts';
 import { evaluateLiteraryReviewAcceptance, readPersistedLiteraryReviewEvidence } from './translationReviewAcceptance.ts';
 import { processBatch, type RunBatchScope } from './translationRunBatch.ts';
 import {
@@ -365,7 +367,7 @@ export async function prepareRunExecution(
   const modelReviewEnabled = reviewStrength === 'strong' || reviewStrength === 'medium';
   const { poolSize, translationConcurrency, reviewConcurrency, detachReviews } =
     resolveDocumentRunConcurrencyBudget(
-      WORKBUDDY_POOL_SIZE,
+      RUN_CONCURRENCY_BUDGET,
       modelReviewEnabled,
       Math.min(strategy.translationConcurrency, CONFIGURED_TRANSLATION_CONCURRENCY),
       // 审校并行度一律尊重用户配置（strong/medium 都是真的发模型请求）。
@@ -565,8 +567,15 @@ export function finalizeRunExecution(
         blockedBatches: readiness.blockedBatches,
         candidateCount: Number(finishedRun.counts?.candidate || 0),
         manualAcceptanceAvailable: true,
-        message: '部分文学审校未完成质量验收；保留初译和已验证候选，不自动采纳，等待人工复核。',
+        message: '部分文学审校未完成质量验收；保留初译和已验证候选为 partial（不自动采纳、不阻塞新建 Run），可手动采纳或恢复续跑。',
       });
+      // 不停留在 awaiting_acceptance：该状态在 SQLite 层会阻塞所有新 Run、图谱审阅与来源版本更新。
+      // 转为 partial 后，候选仍以 run_segments.status = 'candidate' 保留，可随时手动 /accept 或 /resume。
+      store.setRunStatus(
+        projectId, runId, 'partial',
+        '部分文学审校未通过质量验收，候选译文已保留；可手动采纳、恢复续跑或创建新运行',
+      );
+      finishedRun = store.getRun(projectId, runId);
     }
   }
 
@@ -704,10 +713,30 @@ export function autoAcceptFinishedRunCandidates(projectId: string, runId: string
  */
 export function startProjectTranslationRun(projectId: string, runId: string): { accepted: boolean; alreadyRunning: boolean } {
   if (activeRuns.has(runId)) return { accepted: true, alreadyRunning: true };
+  const controller = new AbortController();
   activeRuns.add(runId);
-  void executeRun(projectId, runId).finally(() => activeRuns.delete(runId));
+  runAbortControllers.set(runId, controller);
+  void executeRun(projectId, runId, controller.signal).finally(() => {
+    activeRuns.delete(runId);
+    runAbortControllers.delete(runId);
+  });
   return { accepted: true, alreadyRunning: false };
 }
+
+/**
+ * 立即中断当前进程内正在执行的 Run 的模型流式请求（HTTP 取消路由在落库 cancelled 之后调用）。
+ * 已离开本进程（例如别的进程/CLI 持有）时只返回 false，由 SQLite 的 Run 状态门阻止迟到写入。
+ */
+export function cancelProjectTranslationRun(projectId: string, runId: string): boolean {
+  void projectId;
+  const controller = runAbortControllers.get(runId);
+  if (!controller) return false;
+  controller.abort();
+  return true;
+}
+
+/** 本进程内按 runId 索引的中断控制器：用于「取消后立刻停掉在飞模型调用」，不只靠批次间轮询状态。 */
+export const runAbortControllers = new Map<string, AbortController>();
 
 /** 判断某 Run 是否在当前进程内处于活跃执行状态。 */
 export function isProjectRunActive(runId: string): boolean {
@@ -722,10 +751,20 @@ export const activeRuns = new Set<string>();
  * 负责读取固定版本、规划批次与并发预算、在每批次的模型调用/审校/持久化之间推进，
  * 并将暂停、取消、部分失败和终态反映到 SQLite。所有模型返回后的写入都必须重新检查 Run 状态。
  */
-async function executeRun(projectId: string, runId: string): Promise<void> {
+async function executeRun(projectId: string, runId: string, signal?: AbortSignal): Promise<void> {
   const store = getDocumentProjectStore();
   const runStartedAt = Date.now();
+  let ownershipClaimed = false;
+  let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   try {
+    // 跨进程原子认领：已被另一个存活进程持有的 Run 直接放弃，绝不改写它的状态或发起重复模型调用。
+    ownershipClaimed = store.claimRunOwnership(projectId, runId);
+    if (!ownershipClaimed || signal?.aborted) return;
+    // 心跳租约覆盖全书预处理等待与正式翻译全程，供其他进程启动恢复时识别本进程仍在存活执行。
+    heartbeatTimer = setInterval(() => {
+      try { store.touchRunHeartbeat(projectId, runId); } catch { /* 心跳失败不中断翻译主流程 */ }
+    }, OWNER_HEARTBEAT_INTERVAL_MS);
+    heartbeatTimer.unref();
     const prepared = await prepareRunExecution(store, projectId, runId);
     if (!prepared) return;
     const scope: RunBatchScope = {
@@ -741,6 +780,7 @@ async function executeRun(projectId: string, runId: string): Promise<void> {
       reviewDrainConcurrency: prepared.reviewDrainConcurrency,
       reviewLimiter: prepared.reviewLimiter,
       reviewTasks: prepared.reviewTasks,
+      signal,
     };
 
     const schedulerError = await scheduleTranslationWaves(scope, prepared.context, prepared.translationConcurrency);
@@ -781,6 +821,13 @@ async function executeRun(projectId: string, runId: string): Promise<void> {
       }
     } catch (persistError) {
       logError('document-agent', 'failed to persist run failure · ' + (persistError instanceof Error ? persistError.message : String(persistError)));
+    }
+  } finally {
+    // 统一兜底释放：覆盖取消、暂停、预处理提前返回和抛错所有分支，杜绝进程内遥测 Map 泄漏。
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    clearRunTelemetry(runId);
+    if (ownershipClaimed) {
+      try { store.releaseRunOwnership(projectId, runId); } catch { /* 退出阶段尽力释放 */ }
     }
   }
 }
@@ -982,132 +1029,4 @@ async function drainAndSettleReviews(
   }
 }
 
-/**
- * 只允许被当前原文版本、当前 source_hash 且已采纳的译文支撑的增量进入长期记忆。
- * 波次内仍可使用原始已校验 delta；这里是项目级持久化的第二道门。
- */
-export function retainAcceptedEvidenceDeltas(
-  db: any,
-  sourceRevisionId: string,
-  deltas: ValidatedTranslationContextDelta[],
-): ValidatedTranslationContextDelta[] {
-  const acceptedRows = db.prepare(
-    'SELECT tr.segment_id AS segmentId, tr.translation_text AS translation, s.text AS sourceText ' +
-    'FROM translation_results tr JOIN source_segments s ' +
-    'ON s.source_revision_id = tr.source_revision_id AND s.segment_id = tr.segment_id ' +
-    'WHERE tr.source_revision_id = ? AND tr.accepted = 1 AND tr.source_hash = s.source_hash ' +
-    'ORDER BY COALESCE(tr.accepted_at, tr.created_at) DESC, tr.created_at DESC, tr.rowid DESC'
-  ).all(sourceRevisionId) as Array<{ segmentId: string; translation: string; sourceText: string }>;
-  const accepted = new Map<string, { segmentId: string; translation: string; sourceText: string }>();
-  for (const row of acceptedRows) {
-    if (!accepted.has(row.segmentId)) accepted.set(row.segmentId, row);
-  }
-  const isAcceptedEvidence = (item: any) => {
-    const row = accepted.get(String(item?.segmentId || ''));
-    const quote = String(item?.sourceQuote || '').normalize('NFKC').trim();
-    return !!row && quote.length > 0 &&
-      String(row.sourceText || '').normalize('NFKC').includes(quote);
-  };
-  const hasAcceptedEvidence = (evidence: any[]) =>
-    (Array.isArray(evidence) ? evidence : []).some(isAcceptedEvidence);
-  const output = deltas.map((delta) => {
-    const entityMentions = (delta.entityMentions || []).filter((mention: any) => {
-      const row = accepted.get(String(mention.segmentId || ''));
-      const targetSurface = String(mention.targetSurface || '').normalize('NFKC').trim();
-      return !!row && isAcceptedEvidence(mention) && targetSurface.length > 0 &&
-        row.translation.normalize('NFKC').includes(targetSurface);
-    });
-    const acceptedMentions = new Set(entityMentions.map((mention: any) => String(mention.entityRef || '')));
-    const entityCandidates = (delta.entityCandidates || []).filter((candidate: any) =>
-      hasAcceptedEvidence(candidate.evidence) &&
-      (acceptedMentions.has(String(candidate.localId || '')) ||
-        (Array.isArray(candidate.evidence) && candidate.evidence.some((item: any) => {
-          const row = accepted.get(String(item?.segmentId || ''));
-          return !!row && !!candidate.targetProposal &&
-            row.translation.normalize('NFKC').includes(String(candidate.targetProposal).normalize('NFKC'));
-        }))));
-    return {
-      ...delta,
-      entityCandidates,
-      entityMentions: entityMentions.filter((mention: any) =>
-        entityCandidates.some((candidate: any) => String(candidate.localId) === String(mention.entityRef)) ||
-        entityCandidates.some((candidate: any) => String(candidate.canonicalSource) === String(mention.entityRef))),
-      relationshipDeltas: (delta.relationshipDeltas || []).filter((item: any) => hasAcceptedEvidence(item.evidence)),
-      openQuestions: (delta.openQuestions || []).filter((item: any) => hasAcceptedEvidence(item.evidence)),
-      conflicts: (delta.conflicts || []).filter((item: any) => hasAcceptedEvidence(item.evidence)),
-    };
-  });
-  return output;
-}
-
-/**
- * 把本轮 Run 的 context delta 并入项目文学记忆。
- *
- * 上下文记忆是译文的附属产物：并入失败只写警告，绝不把已经完成的翻译改成失败 Run。
- */
-function commitRunContextMemory(
-  store: DocumentProjectStore,
-  projectId: string,
-  runId: string,
-  context: any,
-): void {
-  try {
-    const db = store.getProjectContext(projectId).db;
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const lockedRunStatus = store.getRunStatus(projectId, runId);
-      if (!['completed', 'partial'].includes(String(lockedRunStatus))) {
-        store.appendEvent(projectId, runId, 'translation.context-memory.skipped', {
-          reason: 'run-not-successfully-finalized',
-          runStatus: lockedRunStatus,
-        });
-      } else {
-        const lockedProjectContext = store.getProjectContext(projectId);
-        if (lockedProjectContext.currentSourceRevisionId !== context.run.sourceRevisionId) {
-          store.appendEvent(projectId, runId, 'translation.context-memory.skipped', {
-            reason: 'source-revision-changed',
-            runSourceRevisionId: context.run.sourceRevisionId,
-            currentSourceRevisionId: lockedProjectContext.currentSourceRevisionId,
-            retainedInRunLedger: true,
-          });
-        } else {
-          const rawRunDeltas = store.listTranslationContextDeltas(projectId, runId)
-            .map((item: any) => item.delta as ValidatedTranslationContextDelta);
-          const runDeltas = retainAcceptedEvidenceDeltas(db, context.run.sourceRevisionId, rawRunDeltas);
-          const currentMemory = store.getCurrentLiteraryMemory(projectId);
-          const merged = mergeTranslationContextDeltasIntoMemory(currentMemory.memory, runDeltas);
-          if (merged.changed) {
-            const saved = store.saveLiteraryMemory(projectId, merged.memory);
-            store.appendEvent(projectId, runId, 'translation.context-memory.persisted', {
-              memoryRevisionId: saved.memoryRevisionId,
-              fingerprint: saved.fingerprint,
-              sourceRevisionId: context.run.sourceRevisionId,
-              deltaBatchCount: runDeltas.length,
-              ...merged.summary,
-              statusPolicy: 'validated model-default records are active; user decisions are never overwritten; target confidence remains evidence-scoped',
-            });
-          } else {
-            store.appendEvent(projectId, runId, 'translation.context-memory.unchanged', {
-              memoryRevisionId: currentMemory.memoryRevisionId || null,
-              fingerprint: currentMemory.fingerprint || null,
-              deltaBatchCount: runDeltas.length,
-              reason: 'no-new-candidates-or-context-changes',
-            });
-          }
-        }
-      }
-      db.exec('COMMIT');
-    } catch (transactionError) {
-      try { db.exec('ROLLBACK'); } catch { /* transaction may already have rolled back */ }
-      throw transactionError;
-    }
-  } catch (memoryError) {
-    // 上下文记忆只是翻译交付的补充。绝不能因为建议投影存不下去，
-    // 就把一次已完成的翻译变成失败的 Run。
-    store.appendEvent(projectId, runId, 'stage.warning', {
-      stage: 'context-memory',
-      warning: '译文已保存，但本轮人物/上下文候选未能并入项目记忆：' +
-        (memoryError instanceof Error ? memoryError.message : String(memoryError)),
-    });
-  }
-}
+export { retainAcceptedEvidenceDeltas, commitRunContextMemory } from './translationContextMemoryCommit.ts';

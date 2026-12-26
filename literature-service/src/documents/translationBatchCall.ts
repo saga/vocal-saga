@@ -88,13 +88,13 @@ interface BatchRequest {
  * 文学模式下，TranslationBrief 同时作为初译和两类 Reviewer 的共享上下文来源；
  * context_delta 是可选的附属候选数据，其校验/持久化失败不能抹掉已成功解析的译文。
  */
-export async function translateBatch(context: any, items: TranslationItem[], requestId: string, batchIndex: number, precedingSegments: TranslationItem[] = [], translationBrief?: TranslationBrief, modelOverride?: string): Promise<{ translations: Map<string, string>; contextDelta: ValidatedTranslationContextDelta }> {
+export async function translateBatch(context: any, items: TranslationItem[], requestId: string, batchIndex: number, precedingSegments: TranslationItem[] = [], translationBrief?: TranslationBrief, modelOverride?: string, signal?: AbortSignal): Promise<{ translations: Map<string, string>; contextDelta: ValidatedTranslationContextDelta }> {
   const request = prepareBatchRequest(context, items, batchIndex, precedingSegments, translationBrief, modelOverride);
   const store = getDocumentProjectStore();
   const requestStartedAt = Date.now();
   appendPromptAudit(store, context, request, items, requestId, batchIndex, precedingSegments, translationBrief);
 
-  const value = await requestTranslation(store, context, request, requestId, batchIndex, requestStartedAt);
+  const value = await requestTranslation(store, context, request, requestId, batchIndex, requestStartedAt, signal);
   const parsed = parseTranslations(value, new Set(items.map((item) => item.id)));
   const translations = acceptCanonicalTranslations(store, context, request, parsed.translations, batchIndex, requestId, items);
   appendOutputAudit(store, context, request, items, translations, value, parsed.diagnostics, requestId, batchIndex, requestStartedAt);
@@ -307,6 +307,7 @@ async function requestTranslation(
   requestId: string,
   batchIndex: number,
   requestStartedAt: number,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   const { agent, userPrompt, systemPrompt, sessionScope, translationProfile, effectiveModel } = request;
   const isRetry = !/-a0$/.test(requestId);
@@ -315,7 +316,7 @@ async function requestTranslation(
     const modelRun = await runAgentStructured(
       agent, userPrompt, systemPrompt, TRANSLATION_SCHEMA, requestId, sessionScope,
       translationProfile,
-      { promptIsFinal: true },
+      { promptIsFinal: true, signal },
     );
     const turnUsage = modelRun.usage;
     addRunUsage(context.run.runId, turnUsage);
@@ -354,6 +355,14 @@ async function requestTranslation(
     return modelRun.result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    // 主动取消/客户端断开不记为模型失败与超时：它既非 Provider 故障，也不计入失败重试样本。
+    if (signal?.aborted) {
+      store.appendEvent(context.project.projectId, context.run.runId, 'model.call.cancelled', {
+        stage: 'translate', batchIndex, requestId, model: effectiveModel,
+        durationMs: Date.now() - requestStartedAt,
+      });
+      throw error;
+    }
     recordRunModelCall(context.run.runId, {
       role: 'translation',
       stage: 'translate',

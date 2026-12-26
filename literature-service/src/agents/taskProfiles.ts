@@ -46,8 +46,11 @@ export interface CodeBuddyTaskProfile {
 export type CodeBuddyTaskProfiles = Record<CodeBuddyTaskKey, CodeBuddyTaskProfile>;
 
 const common = {
+  // 默认不覆盖项目/请求指定的主模型（空串表示沿用 agent.model 或运行时默认），
+  // 避免硬编码模型悄悄顶掉用户选择；只有 taskProfiles.<task>.model 显式配置时才覆盖。
   model: '',
-  fallbackModel: 'hy3',
+  // 默认不自动切到未显式选择的回退模型；需要回退时必须显式配置 fallbackModel。
+  fallbackModel: '',
   systemPromptAppendix: '',
   userPromptTemplate: '',
 };
@@ -55,48 +58,37 @@ const common = {
 /**
  * 各任务的默认档案。小说文学初译默认关闭思考（不思考），推理强度保留 low；
  * 准确性审校中等、文风审校高（需要判断语气与人物一致性）；
- * 文学分析与全书预处理改用长上下文模型并给高强度。
+ * 文学分析与全书预处理给高推理强度。模型与回退模型默认继承 Run/项目配置（空串），
+ * 由 normalizeCodeBuddyTaskProfile 统一输出，确保常量表与实际生效默认值完全一致。
  */
 export const DEFAULT_CODEBUDDY_TASK_PROFILES: CodeBuddyTaskProfiles = {
   translation: {
     ...common,
-    model: 'hy4flash',
-    fallbackModel: 'hy3',
     thinkingMode: 'disabled',
     effort: 'low',
   },
   accuracyReview: {
     ...common,
-    model: 'hy4flash',
-    fallbackModel: 'hy3',
     thinkingMode: 'adaptive',
     effort: 'medium',
   },
   styleReview: {
     ...common,
-    model: 'hy4flash',
-    fallbackModel: 'hy3',
     thinkingMode: 'adaptive',
     effort: 'high',
   },
   chineseEditorial: {
     ...common,
-    model: 'hy4flash',
-    fallbackModel: 'hy3',
     thinkingMode: 'adaptive',
     effort: 'high',
   },
   literaryAnalysis: {
     ...common,
-    model: 'hy4flash',
-    fallbackModel: 'hy3',
     thinkingMode: 'adaptive',
     effort: 'high',
   },
   contextGraph: {
     ...common,
-    model: 'hy4flash',
-    fallbackModel: 'hy3',
     thinkingMode: 'adaptive',
     effort: 'high',
   },
@@ -146,15 +138,18 @@ export function normalizeCodeBuddyTaskProfile(
     && validPromptCacheRetentions.has(raw.promptCacheRetention as CodeBuddyPromptCacheRetention)
     ? raw.promptCacheRetention as CodeBuddyPromptCacheRetention
     : 'long';
+  // Prompt 模板/补充指令是自由文本：保留首尾 trim 归一，但不把字面量 "auto" 当成模型名清空。
+  const freeText = (value: unknown, maxLength: number): string =>
+    typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
   return {
-    model: text(raw.model, 200),
+    model: text(raw.model, 200) || defaults.model,
     ...(contextWindow !== undefined ? { contextWindow } : {}),
-    fallbackModel: text(raw.fallbackModel, 200),
+    fallbackModel: text(raw.fallbackModel, 200) || defaults.fallbackModel,
     thinkingMode,
     effort,
     promptCacheRetention,
-    systemPromptAppendix: text(raw.systemPromptAppendix, 12000),
-    userPromptTemplate: text(raw.userPromptTemplate, 30000),
+    systemPromptAppendix: freeText(raw.systemPromptAppendix, 12000),
+    userPromptTemplate: freeText(raw.userPromptTemplate, 30000),
   };
 }
 

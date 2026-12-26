@@ -311,7 +311,8 @@ export function ensureSchema(db: DatabaseSync): void {
     'CREATE INDEX IF NOT EXISTS idx_context_chapters_order ON context_graph_chapters(source_revision_id, chapter_order);' +
     'CREATE TABLE IF NOT EXISTS context_graph_runs (' +
       'run_id TEXT PRIMARY KEY, source_revision_id TEXT NOT NULL, status TEXT NOT NULL, phase TEXT NOT NULL, ' +
-      'progress_json TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, error TEXT);' +
+      'progress_json TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, error TEXT, ' +
+      'owner_pid INTEGER, heartbeat_at TEXT);' +
     'CREATE INDEX IF NOT EXISTS idx_context_runs_started ON context_graph_runs(started_at DESC);' +
     'CREATE TABLE IF NOT EXISTS context_graph_source_features (' +
       'source_revision_id TEXT NOT NULL, segment_id TEXT NOT NULL, ordinal INTEGER NOT NULL, chapter_key TEXT NOT NULL, ' +
@@ -320,6 +321,12 @@ export function ensureSchema(db: DatabaseSync): void {
     'CREATE INDEX IF NOT EXISTS idx_source_features_ordinal ON context_graph_source_features(source_revision_id, ordinal);' +
     'CREATE INDEX IF NOT EXISTS idx_source_features_chapter ON context_graph_source_features(source_revision_id, chapter_key, ordinal);'
   );
+  // 兼容旧库与测试手工建的精简 context_graph_runs 表：补齐跨进程所有权租约列。
+  const graphRunColumns = new Set(
+    (db.prepare('PRAGMA table_info(context_graph_runs)').all() as Array<{ name: string }>).map((column) => column.name),
+  );
+  if (!graphRunColumns.has('owner_pid')) db.exec('ALTER TABLE context_graph_runs ADD COLUMN owner_pid INTEGER');
+  if (!graphRunColumns.has('heartbeat_at')) db.exec('ALTER TABLE context_graph_runs ADD COLUMN heartbeat_at TEXT');
   initializedDbs.add(db);
 }
 

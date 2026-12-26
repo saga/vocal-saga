@@ -129,7 +129,9 @@ export async function runAgent(
   requestId = 'unknown',
   sessionScope?: string,
   taskProfile?: CodeBuddyTaskProfile,
+  signal?: AbortSignal,
 ): Promise<AgentRunResult<string>> {
+  if (signal?.aborted) throw new Error('模型调用已取消');
   const startedAt = Date.now();
   const effective = taskProfile ? applyCodeBuddyTaskPrompt(prompt, systemPrompt, taskProfile) : { prompt, systemPrompt };
   const effectiveAgent = agent.provider === 'workbuddy' && taskProfile?.model && taskProfile.model.toLowerCase() !== 'auto'
@@ -141,12 +143,12 @@ export async function runAgent(
     let usage: TurnUsage | null = null;
     let providerReportedModels: string[] = [];
     if (effectiveAgent.provider === 'workbuddy') {
-      const r = await runWorkbuddy(effectiveAgent, effective.prompt, effective.systemPrompt, requestId, sessionScope, taskProfile);
+      const r = await runWorkbuddy(effectiveAgent, effective.prompt, effective.systemPrompt, requestId, taskProfile, signal);
       output = r.text;
       usage = r.usage;
       providerReportedModels = r.providerReportedModels;
     } else if (effectiveAgent.provider === 'opencode') {
-      output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, undefined, openCodeVariant(taskProfile));
+      output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, undefined, openCodeVariant(taskProfile), signal);
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
@@ -169,8 +171,9 @@ export async function runAgentJson(
   requestId = 'unknown',
   sessionScope?: string,
   taskProfile?: CodeBuddyTaskProfile,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<AgentRunResult<Record<string, any>>> {
+  if (options.signal?.aborted) throw new Error('模型调用已取消');
   const startedAt = Date.now();
   const effective = taskProfile ? applyCodeBuddyTaskPrompt(prompt, systemPrompt, taskProfile) : { prompt, systemPrompt };
   const effectiveAgent = agent.provider === 'workbuddy' && taskProfile?.model && taskProfile.model.toLowerCase() !== 'auto'
@@ -182,12 +185,12 @@ export async function runAgentJson(
     let usage: TurnUsage | null = null;
     let providerReportedModels: string[] = [];
     if (effectiveAgent.provider === 'workbuddy') {
-      const r = await runWorkbuddyJson(effectiveAgent, effective.prompt, effective.systemPrompt, schema, requestId, sessionScope, taskProfile, options);
+      const r = await runWorkbuddyJson(effectiveAgent, effective.prompt, effective.systemPrompt, schema, requestId, taskProfile, options);
       parsed = r.parsed;
       usage = r.usage;
       providerReportedModels = r.providerReportedModels;
     } else if (effectiveAgent.provider === 'opencode') {
-      const output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, options.timeoutMs, openCodeVariant(taskProfile));
+      const output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, options.timeoutMs, openCodeVariant(taskProfile), options.signal);
       const value = parseJsonValue(output, 'request=' + String(requestId).slice(0, 40));
       if (!value || Array.isArray(value)) throw new Error('OpenCode 返回内容不是预期 JSON 对象');
       parsed = value as Record<string, any>;
@@ -223,8 +226,11 @@ export async function runAgentStructured(
     promptIsFinal?: boolean;
     /** Coerce provider shape drift and drop undeclared keys before validation. */
     sanitizeExtras?: boolean;
+    /** 外部取消信号（HTTP 客户端断开或任务取消）。 */
+    signal?: AbortSignal;
   } = {},
 ): Promise<AgentRunResult<Record<string, any> | any[]>> {
+  if (options.signal?.aborted) throw new Error('模型调用已取消');
   const startedAt = Date.now();
   const effective = taskProfile && !options.promptIsFinal
     ? applyCodeBuddyTaskPrompt(prompt, systemPrompt, taskProfile)
@@ -240,14 +246,14 @@ export async function runAgentStructured(
     let cacheRetention: CodeBuddyPromptCacheRetention | undefined;
     let providerReportedModels: string[] = [];
     if (effectiveAgent.provider === 'workbuddy') {
-      const r = await runWorkbuddyStructured(effectiveAgent, effective.prompt, effective.systemPrompt, schema, requestId, sessionScope, taskProfile, options);
+      const r = await runWorkbuddyStructured(effectiveAgent, effective.prompt, effective.systemPrompt, schema, requestId, taskProfile, options);
       result = r.parsed;
       usage = r.usage;
       sessionId = r.sessionId;
       cacheRetention = r.cacheRetention;
       providerReportedModels = r.providerReportedModels;
     } else if (effectiveAgent.provider === 'opencode') {
-      const output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, options.timeoutMs, openCodeVariant(taskProfile));
+      const output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, options.timeoutMs, openCodeVariant(taskProfile), options.signal);
       const value = parseJsonValue(output, 'request=' + String(requestId).slice(0, 40));
       if (value === null) throw new Error('OpenCode 返回内容不是有效 JSON');
       result = value;

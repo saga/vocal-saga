@@ -380,6 +380,12 @@
       "path": "/api/media/download",
       "source": "src/mediaDownloadRoutes.ts",
       "signature": "url.pathname === '/api/media/download'"
+    },
+    {
+      "method": "POST",
+      "path": "/api/documents/projects/{projectId}/context-graph/cancel",
+      "source": "src/documents/projectRoutes.ts",
+      "signature": "pathParts[5] === 'cancel' && method === 'POST'"
     }
   ]
 }

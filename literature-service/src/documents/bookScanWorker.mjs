@@ -1,10 +1,11 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { tsImport } from 'tsx/esm/api';
 
 if (!parentPort) throw new Error('Book scan worker must run in a worker thread.');
 
 try {
-  const { scanBookSegmentFeatures } = await tsImport('./bookScan.ts', import.meta.url);
+  // Worker 默认继承父进程的 execArgv（npm start / tsx 已加载 tsx loader），直接动态 import TS 即可，
+  // 不依赖 tsx/esm/api 子路径导出，避免包 exports 限制导致 worker 启动失败。
+  const { scanBookSegmentFeatures } = await import('./bookScan.ts');
   const segments = Array.isArray(workerData?.segments) ? workerData.segments : [];
   const sourceLang = typeof workerData?.sourceLang === 'string' ? workerData.sourceLang : 'en';
   const japaneseOrganismNames = Array.isArray(workerData?.japaneseOrganismNames)

@@ -31,7 +31,8 @@ export function createProjectSchema(db: DatabaseSync): void {
     'run_id TEXT PRIMARY KEY, source_revision_id TEXT NOT NULL, prompt_revision_id TEXT NOT NULL, literary_memory_revision_id TEXT, status TEXT NOT NULL, '+
     'scope_json TEXT NOT NULL, run_fingerprint TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, source_lang TEXT NOT NULL, ' +
     'target_lang TEXT NOT NULL, translation_mode TEXT NOT NULL, review_enabled INTEGER NOT NULL, parent_run_id TEXT, ' +
-    'created_at TEXT NOT NULL, started_at TEXT, finished_at TEXT, error TEXT);' +
+    'created_at TEXT NOT NULL, started_at TEXT, finished_at TEXT, error TEXT, ' +
+    'owner_pid INTEGER, heartbeat_at TEXT, context_memory_committed INTEGER NOT NULL DEFAULT 1);' +
     'CREATE INDEX IF NOT EXISTS idx_translation_runs_created ON translation_runs(created_at DESC);' +
     'CREATE TABLE IF NOT EXISTS run_segments (' +
     'run_id TEXT NOT NULL, segment_id TEXT NOT NULL, source_hash TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, ' +
@@ -87,6 +88,13 @@ export function createProjectSchema(db: DatabaseSync): void {
     (db.prepare('PRAGMA table_info(translation_runs)').all() as Array<{ name: string }>).map((column) => column.name),
   );
   if (!runColumns.has('literary_memory_revision_id')) db.exec('ALTER TABLE translation_runs ADD COLUMN literary_memory_revision_id TEXT');
+  // 跨进程执行所有权租约：owner_pid + heartbeat_at 用于区分「别的进程正在跑」与「进程已死留下的孤儿」。
+  if (!runColumns.has('owner_pid')) db.exec('ALTER TABLE translation_runs ADD COLUMN owner_pid INTEGER');
+  if (!runColumns.has('heartbeat_at')) db.exec('ALTER TABLE translation_runs ADD COLUMN heartbeat_at TEXT');
+  // 存量历史 Run 默认 1（视为已完成记忆收尾，不做追溯补合并）；新建 Run 由 createRun 显式写 0。
+  if (!runColumns.has('context_memory_committed')) {
+    db.exec('ALTER TABLE translation_runs ADD COLUMN context_memory_committed INTEGER NOT NULL DEFAULT 1');
+  }
   const translationColumns = new Set(
     (db.prepare('PRAGMA table_info(translation_results)').all() as Array<{ name: string }>).map((column) => column.name),
   );

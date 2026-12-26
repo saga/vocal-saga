@@ -157,10 +157,14 @@ function zipRead(buffer: Buffer, entries: Map<string, ZipEntry>, entryName: stri
   const dataStart = offset + 30 + nameLength + extraLength;
   const dataEnd = dataStart + entry.compressedSize;
   if (dataEnd > buffer.length) fail('ZIP 数据块越界。');
+  // 单条目解压输出严格按中央目录声明大小设上限：若声明 size 被恶意/损坏文件改小，
+  // inflateRawSync 在超出的那一刻就抛错中止，不会先把几百 MB 炸弹数据全解到内存再比对大小。
+  const maxOutputLength = entry.size === 0 ? 1 : Math.min(MAX_EXPANDED_BYTES, entry.size);
   const compressed = buffer.subarray(dataStart, dataEnd);
+  if (entry.method === 0 && entry.compressedSize !== entry.size) fail('ZIP 存储条目压缩大小与解压大小不一致。');
   let result: Buffer;
   try {
-    result = entry.method === 0 ? Buffer.from(compressed) : inflateRawSync(compressed, { maxOutputLength: MAX_EXPANDED_BYTES });
+    result = entry.method === 0 ? Buffer.from(compressed) : inflateRawSync(compressed, { maxOutputLength });
   } catch {
     fail('ZIP 文档解压失败或超过安全上限。');
   }
@@ -170,8 +174,15 @@ function zipRead(buffer: Buffer, entries: Map<string, ZipEntry>, entryName: stri
 
 /** 把 EPUB 的相对 href 解析成包内绝对路径：去锚点与查询串、统一分隔符、消掉 ./。 */
 function normalizePath(baseFile: string, href: string): string {
-  const cleanHref = decodeURIComponent(href.split('#')[0]!.split('?')[0]!).replace(/\\/g, '/');
-  return path.posix.normalize(path.posix.join(path.posix.dirname(baseFile), cleanHref)).replace(/^\.\/+/, '');
+  const rawHref = href.split('#')[0]!.split('?')[0]!;
+  let cleanHref = rawHref;
+  try {
+    cleanHref = decodeURIComponent(rawHref);
+  } catch {
+    // 非法百分号编码（如文件名里裸写 100%）映射为 400，而不是未捕获 URIError 变成 500。
+    fail('EPUB 内部文件链接编码无效：' + rawHref.slice(0, 120), 400);
+  }
+  return path.posix.normalize(path.posix.join(path.posix.dirname(baseFile), cleanHref.replace(/\\/g, '/'))).replace(/^\.\/+/, '');
 }
 
 /** 取文档标题：优先一至三级标题，退到 <title>，都没有则返回空串。 */
@@ -369,7 +380,11 @@ function parseDocx(bytes: Buffer, fileName: string): ProjectSegment[] {
   const blocks: Array<{ text: string; kind: string; level?: number }> = [];
   for (const match of documentXml.matchAll(paragraphPattern)) {
     const xml = match[1]!;
-    const pieces = Array.from(xml.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t\s*>/gi), (item) => decodeEntities(item[1]!));
+    // 按文档顺序遍历文本 run 与 tab/换行标记：<w:tab/> 和 <w:br/> 若直接跳过会把前后单词拼成无空格粘连串。
+    const pieces: string[] = [];
+    for (const token of xml.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t\s*>|<w:tab\b[^>]*>|<w:br\b[^>]*>/gi)) {
+      pieces.push(token[1] !== undefined ? decodeEntities(token[1]) : ' ');
+    }
     const text = pieces.join('').replace(/\s+/g, ' ').trim();
     if (!text) continue;
     const style = xml.match(/<w:pStyle\b[^>]*\bw:val\s*=\s*["']([^"']+)["']/i)?.[1] || '';

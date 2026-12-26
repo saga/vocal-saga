@@ -5,7 +5,7 @@
 import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_PROVIDER, DEFAULT_WORKBUDDY_MODEL, DEFAULT_OPENCODE_MODEL, WORK_DIR } from './config.ts';
-import { sendApiError, sendJson } from './middleware.ts';
+import { createDisconnectAbortSignal, sendApiError, sendJson } from './middleware.ts';
 import { runAgent } from './agents/runner.ts';
 import { normalizeCodeBuddyTaskProfile } from './agents/taskProfiles.ts';
 import { readModelCatalog } from './agents/modelCatalog.ts';
@@ -51,7 +51,9 @@ export function handleAgentChatRequest(req: Request, res: Response, url: URL): b
   if (req.method !== 'POST' || url.pathname !== '/api/agent/chat') return false;
 
   void executeAgentChat(req, res).catch((error) => {
-    if (!res.headersSent) sendApiError(res, 500, error instanceof Error ? error.message : String(error));
+    if (!res.headersSent && !res.destroyed && !res.writableEnded) {
+      sendApiError(res, 500, error instanceof Error ? error.message : String(error));
+    }
   });
   return true;
 }
@@ -90,12 +92,13 @@ async function executeAgentChat(req: Request, res: Response): Promise<void> {
     systemPromptAppendix: '',
     userPromptTemplate: '',
   }, 'translation');
-  const systemMessage = normalized.find((item) => item.role === 'system');
+  // 合并全部 system 消息，不能只取第一条后把后续 system 指令静默丢弃。
+  const systemMessages = normalized.filter((item) => item.role === 'system').map((item) => item.content).join('\n\n');
   const skillInstructions = skills.map(({ skill, content }) =>
     '## Agent Skill: ' + skill.name + ' (' + skill.id + ')\n' + content,
   ).join('\n\n');
   const systemPrompt = [
-    systemMessage?.content || 'You are a helpful assistant.',
+    systemMessages || 'You are a helpful assistant.',
     skillInstructions ? 'The following server-managed Agent Skills are active. Follow their instructions when relevant.\n\n' + skillInstructions : '',
     body.jsonMode === true ? 'Return only a valid JSON object. Do not wrap it in Markdown fences or add explanatory text.' : '',
   ].filter(Boolean).join('\n\n');
@@ -108,6 +111,7 @@ async function executeAgentChat(req: Request, res: Response): Promise<void> {
   }
   const requestId = randomUUID();
   const startedAt = Date.now();
+  const disconnect = createDisconnectAbortSignal(res);
   try {
     const result = await runAgent(
       { provider, model },
@@ -116,6 +120,7 @@ async function executeAgentChat(req: Request, res: Response): Promise<void> {
       'agent-chat:' + requestId,
       'agent-chat:' + requestId,
       profile,
+      disconnect.signal,
     );
     sendJson(res, 200, {
       id: 'chatcmpl-' + requestId,
@@ -129,6 +134,11 @@ async function executeAgentChat(req: Request, res: Response): Promise<void> {
       appliedSkills: skills.map(({ skill }) => skill.id),
     });
   } catch (error) {
-    sendApiError(res, 502, error instanceof Error ? error.message : String(error));
+    // 客户端已断开或主动取消时响应无接收方，直接结束即可；其余模型失败统一返回 502（对齐 longTaskRoutes）。
+    if (!res.destroyed && !res.writableEnded) {
+      sendApiError(res, 502, error instanceof Error ? error.message : String(error));
+    }
+  } finally {
+    disconnect.dispose();
   }
 }

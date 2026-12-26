@@ -163,19 +163,23 @@ export function parseJsonValue(text: unknown, context = ''): Record<string, any>
   return scanned;
 }
 
-/** 比较"捡回多少有效条目"：只数带 string id 的对象。
- *  必须这么比——jsonrepair 会把解释文字也包进数组（如 ["result:", {...}, "thanks"]），
- *  按容器长度比会让幻觉结果打败精确扫描。 */
+/**
+ * 比较“捡回多少有效条目”，避免 jsonrepair 把解释文字包进数组后虚增条数。
+ * 只数对象元素（忽略字符串/数字等散文残片），但**不要求必须有 id 字段**：
+ * Context Graph 的 characters/entities 用 name、Reviewer 的 results/findings 用 segmentId 或 id，
+ * 旧实现只数 string id 会导致这些结构的修复结果被静默丢弃，转而返回截断后扫出的内层残缺对象。
+ * 普通非列表对象记 1 分；已知列表字段（translations/findings/characters 等）按对象元素数计分。
+ */
 function containerItemCount(value: Record<string, any> | any[] | null): number {
-  if (value === null) return 0;
-  const items = Array.isArray(value)
-    ? value
-    : Array.isArray((value as Record<string, unknown>).translations)
-      ? ((value as Record<string, unknown>).translations as unknown[])
-      : [value];
-  return items.filter((item) =>
-    !!item && typeof item === 'object' && !Array.isArray(item) &&
-    typeof (item as Record<string, unknown>).id === 'string').length;
+  if (value === null || typeof value !== 'object') return 0;
+  const countObjects = (items: unknown[]) =>
+    items.filter((item) => !!item && typeof item === 'object' && !Array.isArray(item)).length;
+  if (Array.isArray(value)) return countObjects(value);
+  for (const key of ['translations', 'findings', 'results', 'characters', 'entities', 'relationships', 'chapterSummaries']) {
+    const list = (value as Record<string, unknown>)[key];
+    if (Array.isArray(list)) return countObjects(list);
+  }
+  return 1;
 }
 
 /**
