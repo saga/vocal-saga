@@ -47,13 +47,6 @@ export const MUTATIONS = [
     test: 'tests/openrtRoute.test.ts',
   },
   {
-    name: 'oc-provider',
-    file: 'lib/app.ts',
-    from: `/* provider */ 'opencode'`,
-    to: `/* provider */ 'deepseek'`,
-    test: 'tests/ocRoute.test.ts',
-  },
-  {
     name: 'force-rate-limit',
     file: 'lib/app.ts',
     from: `const FORCE_RATE_LIMIT_MS = 30_000;`,

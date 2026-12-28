@@ -21,7 +21,7 @@
 - **存量影响**：审查时读取真实 `documents/catalog.sqlite`，发现其中已累计 **2,560 行 `document_projects`（绝大多数为历次测试运行写入的假项目）** 及对应项目子目录。审查初期的基线测试（14:01）也向该目录写过一批测试项目。
 - **本次处理边界**：
   - **代码侧已彻底止血**：新增 `tests/helpers/isolated-env.mjs` 预加载脚本（在加载任何 `src` 模块前强制注入独立临时 `LOCAL_AGENT_DATA_DIR`、`LOCAL_AGENT_DATABASE`、`LOCAL_AGENT_LOG_FILE`），并改到 `package.json` 的 `test` 脚本通过 `node --import` 预加载。实测修复后连续跑多轮全套测试，真实 `catalog.sqlite` 行数保持 **2,560** 不变。
-  - **存量文件与 DB 行未擅自删除**：`~/.vocal-saga-local-agent` 属个人数据目录，按安全规则未经用户逐项确认不做删除。建议清理顺序：先备份整个 `~/.vocal-saga-local-agent/documents` → 查询核对出非测试的真实项目 `project_id`（真实书籍标题/文件名）→ 仅删除确认的测试项目行与对应子目录（不要直接整删目录）。需要我代做时请先确认。
+  - **存量测试残留已清理（2026-12-26 15:56，经用户指令确认）**：将 2,560 行精确拆分为 **2,549 个测试残留**（36 个毫秒级连发测试批次、76 个测试标题）与 **11 本真实 EPUB 书籍**（保留清单含 King Rat、Shogun、Proust 两版、The Republic of Memory、pg1342、殺し屋の営業術 等，其中后者为当前活跃会话所在书籍）。先完整备份至 `~/.vocal-saga-test-cleanup-backup-20261226/`（2,549 个目录克隆 + catalog 快照）并逐项验证后，单事务从 `catalog.sqlite` 删除 2,549 行（复核恰剩 11 行），再用 `/usr/bin/trash` 分 255 批（每批 10 个）移入废纸篓并逐批核验原路径消失。完整清单备份于 `temp/test-residue-cleanup-manifest.json`；`local-agent.sqlite` 与 11 本真实书籍未做任何改动。
 
 ---
 

@@ -209,5 +209,5 @@ Prompt and tuning decisions must be task-specific. Short cloud requests should n
 ## Agent Chat Routing
 
 - Remote browser chat must use the Vocal Saga Cloud API `/api/v1/chat/completions`, not call a model provider directly from the extension.
-- Local Workbuddy/OpenCode chat belongs to `literature-service` through its standalone `/api/agent/chat` API. It must not be routed through the document translation Pipeline.
+- Local Workbuddy chat belongs to `literature-service` through its standalone `/api/agent/chat` API. It must not be routed through the document translation Pipeline.
 - Agent Skills remain server-managed by `literature-service`; the extension only selects server-returned Skill IDs.

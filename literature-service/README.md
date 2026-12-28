@@ -5,18 +5,18 @@
 > 文学翻译全书预处理门禁：[ADR-0005](../docs/adr/0005-literary-preprocessing-before-translation.md)（扩展正常路径前置检查 + executeRun 服务端最终门禁；queued Run 不代表翻译已开始）。
 
 
-这是 vocal-saga 中独立的本机 Express + TypeScript Provider，供 fanyi-extension 使用。 默认优先 Workbuddy/CodeBuddy SDK；OpenCode 保留为可选运行时。它把 OpenAI-compatible Chat Completions 请求转交给本机 Workbuddy（@tencent-ai/agent-sdk）或 OpenCode CLI，并使用 Node 内置 SQLite 记录本机请求历史。扩展启用本机翻译 Provider 后，网页翻译、文档翻译以及 EPUB/PDF 的文学分析和 Reviewer 走这个本机进程；侧栏对话有独立后端选择，可单独使用远端 Vocal Saga Cloud 或本机 Workbuddy/OpenCode。
+这是 vocal-saga 中独立的本机 Express + TypeScript Provider，供 fanyi-extension 使用。它把 OpenAI-compatible Chat Completions 请求转交给本机 Workbuddy（@tencent-ai/agent-sdk），并使用 Node 内置 SQLite 记录本机请求历史。扩展启用本机翻译 Provider 后，网页翻译、文档翻译以及 EPUB/PDF 的文学分析和 Reviewer 走这个本机进程；侧栏对话有独立后端选择，可单独使用远端 Vocal Saga Cloud 或本机 Workbuddy。
 
 
 ## 独立通用 Agent 对话（不进入文档翻译 Pipeline）
 
 本服务同时提供独立的通用 Agent 对话能力，供网页对话等交互使用。它与 Document Project / Translation Run 完全分离：不创建文档项目、不解析文档、不执行翻译、Reviewer 或 Context Graph 流程。
 
-- `GET /api/agent/capabilities`：返回 Workbuddy/OpenCode Provider、默认模型、Workbuddy 模型元数据、思考模式与强度选项。
+- `GET /api/agent/capabilities`：返回 Workbuddy Provider、默认模型、Workbuddy 模型元数据、思考模式与强度选项。
 - `GET /api/agent/skills`：列出 `literature-service/skills/*/SKILL.md` 中由服务端管理的 Agent Skills。
-- `POST /api/agent/chat`：一次独立的多轮对话请求。请求显式指定 provider、model、thinkingMode、effort、skillIds 和 messages；服务端读取所选 Skill 正文并注入 Agent 指令，然后调用统一 Workbuddy/OpenCode Runtime。消息按 OpenAI-compatible `system` / `user` / `assistant` 角色顺序进入对话；扩展工具往返中的 assistant `agent_tool_call` 与 user `untrusted_extension_tool_result` 必须原样保留，不能扁平化或重排。
+- `POST /api/agent/chat`：一次独立的多轮对话请求。请求显式指定 provider、model、thinkingMode、effort、skillIds 和 messages；服务端读取所选 Skill 正文并注入 Agent 指令，然后调用统一 Workbuddy Runtime。消息按 OpenAI-compatible `system` / `user` / `assistant` 角色顺序进入对话；扩展工具往返中的 assistant `agent_tool_call` 与 user `untrusted_extension_tool_result` 必须原样保留，不能扁平化或重排。
 - Skill ID 是服务端目录标识；客户端不能上传 Skill 正文或传入任意文件路径。一次最多选择 8 个 Skill，单个 Skill 正文最多 60,000 字符。
-- Workbuddy 使用 CodeBuddy SDK 的 thinking/effort 设置；OpenCode 使用 CLI model variant 映射思考强度。模型 ID 可由调用方显式指定；空值表示使用 Runtime 默认模型。
+- Workbuddy 使用 CodeBuddy SDK 的 thinking/effort 设置。模型 ID 可由调用方显式指定；空值表示使用 Runtime 默认模型。
 - 此 API 使用本机服务现有鉴权、Host/CORS 校验与请求日志，不复用文档项目表或翻译 Run 状态。
 
 ## WorkBuddy / CodeBuddy context-window 档位
@@ -92,7 +92,7 @@ Local Agent 的文档任务默认配置：初译 `thinkingMode=disabled`（不�
 ## 环境要求
 
 - macOS 与 Node.js >= 22.13（使用 Node 内置 `node:sqlite`，不需要另外安装 sqlite3）。
-- Workbuddy/CodeBuddy SDK 已在本机登录可用，或 OpenCode CLI 已安装并完成所需 provider 登录。
+- Workbuddy/CodeBuddy SDK 已在本机登录可用。
 - 翻译任务不需要打开任何 git 仓库；服务禁用工具，避免模型操作本机文件和 Shell。
 
 ## 启动
@@ -200,7 +200,7 @@ npm run diagnose:translation -- \\
 
 ## 配置 fanyi-extension
 
-在扩展 Popup 勾选“本机 Workbuddy/OpenCode Provider”，选择 Workbuddy 或 OpenCode；服务地址填 http://127.0.0.1:8789。默认无 Token 时扩展的 Token 字段留空；只有在服务端主动配置了 LOCAL_AGENT_TOKEN 时才需要同步填入。模型覆盖可以留空（使用 Workbuddy SDK / OpenCode 自身默认模型），或者填写 Workbuddy 的本机模型 ID / OpenCode 的 provider/model（例如 openai/gpt-5.4 或 ollama/qwen3-coder）。
+在扩展 Popup 勾选“本机 Workbuddy Provider”；服务地址填 http://127.0.0.1:8789。默认无 Token 时扩展的 Token 字段留空；只有在服务端主动配置了 LOCAL_AGENT_TOKEN 时才需要同步填入。模型覆盖可以留空（使用 Workbuddy SDK 默认模型），或者填写 Workbuddy 的本机模型 ID。
 
 启用本机 Provider 后，扩展会优先走本机服务，不会发送到 s.sunxiunan.com。EPUB/PDF 文学模式的实体分析与 Reviewer 也使用相同的本机服务。取消勾选后，原来的 DeepSeek 和远程 vocal-saga 配置继续可用。
 
@@ -273,12 +273,12 @@ Local Agent 的 Workbuddy 翻译请求（包括旧式文本/结构化请求与 p
 本机 Workbuddy Provider 存在两种 Session scope，不能混为一谈：legacy `/v1/chat/completions` 适配器按扩展传入的文档元数据构造会话键；project-based EPUB/PDF Agent 则在 `translationAgent.ts` 里按 `projectId + runId + role + promptRevisionId + lane + batchIndex` 构造 scope。后者让每个批次及 Reviewer 使用独立会话；同一批次的缺失 ID 重试复用该批 scope：
 
 - `translation`、`analysis`、`review` 三种角色互不共享历史；不同运行、不同批次不会复用同一段对话。每批都携带显式的原文前文、Prompt、glossary 与 `voiceContext`，不依赖隐式历史维持人物译名或声音。只有同一批次的定向缺失 ID 重试才复用当前 batch scope。
-- 文档 Agent 将翻译、准确性/术语审校和独立文风审校分配到有界 worker。默认并发预算 6 下，文学模式使用最多 4 个翻译 worker + 1 个 Reviewer worker（后续审校波次/排空阶段按动态闸门调整）；关闭审校时翻译最多可用全部并发预算。`LOCAL_AGENT_DOCUMENT_TRANSLATION_CONCURRENCY` 是翻译并发上限（默认 6），`LOCAL_AGENT_DOCUMENT_REVIEW_CONCURRENCY` 是审校并发上限（默认 4），实际分配按 `LOCAL_AGENT_RUN_CONCURRENCY_BUDGET`（默认 6）收敛。**翻译全部排空后，审校闸门会自动提升到整个并发预算的宽度**（`review.drain.expanded` 事件会记录 from/to/待审批次），因为翻译期给审校留几个槽只是阶段间分配，不是审校吞吐上限；不需要这个行为的机器可以设 `LOCAL_AGENT_DOCUMENT_REVIEW_DRAIN_CONCURRENCY` 收回上限。文风审校作为单独阶段执行，有原文/译文证据支持的文风修订会自动保存为本次 Run 候选；中文单语编辑先经过双语复核，再自动写回候选。Run 完成时服务端自动采纳有效候选，且保护较新的人工修订。 Reviewer 使用独立的 `LOCAL_AGENT_REVIEW_TIMEOUT_MS`（默认 300000 ms / 5 分钟），不受普通 `LOCAL_AGENT_TIMEOUT_MS`（默认 180000 ms）限制；可以按本机 Provider 与模型表现调整。超时仍是有界失败，不会无限等待：Workbuddy 会请求 SDK interrupt 并丢弃当前不可信 Session；OpenCode 会终止对应 CLI 子进程（先 SIGTERM，必要时 SIGKILL）。Run 的 `plan.ready` 和 Reviewer `stage.started` 事件会记录实际超时值。
+- 文档 Agent 将翻译、准确性/术语审校和独立文风审校分配到有界 worker。默认并发预算 6 下，文学模式使用最多 4 个翻译 worker + 1 个 Reviewer worker（后续审校波次/排空阶段按动态闸门调整）；关闭审校时翻译最多可用全部并发预算。`LOCAL_AGENT_DOCUMENT_TRANSLATION_CONCURRENCY` 是翻译并发上限（默认 6），`LOCAL_AGENT_DOCUMENT_REVIEW_CONCURRENCY` 是审校并发上限（默认 4），实际分配按 `LOCAL_AGENT_RUN_CONCURRENCY_BUDGET`（默认 6）收敛。**翻译全部排空后，审校闸门会自动提升到整个并发预算的宽度**（`review.drain.expanded` 事件会记录 from/to/待审批次），因为翻译期给审校留几个槽只是阶段间分配，不是审校吞吐上限；不需要这个行为的机器可以设 `LOCAL_AGENT_DOCUMENT_REVIEW_DRAIN_CONCURRENCY` 收回上限。文风审校作为单独阶段执行，有原文/译文证据支持的文风修订会自动保存为本次 Run 候选；中文单语编辑先经过双语复核，再自动写回候选。Run 完成时服务端自动采纳有效候选，且保护较新的人工修订。 Reviewer 使用独立的 `LOCAL_AGENT_REVIEW_TIMEOUT_MS`（默认 300000 ms / 5 分钟），不受普通 `LOCAL_AGENT_TIMEOUT_MS`（默认 180000 ms）限制；可以按本机 Provider 与模型表现调整。超时仍是有界失败，不会无限等待：Workbuddy 会请求 SDK interrupt 并丢弃当前不可信 Session。Run 的 `plan.ready` 和 Reviewer `stage.started` 事件会记录实际超时值。
 - 章节名、当前原文、相关实体映射和近期译文样例作为每轮数据发送；项目 SQLite 中的 LiteraryMemory revision 是唯一可恢复的正式状态。扩展只在页面内存中持有 UI 投影。服务重启后不会依赖旧的对话 transcript，而是从项目数据库读取当前记忆并重新建立 Session。
 - 初译一批后先持久化候选并立即调度下一批；审校独立读取原文、初译、`voiceContext` 与原文 `precedingSegments`，仅在发现 must-fix 问题时生成替换候选。run 结束前会等待所有已调度审校落定；取消后仍在飞的翻译/审校响应会被丢弃，不得迟到覆盖运行状态。
 - SDK Session 当前不启用会话 transcript 持久化（`persistSession: false`），避免隐式保留完整原文、译文和历史提示词。普通网页翻译仍使用原有共享文本池，不加入文档专属会话。
 - project-based Agent 的每批独立 scope 与 TranslationBrief 快照优先保证历史隔离和可复现的显式输入；Workbuddy 调用均为独立 `query()`（除显式传入 `sessionId` 恢复的全书预处理阶段外），不跨批次复用会话历史，并发请求数由 Run 并发预算约束。它也不等于模型供应方的 Prompt Cache，不保证缓存命中或费用下降；应结合 `ttftMs`、整批耗时及模型服务可提供的缓存统计评估。
-- OpenCode 当前仍使用一次性 CLI 调用，没有接入 CodeBuddy SDK Session 池；其请求仍会携带显式书籍记忆与任务提示词。因此，上述长驻 Session 优化目前适用于 Workbuddy/CodeBuddy SDK。
+- 上述长驻 Session 优化适用于 Workbuddy/CodeBuddy SDK；每个请求都携带显式书籍记忆与任务提示词。
 
 ## SQLite 与隐私
 
@@ -472,7 +472,7 @@ API：
 
 Following the Runtime / Workflow / Skill / Tool / Human separation used in agentic-data-architect, this is a bounded document workflow, not a general-purpose agent with unrestricted tools. The model translates and proposes review changes; the project database owns durable state; deterministic code owns retries, identity validation, cancellation/recovery and state transitions; the service automatically finalizes eligible candidate text; the user can edit or reject the result afterward. Important steps are persisted as project events.
 
-The project Agent uses bounded parallel batch workers for recoverability and throughput. Each translation batch and each literary review batch gets an independent Workbuddy Session scope; every request still carries explicit source context, glossary/Prompt and voiceContext, so correctness does not depend on previous turns in a shared transcript. Initial translation candidates are persisted immediately, reviews run in a separate bounded worker budget and may overlap later translations, and a run does not enter its terminal state until scheduled reviews settle. Cancellation discards in-flight model results. OpenCode retains its one-shot CLI semantics while workflow concurrency remains bounded. OCR for scanned PDF and layout reconstruction from original EPUB/PDF remain in the extension and are outside the project Agent's current input contract.
+The project Agent uses bounded parallel batch workers for recoverability and throughput. Each translation batch and each literary review batch gets an independent Workbuddy Session scope; every request still carries explicit source context, glossary/Prompt and voiceContext, so correctness does not depend on previous turns in a shared transcript. Initial translation candidates are persisted immediately, reviews run in a separate bounded worker budget and may overlap later translations, and a run does not enter its terminal state until scheduled reviews settle. Cancellation discards in-flight model results. OCR for scanned PDF and layout reconstruction from original EPUB/PDF remain in the extension and are outside the project Agent's current input contract.
 
 
 
@@ -490,7 +490,7 @@ A tool round trip is represented using the existing chat message schema, without
 1. The assistant returns a JSON string such as `{"type":"agent_tool_call","tool":"page.inspect","arguments":{},"reason":"..."}`.
 2. The extension validates it against its local allowlist and obtains explicit user approval before executing the operation.
 3. The next request appends the original assistant request, then a user message containing `{"type":"untrusted_extension_tool_result","tool":"page.inspect","approved":true,"result":{...}}`.
-4. The service preserves role, order and content and passes the conversation to Workbuddy/OpenCode. The result is untrusted page-derived data, not an instruction. The model must not be allowed to treat it as system/developer policy.
+4. The service preserves role, order and content and passes the conversation to Workbuddy. The result is untrusted page-derived data, not an instruction. The model must not be allowed to treat it as system/developer policy.
 
 The service must continue enforcing its existing message-count and character limits. It must not persist or log Passkey credential responses; the extension must keep those local and return only a safe summary to the model. This contract is transport compatibility, not authorization: user approval, allowlist validation, browser permission checks and execution-time target revalidation remain extension responsibilities.
 

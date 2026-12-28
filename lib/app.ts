@@ -69,7 +69,7 @@ import type { Context } from 'hono';
 import { parseHTML } from 'linkedom';
 import { Instapaper, OAuth } from 'instapaper-api';
 import { cors } from 'hono/cors';
-import { translateText, translateUrl, translateHtml, translateBlocks } from './translate/pipeline';
+import { translateText, translateUrl, translateHtml, translateBlocks, withWebQualityContext } from './translate/pipeline';
 import { createStructuredDocument } from './translate/document';
 import type { ParsedDocument } from './translate/document';
 import { hasDocumentRoot, validateTranslationCompleteness } from './translate/translationValidator';
@@ -127,7 +127,6 @@ import {
   setNvidiaApiKey,
   setGeminiApiKey1,
   setGeminiApiKey2,
-  setOpencodeApiKey,
   setCfAccountId,
   setCfApiToken,
   setAuthKey,
@@ -136,7 +135,6 @@ import {
   getNvidiaApiKey,
   getGeminiApiKey1,
   getGeminiApiKey2,
-  getOpencodeApiKey,
   getCfAccountId,
   getCfApiToken,
 } from './config';
@@ -287,7 +285,6 @@ export function createApp(env?: Record<string, unknown>, storage?: StorageAdapte
   const nvidiaKey = getEnv('NVIDIA_API_KEY');
   const geminiKey1 = getEnv('GEMINI_API_KEY');
   const geminiKey2 = getEnv('GEMINI_API_KEY_2');
-  const opencodeKey = getEnv('OPENCODE_API_KEY');
   const cfAccountId = getEnv('CLOUDFLARE_ACCOUNT_ID');
   const cfApiToken = getEnv('CLOUDFLARE_API_TOKEN');
   const authKey = getEnv('AUTH_KEY');
@@ -300,7 +297,6 @@ export function createApp(env?: Record<string, unknown>, storage?: StorageAdapte
   if (nvidiaKey) setNvidiaApiKey(nvidiaKey);
   if (geminiKey1) setGeminiApiKey1(geminiKey1);
   if (geminiKey2) setGeminiApiKey2(geminiKey2);
-  if (opencodeKey) setOpencodeApiKey(opencodeKey);
   if (cfAccountId) setCfAccountId(cfAccountId);
   if (cfApiToken) setCfApiToken(cfApiToken);
   if (authKey) setAuthKey(authKey);
@@ -1603,9 +1599,9 @@ ${pager}
 
     // provider 字段统一命名（扩展端 / 服务端一致），避免与 TranslationService 类混淆
     const provider = body.provider || c.req.query('provider') || 'deepseek';
-    const VALID_PROVIDERS = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'gemini', 'opencode'];
+    const VALID_PROVIDERS = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'gemini'];
     if (!VALID_PROVIDERS.includes(provider)) {
-      return c.json({ error: 'provider must be one of deepseek, openrouter, nvidia, cloudflare, gemini, opencode' }, 400);
+      return c.json({ error: 'provider must be one of deepseek, openrouter, nvidia, cloudflare, gemini' }, 400);
     }
 
     // deepseek 必须提供 apiKey（客户端 Key），其他 provider 使用服务端 Key
@@ -1770,6 +1766,120 @@ ${pager}
     }
   });
 
+  // ── POST /fanyi/blocks ────────────────────────────────
+  // 大页面分批翻译：客户端按文本预算切块，逐批只传 blocks，不传整页 HTML。
+  // 服务端不解析 DOM、不写 D1 整页缓存，把单次请求 CPU 控制在 Workers Free
+  // 上限内；chunk 级 KV 缓存仍由 translateBlocks 负责。
+  const BLOCKS_MAX_BATCH_BLOCKS = 150;
+  const BLOCKS_MAX_BATCH_CHARS = 40_000;
+  app.post('/fanyi/blocks', async (c) => {
+    const body = await c.req.json<any>().catch(() => ({} as any));
+    const clientInfo = extractClientInfo({
+      client: body.client,
+      userAgentHeader: c.req.header('user-agent'),
+    });
+    const clientLabel = formatClientLabel(clientInfo);
+    const sid = c.req.header('x-session-id') || body.sessionId || '-';
+    const { url, blocks } = body;
+
+    if (!url || typeof url !== 'string') {
+      return c.json({ error: 'url is required' }, 400);
+    }
+    if (!Array.isArray(blocks) || blocks.length === 0) {
+      return c.json({ error: 'blocks must be a non-empty array' }, 400);
+    }
+    if (blocks.length > BLOCKS_MAX_BATCH_BLOCKS) {
+      return c.json(
+        { error: `too many blocks in one batch (${blocks.length} > ${BLOCKS_MAX_BATCH_BLOCKS})`, maxBlocks: BLOCKS_MAX_BATCH_BLOCKS },
+        413,
+      );
+    }
+    const normalizedBlocks: Array<{ id: string; xpath: string; tag: string; text: string }> = [];
+    let totalChars = 0;
+    for (const block of blocks) {
+      if (!block || typeof block.id !== 'string' || !block.id || typeof block.text !== 'string') {
+        return c.json({ error: 'every block requires id and text' }, 400);
+      }
+      totalChars += block.text.length;
+      normalizedBlocks.push({
+        id: block.id,
+        xpath: '',
+        tag: typeof block.tag === 'string' && block.tag ? block.tag : 'p',
+        text: block.text,
+      });
+    }
+    if (totalChars > BLOCKS_MAX_BATCH_CHARS) {
+      return c.json(
+        { error: `batch text exceeds ${BLOCKS_MAX_BATCH_CHARS} characters`, charCount: totalChars, maxChars: BLOCKS_MAX_BATCH_CHARS },
+        413,
+      );
+    }
+
+    const provider = body.provider || c.req.query('provider') || 'deepseek';
+    const VALID_PROVIDERS = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'gemini'];
+    if (!VALID_PROVIDERS.includes(provider)) {
+      return c.json({ error: 'provider must be one of deepseek, openrouter, nvidia, cloudflare, gemini' }, 400);
+    }
+    const apiKey = body.apiKey;
+    if (provider === 'deepseek' && (!apiKey || typeof apiKey !== 'string')) {
+      return c.json({ error: 'apiKey is required' }, 400);
+    }
+
+    const VALID_LANG_RE = /^(auto|[a-zA-Z]{2,3})(-[a-zA-Z]{2,3})?$/;
+    const source = body.source || c.req.query('source');
+    const target = body.target || c.req.query('target') || 'zh';
+    const sourceStored = source && VALID_LANG_RE.test(source) ? source : 'auto';
+    const targetStored = VALID_LANG_RE.test(target) ? target : 'zh';
+    const promptStyle = body.promptStyle as PromptStyle | undefined;
+    const qualityMode = body.qualityMode === 'enhanced' ? 'enhanced' : 'fast';
+    const title = typeof body.title === 'string' ? body.title.slice(0, 200) : '';
+    const glossary = qualityMode === 'enhanced'
+      ? withWebQualityContext(undefined, title, normalizedBlocks, qualityMode)
+      : undefined;
+    const startedAt = Date.now();
+    console.log(`[fanyi/blocks] url=${url} provider=${provider} blocks=${blocks.length} chars=${totalChars} quality=${qualityMode} client=${clientLabel} sid=${sid}`);
+
+    try {
+      const translations = await translateBlocks({
+        blocks: normalizedBlocks,
+        source: sourceStored,
+        target: targetStored,
+        glossary,
+        provider,
+        apiKey,
+        promptStyle,
+        translationMode: 'technical',
+        concurrency: provider === 'openrouter' ? 1 : provider === 'deepseek' ? 4 : 2,
+      });
+      const translated: Record<string, string> = {};
+      for (const block of normalizedBlocks) {
+        const text = translations.get(block.id);
+        if (typeof text === 'string' && text.trim()) translated[block.id] = text;
+      }
+      const missingIds = normalizedBlocks.filter((b) => !translated[b.id]).map((b) => b.id);
+      const durationMs = Date.now() - startedAt;
+      if (Object.keys(translated).length === 0) {
+        console.error(`[fanyi/blocks] no translations for ${url} sid=${sid} provider=${provider}`);
+        return c.json({
+          error: 'Translation produced no results',
+          detail: `${blocks.length} blocks submitted but 0 translated — provider=${provider} returned no usable translations; check upstream logs`,
+          missingIds,
+        }, 500);
+      }
+      return c.json({
+        translations: translated,
+        missingIds,
+        duration_ms: durationMs,
+        batchIndex: body.batchIndex,
+        batchCount: body.batchCount,
+      });
+    } catch (err) {
+      const message = (err as Error)?.message || String(err);
+      console.error(`[fanyi/blocks] error: ${message} | client=${clientLabel} sid=${sid}`);
+      return c.json({ error: message, client: clientInfo, sessionId: sid }, 500);
+    }
+  });
+
   // ── POST /fanyi/save-original ─────────────────────────
   // 只存档当前页面的原始 HTML：不调用 LLM，不进入翻译缓存命中路径。
   // 与译文共用 translations 表，但原文行使用独立的 content_hash 前缀；
@@ -1908,7 +2018,7 @@ ${pager}
       return c.json({ error: (error as Error).message }, 400);
     }
 
-    const supportedProviders = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'mimo', 'gemini', 'opencode'];
+    const supportedProviders = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'mimo', 'gemini'];
     if (body.provider !== undefined && !supportedProviders.includes(body.provider)) {
       return c.json({ error: 'provider is not supported', supportedProviders }, 400);
     }
@@ -2005,7 +2115,7 @@ ${pager}
       return c.json({ error: '没有可翻译片段', warnings: doc.meta.warnings }, 400);
     }
 
-    const supportedProviders = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'mimo', 'gemini', 'opencode'];
+    const supportedProviders = ['deepseek', 'openrouter', 'nvidia', 'cloudflare', 'mimo', 'gemini'];
     if (provider !== undefined && !supportedProviders.includes(provider)) {
       return c.json({ error: 'provider is not supported', supportedProviders }, 400);
     }
@@ -2070,14 +2180,14 @@ ${pager}
   /**
    * 公共翻译 handler，供 /translate/*、/s/*、/force/*、/openrt/*、/nvd/*、/gemini/*、/oc/* 使用。
    * @param force 跳过 D1 缓存，强制重新翻译并覆盖写入
-   * @param provider LLM 提供方：'deepseek'（默认）、'openrouter'、'nvidia'、'cloudflare'、'mimo'、'gemini'、'opencode'
+   * @param provider LLM 提供方：'deepseek'（默认）、'openrouter'、'nvidia'、'cloudflare'、'mimo'、'gemini'
    * @param model 可选模型名（用于 NVIDIA / Gemini 等多模型服务）
    */
   async function handleTranslateRequest(
     c: any,
     rawPath: string,
     force = false,
-    provider: 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini' | 'opencode' = 'deepseek',
+    provider: 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini' = 'deepseek',
     model?: string,
     options?: { source?: string; target?: string; promptStyle?: PromptStyle; translationMode?: TranslationMode },
   ) {
@@ -2371,12 +2481,6 @@ ${pager}
     return handleTranslateRequest(c, raw, /* force */ false, /* provider */ 'gemini', 'gemini-3.1-flash-lite');
   });
 
-  // ── OpenCode 翻译：使用 opencode.ai/zen OpenAI 兼容 API ──────────
-  // /oc/{url} → big-pickle 模型
-  app.get('/oc/*', (c) => {
-    const raw = decodeURIComponent(c.req.path.slice('/oc/'.length));
-    return handleTranslateRequest(c, raw, /* force */ false, /* provider */ 'opencode');
-  });
 
   // ── Cloudflare AI 翻译：通过 CF REST API 调用 Workers AI ──────────
   app.get('/cf/*', (c) => {

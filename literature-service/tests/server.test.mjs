@@ -8,29 +8,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAgentPrompt, parseAgentModel, parseJsonObject, parseJsonValue } from '../src/server.ts';
 
-test('uses Workbuddy as the default runtime and respects explicit runtime overrides', () => {
+test('uses Workbuddy as the default runtime', () => {
   const defaultAgent = parseAgentModel('auto');
   assert.equal(defaultAgent.provider, 'workbuddy');
 
-  const openCode = parseAgentModel('opencode');
-  assert.equal(openCode.provider, 'opencode');
-  assert.ok(!openCode.model || openCode.model.includes('/'));
-
-  const workbuddy = parseAgentModel('workbuddy', 'opencode');
+  const workbuddy = parseAgentModel('workbuddy');
   assert.equal(workbuddy.provider, 'workbuddy');
   assert.ok(typeof workbuddy.model === 'string');
 });
 
 test('routes explicit Workbuddy model aliases', () => {
-  const result = parseAgentModel('workbuddy:claude-sonnet-example', 'opencode');
+  const result = parseAgentModel('workbuddy:claude-sonnet-example');
   assert.equal(result.provider, 'workbuddy');
   assert.equal(result.model, 'claude-sonnet-example');
 });
 
-test('routes explicit OpenCode provider/model aliases', () => {
-  const result = parseAgentModel('opencode:openai/gpt-5.4', 'workbuddy');
-  assert.equal(result.provider, 'opencode');
-  assert.equal(result.model, 'openai/gpt-5.4');
+test('rejects unsupported local agent providers', () => {
+  assert.throws(() => parseAgentModel('opencode:openai/gpt-5.4'), /只支持 workbuddy/);
 });
 
 test('parses JSON inside a Markdown code fence', () => {

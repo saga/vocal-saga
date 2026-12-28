@@ -12,7 +12,6 @@ let _openrouterApiKey = '';
 let _nvidiaApiKey = '';
 let _geminiApiKey1 = '';
 let _geminiApiKey2 = '';
-let _opencodeApiKey = '';
 let _authKey = '';
 let _mimoClientId = 'fanyi-proxy';
 let _cfAccountId = '';
@@ -32,9 +31,6 @@ export function setGeminiApiKey2(key2: string) { _geminiApiKey2 = key2; }
 
 export function getGeminiApiKey1(): string { return _geminiApiKey1; }
 export function getGeminiApiKey2(): string { return _geminiApiKey2; }
-
-export function setOpencodeApiKey(key: string) { _opencodeApiKey = key; }
-export function getOpencodeApiKey(): string { return _opencodeApiKey; }
 
 export function setAuthKey(key: string) { _authKey = key; }
 export function getAuthKey(): string { return _authKey; }

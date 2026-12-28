@@ -420,7 +420,7 @@ export async function translateText(input: TranslateTextInput): Promise<Translat
 // =============================================================================
 
 export type TranslationProvider =
-  | 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini' | 'opencode';
+  | 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini';
 
 export interface TranslateBlocksInput {
   /** 一批待翻译片段，id 由调用方保证稳定（文档里就是 segment.id）。 */
@@ -517,9 +517,6 @@ export async function translateBlocks(
   } else if (provider === 'gemini') {
     const { GeminiTranslationService } = await import('./service/gemini');
     service = new GeminiTranslationService(input.model, input.promptStyle, translationMode) as any;
-  } else if (provider === 'opencode') {
-    const { OpencodeTranslationService } = await import('./service/opencode');
-    service = new OpencodeTranslationService(input.promptStyle, translationMode) as any;
   } else {
     service = new DeepSeekTranslationService(input.apiKey, input.promptStyle, translationMode);
   }
@@ -548,7 +545,7 @@ export interface TranslateUrlInput {
   mode?: 'bilingual';
   glossary?: Glossary;
   /** LLM 提供方，统一字段名 provider（避免与 TranslationService 类混淆） */
-  provider?: 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini' | 'opencode';
+  provider?: 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini';
   model?: string;
   /** 翻译文风，默认通用直译 */
   promptStyle?: PromptStyle;
@@ -588,7 +585,7 @@ export interface TranslateHtmlInput {
   mode?: 'bilingual';
   glossary?: Glossary;
   /** LLM 提供方，统一字段名 provider（避免与 TranslationService 类混淆） */
-  provider?: 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini' | 'opencode';
+  provider?: 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini';
   model?: string;
   /** 客户端传入的 DeepSeek API Key（/fanyi/page 使用） */
   apiKey?: string;
@@ -608,7 +605,7 @@ async function runTranslationPipeline(
   sourceLang: string,
   targetLang: string,
   mode: 'bilingual',
-  provider: 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini' | 'opencode',
+  provider: 'deepseek' | 'openrouter' | 'nvidia' | 'cloudflare' | 'mimo' | 'gemini',
   model: string | undefined,
   glossary: Glossary | undefined,
   existingBlocks?: TextBlock[],
@@ -669,18 +666,14 @@ async function runTranslationPipeline(
   } else if (provider === 'gemini') {
     const { GeminiTranslationService } = await import('./service/gemini');
     service = new GeminiTranslationService(model, effectiveStyle, translationMode) as any;
-  } else if (provider === 'opencode') {
-    const { OpencodeTranslationService } = await import('./service/opencode');
-    service = new OpencodeTranslationService(effectiveStyle, translationMode) as any;
   } else {
     service = new DeepSeekTranslationService(apiKey, effectiveStyle, translationMode);
   }
   const tTrans = performance.now();
-  // 并发度：opencode 限流严格（CF Worker 共享 IP 易触发 429）与 openrouter 的
-  // 免费模型都串行；deepseek 放宽到 4；其余 provider 取 2。
+  // 并发度：openrouter 的免费模型串行；deepseek 放宽到 4；其余 provider 取 2。
   // 该值此前只是打印进日志、实际全并发（见 lib/translate/concurrency.ts）。
   const concurrency =
-    provider === 'opencode' || provider === 'openrouter'
+    provider === 'openrouter'
       ? 1
       : provider === 'deepseek'
         ? 4

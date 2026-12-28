@@ -7,6 +7,8 @@ vi.mock('../lib/translate/pipeline', () => ({
   translateUrl: vi.fn(),
   translateText: vi.fn(),
   translateHtml: vi.fn(),
+  translateBlocks: vi.fn(),
+  withWebQualityContext: vi.fn(),
 }));
 
 import { createApp } from '../lib/app';
@@ -364,7 +366,7 @@ describe('POST /api/v1/chat/completions backend config', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: [{ role: 'user', content: 'hello' }],
-        provider: 'opencode',
+        provider: 'unsupported-provider',
       }),
     }));
     expect(res.status).toBe(400);

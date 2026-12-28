@@ -20,7 +20,7 @@ import { buildCanonicalMarkerReminder, buildCanonicalTermProtections, describeCa
 
 type ThinkingMode = 'disabled' | 'adaptive' | 'enabled';
 type Effort = 'low' | 'medium' | 'high' | 'xhigh';
-type ModelChoice = { provider: 'workbuddy' | 'opencode'; model: string; thinkingMode: ThinkingMode; effort: Effort; systemPromptOverride?: string; systemPromptAppendix?: string; userPromptTemplate?: string };
+type ModelChoice = { provider: 'workbuddy'; model: string; thinkingMode: ThinkingMode; effort: Effort; systemPromptOverride?: string; systemPromptAppendix?: string; userPromptTemplate?: string };
 type ComparisonContext = { req: Request; res: Response; method: string; pathParts: string[]; store: any; projectId: string };
 
 function ensureSchema(db: any): void {
@@ -332,7 +332,7 @@ export function normalizeComparisonModelChoices(input: unknown): ModelChoice[] |
   for (const raw of input) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const value = raw as Record<string, unknown>;
-    if (!['workbuddy', 'opencode'].includes(String(value.provider)) || typeof value.model !== 'string' || !value.model.trim()) return null;
+    if (String(value.provider) !== 'workbuddy' || typeof value.model !== 'string' || !value.model.trim()) return null;
     const thinkingMode = value.thinkingMode === undefined ? 'disabled' : value.thinkingMode;
     const effort = value.effort === undefined ? 'low' : value.effort;
     const systemPromptOverride = typeof value.systemPromptOverride === 'string' ? value.systemPromptOverride.slice(0, 30000) : '';

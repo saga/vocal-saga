@@ -1,41 +1,33 @@
-import { DEFAULT_OPENCODE_MODEL, DEFAULT_PROVIDER, DEFAULT_WORKBUDDY_MODEL } from './config.ts';
+import { DEFAULT_PROVIDER, DEFAULT_WORKBUDDY_MODEL } from './config.ts';
 import { logInfo } from './log.ts';
 import { jsonrepair } from 'jsonrepair';
 
 /**
  * 解析用户/配置传入的模型字符串，拆分出 provider 与 model。
  *
- * 支持 "workbuddy:model"、"opencode:model"、"local-workbuddy:model" 等前缀；
- * 未指定 provider 时根据 hint 或默认 Provider 推断。"auto"/空值回退到 CLI/SDK 默认模型，
- * OpenCode 的非空模型必须包含 "/"（provider/model 格式）。
+ * 支持 "workbuddy:model"、"local-workbuddy:model" 等前缀；
+ * 未指定 provider 时根据 hint 或默认 Provider 推断。"auto"/空值回退到 SDK 默认模型。
  */
 export function parseAgentModel(modelValue: unknown, providerHint = '') {
   const raw = typeof modelValue === 'string' ? modelValue.trim() : '';
   const hint = typeof providerHint === 'string' ? providerHint.trim().toLowerCase() : '';
+  if (/^(?:local-)?opencode(?::|$)/i.test(raw) || hint === 'opencode') {
+    throw new Error('LOCAL_AGENT_PROVIDER 只支持 workbuddy');
+  }
   let provider = DEFAULT_PROVIDER;
   let model = '';
 
-  const match = /^(?:local-)?(workbuddy|opencode)(?::(.+))?$/i.exec(raw);
+  const match = /^(?:local-)?workbuddy(?::(.+))?$/i.exec(raw);
   if (match) {
-    provider = match[1].toLowerCase();
-    model = (match[2] || '').trim();
-  } else if (['workbuddy', 'opencode'].includes(hint)) {
-    provider = hint;
+    model = (match[1] || '').trim();
+  } else if (hint === 'workbuddy') {
     model = raw && raw.toLowerCase() !== 'auto' ? raw : '';
-  } else if (raw.includes('/') && DEFAULT_PROVIDER === 'opencode') {
-    provider = 'opencode';
-    model = raw;
   }
 
-  if (provider !== 'workbuddy' && provider !== 'opencode') throw new Error('LOCAL_AGENT_PROVIDER 只支持 workbuddy 或 opencode');
+  if (provider !== 'workbuddy') throw new Error('LOCAL_AGENT_PROVIDER 只支持 workbuddy');
   if (!model || model.toLowerCase() === 'auto') {
-    model = provider === 'workbuddy' ? DEFAULT_WORKBUDDY_MODEL : DEFAULT_OPENCODE_MODEL;
+    model = DEFAULT_WORKBUDDY_MODEL;
     if (model.toLowerCase() === 'auto') model = '';
-  }
-  // 未显式配置模型时，交给已登录的 CLI/SDK 使用自身默认模型。
-  // 只校验非空覆盖值，避免把“未设置模型”变成服务启动/路由故障。
-  if (model && provider === 'opencode' && !model.includes('/')) {
-    throw new Error('OpenCode 模型必须使用 provider/model 格式，例如 openai/gpt-5.4');
   }
   return { provider, model };
 }

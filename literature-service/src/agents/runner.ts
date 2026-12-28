@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto';
-import { runOpenCode } from './opencode.ts';
 import { runWorkbuddy, runWorkbuddyJson, runWorkbuddyStructured } from './workbuddy.ts';
-import { parseJsonValue } from '../json.ts';
 import { normalizeToSchema, validateStructuredOutput } from './schemaValidation.ts';
 import { logError, logInfo } from '../log.ts';
 import { formatTurnUsageLog, type TurnUsage } from './usage.ts';
@@ -14,12 +12,6 @@ import {
 
 /** 一次调用的目标通道。`model` 为空串表示不显式指定，交给 CLI 运行时默认模型。 */
 type AgentSpec = { provider: string; model: string };
-
-/** OpenCode 通过 model variant 表达推理档位；disabled 不附加 variant，避免覆盖模型自身默认行为。 */
-function openCodeVariant(profile?: CodeBuddyTaskProfile): string | undefined {
-  if (!profile || profile.thinkingMode === 'disabled') return undefined;
-  return profile.effort === 'xhigh' ? 'max' : profile.effort;
-}
 
 /** 是否属于文档 / 上下文图工作流发起的调用。仅用于日志打标，不改变调用行为。 */
 function isWorkflowManaged(sessionScope?: string): boolean {
@@ -119,7 +111,7 @@ export interface AgentRunResult<T> {
 }
 
 /**
- * 统一的文本模型调用入口：按 provider 分派到 Workbuddy/OpenCode，应用 taskProfile 的 Prompt/模型覆盖，
+ * 统一的文本模型调用入口：调用 Workbuddy，应用 taskProfile 的 Prompt/模型覆盖，
  * 记录开始/完成/失败日志，返回文本与 usage。
  */
 export async function runAgent(
@@ -147,8 +139,6 @@ export async function runAgent(
       output = r.text;
       usage = r.usage;
       providerReportedModels = r.providerReportedModels;
-    } else if (effectiveAgent.provider === 'opencode') {
-      output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, undefined, openCodeVariant(taskProfile), signal);
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
@@ -189,11 +179,6 @@ export async function runAgentJson(
       parsed = r.parsed;
       usage = r.usage;
       providerReportedModels = r.providerReportedModels;
-    } else if (effectiveAgent.provider === 'opencode') {
-      const output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, options.timeoutMs, openCodeVariant(taskProfile), options.signal);
-      const value = parseJsonValue(output, 'request=' + String(requestId).slice(0, 40));
-      if (!value || Array.isArray(value)) throw new Error('OpenCode 返回内容不是预期 JSON 对象');
-      parsed = value as Record<string, any>;
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }
@@ -252,11 +237,6 @@ export async function runAgentStructured(
       sessionId = r.sessionId;
       cacheRetention = r.cacheRetention;
       providerReportedModels = r.providerReportedModels;
-    } else if (effectiveAgent.provider === 'opencode') {
-      const output = await runOpenCode(effectiveAgent, effective.prompt, effective.systemPrompt, options.timeoutMs, openCodeVariant(taskProfile), options.signal);
-      const value = parseJsonValue(output, 'request=' + String(requestId).slice(0, 40));
-      if (value === null) throw new Error('OpenCode 返回内容不是有效 JSON');
-      result = value;
     } else {
       throw new Error('不支持的本机 Agent：' + effectiveAgent.provider);
     }

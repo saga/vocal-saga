@@ -41,7 +41,7 @@ export function isSupportedLongTask(req: Request, url: URL): boolean {
  * 文档会话作用域键：按文档指纹/角色/模型/语言方向/Prompt 签名隔离会话。
  *
  * 无效或缺失的 documentSessionId 返回 undefined。
- * 仅用于日志中的任务来源分类标记；生产 Workbuddy/OpenCode 调用均为独立 query，不复用多轮对话会话。
+ * 仅用于日志中的任务来源分类标记；生产 Workbuddy 调用均为独立 query，不复用多轮对话会话。
  */
 function buildDocumentSessionScope(
   body: any,

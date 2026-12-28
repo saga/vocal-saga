@@ -49,7 +49,7 @@ export function handleApiPreflight(req: Request, res: Response, url: URL): boole
   if (req.method === 'GET' && url.pathname === '/health') {
     sendJson(res, 200, {
       ok: true, service: 'vocal-saga-local-agent', version: '1.0.0',
-      providers: ['workbuddy', 'opencode'], defaultProvider: DEFAULT_PROVIDER,
+      providers: ['workbuddy'], defaultProvider: DEFAULT_PROVIDER,
       database: path.basename(DATABASE_PATH), storeContent: STORE_CONTENT,
     });
     return true;
@@ -99,7 +99,6 @@ function handleModelCatalog(req: Request, res: Response, url: URL): boolean {
   if (url.pathname === '/v1/models') {
     sendJson(res, 200, { object: 'list', data: [
       { id: 'workbuddy', object: 'model', owned_by: 'local' },
-      { id: 'opencode', object: 'model', owned_by: 'local' },
     ] });
     return true;
   }

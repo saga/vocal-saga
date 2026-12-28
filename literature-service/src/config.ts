@@ -60,9 +60,6 @@ export const DEFAULT_WORKBUDDY_MODEL = resolveWorkbuddyModel(explicitWorkbuddyMo
 export const WORKBUDDY_FREE_MODELS = workbuddyCatalog
   .filter((model) => model.credits === 0)
   .map((model) => model.id);
-/** opencode 通道的模型；同样允许留空交给运行时默认。 */
-export const DEFAULT_OPENCODE_MODEL = (process.env.LOCAL_OPENCODE_MODEL || process.env.OPENCODE_MODEL || '').trim();
-
 /** 解析可选整数配置，别让 .env 里的畸形值污染运行时的定时器或 SQL。 */
 export function positiveIntegerEnv(name: string, fallback: number, minimum = 1): number {
   const raw = process.env[name];

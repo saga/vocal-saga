@@ -264,9 +264,8 @@ export function resolveRetryModel(fallbackModel: unknown, attempt: number): stri
 /**
  * 本次调用实际使用的模型，包含 provider 差异。
  *
- * runner 只对 workbuddy 应用 taskProfile.model；OpenCode 仍使用 agent.model，
- * 只通过 variant 表达 effort。审计事件必须按同一规则取值，否则会把未生效的
- * 任务模型写进日志。
+ * runner 对 workbuddy 应用 taskProfile.model。审计事件必须按同一规则取值，
+ * 否则会把未生效的任务模型写进日志。
  */
 export function resolveEffectiveAgentModel(
   agent: { provider?: unknown; model?: unknown } | null | undefined,

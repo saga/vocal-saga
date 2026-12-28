@@ -4,7 +4,7 @@
  */
 import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_PROVIDER, DEFAULT_WORKBUDDY_MODEL, DEFAULT_OPENCODE_MODEL, WORK_DIR } from './config.ts';
+import { DEFAULT_WORKBUDDY_MODEL, WORK_DIR } from './config.ts';
 import { createDisconnectAbortSignal, sendApiError, sendJson } from './middleware.ts';
 import { runAgent } from './agents/runner.ts';
 import { normalizeCodeBuddyTaskProfile } from './agents/taskProfiles.ts';
@@ -35,9 +35,8 @@ export function handleAgentChatRequest(req: Request, res: Response, url: URL): b
     sendJson(res, 200, {
       providers: [
         { id: 'workbuddy', label: 'Workbuddy', defaultModel: DEFAULT_WORKBUDDY_MODEL, models: catalog.map((item) => ({ id: item.id, credits: item.credits, maxInputTokens: item.maxInputTokens, contextWindow: item.contextWindow })) },
-        { id: 'opencode', label: 'OpenCode', defaultModel: DEFAULT_OPENCODE_MODEL, models: (process.env.LOCAL_OPENCODE_MODELS || '').split(',').map((id) => id.trim()).filter(Boolean).map((id) => ({ id })) },
       ],
-      defaultProvider: DEFAULT_PROVIDER === 'opencode' ? 'opencode' : 'workbuddy',
+      defaultProvider: 'workbuddy',
       thinkingModes: ['disabled', 'adaptive', 'enabled'],
       efforts: ['low', 'medium', 'high', 'xhigh'],
       skillsEndpoint: '/api/agent/skills',
@@ -60,8 +59,8 @@ export function handleAgentChatRequest(req: Request, res: Response, url: URL): b
 
 async function executeAgentChat(req: Request, res: Response): Promise<void> {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const provider = body.provider === 'opencode' ? 'opencode' : body.provider === 'workbuddy' ? 'workbuddy' : '';
-  if (!provider) { sendApiError(res, 400, 'provider 必须是 workbuddy 或 opencode'); return; }
+  const provider = body.provider === 'workbuddy' ? 'workbuddy' : '';
+  if (!provider) { sendApiError(res, 400, 'provider 必须是 workbuddy'); return; }
   const messages = body.messages;
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_MESSAGES) {
     sendApiError(res, 400, 'messages 必须包含 1-80 条对话消息'); return;

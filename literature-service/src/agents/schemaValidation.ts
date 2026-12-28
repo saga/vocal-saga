@@ -5,8 +5,7 @@ const compiledSchemas = new Map<string, ValidateFunction>();
 
 /**
  * Validate every provider result against the same task schema.
- * Workbuddy's structuredOutput and its text-JSON fallback must have identical guarantees;
- * OpenCode must also satisfy the contract even though its CLI path does not send json_schema.
+ * Workbuddy's structuredOutput and its text-JSON fallback must have identical guarantees.
  */
 const PRIMARY_TEXT_KEYS = [
   'rule', 'risk', 'question', 'text', 'value', 'observation', 'description',

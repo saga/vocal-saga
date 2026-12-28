@@ -164,11 +164,6 @@ test('effective agent model mirrors the runner provider override rules', () => {
     resolveEffectiveAgentModel({ provider: 'workbuddy', model: 'glm-5.3-flash' }, normalizeCodeBuddyTaskProfile({}, 'styleReview')),
     'glm-5.3-flash',
   );
-  // OpenCode 不应用 taskProfile.model，仍使用 agent.model。
-  assert.equal(
-    resolveEffectiveAgentModel({ provider: 'opencode', model: 'openai/gpt-5.4' }, profile),
-    'openai/gpt-5.4',
-  );
   assert.equal(resolveEffectiveAgentModel({ provider: 'workbuddy', model: '' }, profile), 'deepseek-v4.1-flash');
   assert.equal(resolveEffectiveAgentModel(null, profile), '<runtime-default>');
 });
