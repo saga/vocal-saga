@@ -268,6 +268,23 @@ describe('POST /api/v1/chat/completions backend config', () => {
     expect(init.headers.Authorization).toBe('Bearer nv-token');
   });
 
+  it('NVIDIA chat strips DeepSeek thinking/user_id and defaults model', async () => {
+    const app = buildApp();
+    const res = await app.request(chatReq({
+      _backend: 'nvidia',
+      thinking: { type: 'disabled' },
+      user_id: 'vocal-saga',
+      reasoning_effort: 'xhigh',
+    }));
+    expect(res.status).toBe(200);
+
+    const forwarded = JSON.parse((globalThis.fetch as any).mock.calls[0][1].body);
+    expect(forwarded.model).toBe('thinkingmachines/inkling-2-mini');
+    expect(forwarded.thinking).toBeUndefined();
+    expect(forwarded.user_id).toBeUndefined();
+    expect(forwarded.reasoning_effort).toBe('xhigh');
+  });
+
   it('routes Gemini through the OpenAI-compatible endpoint with the server key', async () => {
     const app = buildApp();
     const res = await app.request(chatReq({ _backend: 'gemini', model: 'gemini-3.1-flash-lite' }));

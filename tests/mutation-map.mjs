@@ -33,10 +33,10 @@ export const MUTATIONS = [
     test: 'tests/gemRoute.test.ts',
   },
   {
-    name: 'nvd-deepseek-model',
+    name: 'nvd-qwen-model',
     file: 'lib/app.ts',
-    from: `model = 'deepseek-ai/deepseek-v4-flash';`,
-    to: `model = 'deepseek-ai/WRONG-MODEL';`,
+    from: `model = 'qwen/qwen4-35b-a3b';`,
+    to: `model = 'qwen/WRONG-MODEL';`,
     test: 'tests/nvdRoute.test.ts',
   },
   {

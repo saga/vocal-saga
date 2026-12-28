@@ -1,7 +1,7 @@
 /**
  * GET /nvd/<target-without-scheme> 路由单测。
  *
- * NVIDIA 翻译路由，使用 build.nvidia.com 的 stepfun-ai/step-3.7-flash 模型。
+ * NVIDIA 翻译路由，使用 build.nvidia.com 的 thinkingmachines/inkling-2-mini 模型。
  */
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 
@@ -61,24 +61,24 @@ describe('GET /nvd/<target> — (default)', () => {
     expect(call.provider).toBe('nvidia');
   });
 
-  it('uses default model when no qwen prefix', async () => {
+  it('uses default model when no prefix', async () => {
     const app = buildApp();
     await app.request(req('/nvd/example.com'));
     const { translateUrl } = await import('../lib/translate/pipeline');
     const call = (translateUrl as any).mock.calls[0][0];
-    expect(call.model).toBe('stepfun-ai/step-3.7-flash');
+    expect(call.model).toBe('thinkingmachines/inkling-2-mini');
   });
 
 });
 
-describe('GET /nvd/qwen/<target> — NVIDIA qwen/qwen3-next-80b-a3b-instruct', () => {
+describe('GET /nvd/qwen/<target> — NVIDIA qwen/qwen4-35b-a3b', () => {
   it('uses nvidia provider with qwen model', async () => {
     const app = buildApp();
     await app.request(req('/nvd/qwen/example.com'));
     const { translateUrl } = await import('../lib/translate/pipeline');
     const call = (translateUrl as any).mock.calls[0][0];
     expect(call.provider).toBe('nvidia');
-    expect(call.model).toBe('qwen/qwen3-next-80b-a3b-instruct');
+    expect(call.model).toBe('qwen/qwen4-35b-a3b');
   });
 
   it('strips qwen/ prefix from URL', async () => {
@@ -90,19 +90,19 @@ describe('GET /nvd/qwen/<target> — NVIDIA qwen/qwen3-next-80b-a3b-instruct', (
   });
 });
 
-describe('GET /nvd/deepseek/<target> — NVIDIA deepseek-ai/deepseek-v4-flash', () => {
-  it('uses nvidia provider with deepseek model', async () => {
+describe('GET /nvd/glm/<target> — NVIDIA z-ai/glm-5.3-flash', () => {
+  it('uses nvidia provider with glm model', async () => {
     const app = buildApp();
-    await app.request(req('/nvd/deepseek/example.com'));
+    await app.request(req('/nvd/glm/example.com'));
     const { translateUrl } = await import('../lib/translate/pipeline');
     const call = (translateUrl as any).mock.calls[0][0];
     expect(call.provider).toBe('nvidia');
-    expect(call.model).toBe('deepseek-ai/deepseek-v4-flash');
+    expect(call.model).toBe('z-ai/glm-5.3-flash');
   });
 
-  it('strips deepseek/ prefix from URL', async () => {
+  it('strips glm/ prefix from URL', async () => {
     const app = buildApp();
-    await app.request(req('/nvd/deepseek/example.com/article'));
+    await app.request(req('/nvd/glm/example.com/article'));
     const { translateUrl } = await import('../lib/translate/pipeline');
     const call = (translateUrl as any).mock.calls[0][0];
     expect(call.url).toBe('https://example.com/article');

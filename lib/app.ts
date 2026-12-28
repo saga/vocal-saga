@@ -116,6 +116,7 @@ import {
   CF_BASE,
   DS_BASE,
   NVIDIA_BASE,
+  NVIDIA_DEFAULT_MODEL,
   OPENROUTER_BASE,
   GEMINI_BASE,
   DS_MODELS,
@@ -1375,6 +1376,14 @@ ${pager}
       delete updated.user_id;
       if (updated.reasoning_effort === 'xhigh') updated.reasoning_effort = 'high';
       if (updated.temperature === undefined) updated.temperature = 0.2;
+    } else if (backend === 'nvidia') {
+      // NVIDIA build 网关收到 DeepSeek thinking 字段会直接 422（content safety screening）。
+      delete updated.thinking;
+      delete updated.user_id;
+      delete updated.reasoning;
+      if (!['low', 'medium', 'high', 'xhigh'].includes(updated.reasoning_effort)) {
+        updated.reasoning_effort = 'low';
+      }
     }
 
     let targetUrl: string, headers: Record<string, string>;
@@ -1847,6 +1856,7 @@ ${pager}
         glossary,
         provider,
         apiKey,
+        model: typeof body.model === 'string' && body.model.trim() ? body.model.trim().slice(0, 200) : undefined,
         promptStyle,
         translationMode: 'technical',
         concurrency: provider === 'openrouter' ? 1 : provider === 'deepseek' ? 4 : 2,
@@ -2451,19 +2461,19 @@ ${pager}
   });
 
   // ── NVIDIA 翻译：使用 build.nvidia.com ──────────
-  // /nvd/{url} → moonshotai/kimi-k2.6
-  // /nvd/deepseek/{url} → deepseek-ai/deepseek-v4-flash
-  // /nvd/qwen/{url} → qwen/qwen3-next-80b-a3b-instruct
+  // /nvd/{url} → thinkingmachines/inkling-2-mini
+  // /nvd/qwen/{url} → qwen/qwen4-35b-a3b
+  // /nvd/glm/{url} → z-ai/glm-5.3-flash
   app.get('/nvd/*', (c) => {
     const raw = decodeURIComponent(c.req.path.slice('/nvd/'.length));
     let urlPath = raw;
-    let model: string | undefined = 'stepfun-ai/step-3.7-flash';
-    if (raw.startsWith('deepseek/')) {
-      urlPath = raw.slice('deepseek/'.length);
-      model = 'deepseek-ai/deepseek-v4-flash';
-    } else if (raw.startsWith('qwen/')) {
+    let model: string | undefined = NVIDIA_DEFAULT_MODEL;
+    if (raw.startsWith('qwen/')) {
       urlPath = raw.slice('qwen/'.length);
-      model = 'qwen/qwen3-next-80b-a3b-instruct';
+      model = 'qwen/qwen4-35b-a3b';
+    } else if (raw.startsWith('glm/')) {
+      urlPath = raw.slice('glm/'.length);
+      model = 'z-ai/glm-5.3-flash';
     }
     return handleTranslateRequest(c, urlPath, /* force */ false, /* provider */ 'nvidia', model);
   });

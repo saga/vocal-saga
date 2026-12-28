@@ -7,10 +7,25 @@
 import type { TranslationService, Glossary } from './_service';
 import { parseSSEStream } from './streamParser';
 import { getNvidiaApiKey } from '../../config';
+import { NVIDIA_DEFAULT_MODEL } from '../../modelResolver';
 import { buildTranslationBody, stripThinkingTags, stripMarkdownCodeBlock, cleanJsonString, repairJson, type PromptStyle, type TranslationMode } from './shared';
 
 const API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
-const DEFAULT_MODEL = 'stepfun-ai/step-3.7-flash';
+const DEFAULT_MODEL = NVIDIA_DEFAULT_MODEL;
+
+// inkling-2-mini 会在 message.reasoning_content 中单独输出思考过程，但其 token 仍计入
+// max_tokens；抬高 max_tokens 下限避免思考耗尽配额导致译文截断。reasoning_effort 只支持
+// OpenAI 扁平字段（不能写 reasoning:{effort}），且严禁携带 DeepSeek 的 thinking 字段
+//（NVIDIA 网关对 thinking 字段直接返回 422 content safety screening）。
+function toNvidiaRequestBody(body: Record<string, unknown>, stream: boolean): string {
+  return JSON.stringify({
+    ...body,
+    max_tokens: Math.max(32000, typeof body.max_tokens === 'number' ? body.max_tokens : 0),
+    response_format: { type: 'json_object' },
+    reasoning_effort: 'low',
+    stream,
+  });
+}
 
 function buildHeaders(): Record<string, string> {
   return {
@@ -110,7 +125,7 @@ export class NvidiaTranslationService implements TranslationService {
     const blocks = JSON.parse(jsonContent);
 
     const body = buildTranslationBody(blocks, sourceLang, targetLang, glossary, this.model, this.style, this.translationMode);
-    const raw = await callApi(JSON.stringify({ ...body }));
+    const raw = await callApi(toNvidiaRequestBody(body, false));
 
     // 简单的 unchanged 检测
     try {
@@ -139,24 +154,24 @@ export class NvidiaTranslationService implements TranslationService {
   ): AsyncGenerator<string, string, unknown> {
     const blocks = JSON.parse(jsonContent);
 
-    const body = buildTranslationBody(blocks, sourceLang, targetLang, glossary, this.model, this.style);
+    const body = buildTranslationBody(blocks, sourceLang, targetLang, glossary, this.model, this.style, this.translationMode);
 
-    // 60s 超时
+    // 180s 超时（推理模型首 token 较慢）
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
+    const timeout = setTimeout(() => controller.abort(), 180_000);
 
     let response: Response;
     try {
       response = await fetch(API_URL, {
         method: 'POST',
         headers: buildHeaders(),
-        body: JSON.stringify({ ...body, stream: true, reasoning: { effort: 'none' } }),
+        body: toNvidiaRequestBody(body, true),
         signal: controller.signal,
       });
     } catch (err) {
       clearTimeout(timeout);
       if (err instanceof DOMException && err.name === 'AbortError') {
-        throw new Error('NVIDIA stream timeout (60s)');
+        throw new Error('NVIDIA stream timeout (180s)');
       }
       throw err;
     }
