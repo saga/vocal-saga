@@ -20,7 +20,7 @@ npm run deploy
 
 ## Endpoints
 
-The Cloud API also exposes `POST /api/v1/chat/completions` for authenticated remote-model conversations. The browser extension's remote chat uses this endpoint; local Workbuddy/OpenCode chat is handled separately by `literature-service`. Both endpoints preserve the extension's approval-mediated browser-tool round trip as ordinary OpenAI-compatible chat messages: an assistant message containing the `agent_tool_call` JSON, followed by a user message containing `untrusted_extension_tool_result`. The server only forwards these messages to the selected model; it never executes browser tools or receives browser credentials.
+The Cloud API also exposes `POST /api/v1/chat/completions` for authenticated remote-model conversations. The browser extension's remote chat uses this endpoint; local Workbuddy chat is handled separately by `literature-service`. Both endpoints preserve the extension's approval-mediated browser-tool round trip as ordinary OpenAI-compatible chat messages: an assistant message containing the `agent_tool_call` JSON, followed by a user message containing `untrusted_extension_tool_result`. The server only forwards these messages to the selected model; it never executes browser tools or receives browser credentials.
 
 
 | Path | 说明 |
@@ -64,7 +64,7 @@ C4Context
     System(cloud, "Vocal Saga Cloud API", "Hono on Cloudflare Workers; remote web translation and LLM proxy")
     System(local, "Literature Service", "Optional loopback-only Express service on the user's Mac")
     System_Ext(remoteModels, "Remote LLM Providers", "DeepSeek, OpenRouter, NVIDIA and other configured providers")
-    System_Ext(localRuntime, "Local model runtime", "Workbuddy/CodeBuddy SDK or OpenCode CLI")
+    System_Ext(localRuntime, "Local model runtime", "Workbuddy/CodeBuddy SDK")
     Rel(reader, extension, "Uses")
     Rel(extension, cloud, "HTTPS; remote translation mode")
     Rel(extension, local, "HTTP on 127.0.0.1; Local Agent mode only")
@@ -88,7 +88,7 @@ C4Container
     }
     System_Ext(extension, "fanyi-extension", "WXT browser extension")
     System_Ext(remoteModels, "Remote model providers", "HTTP APIs")
-    System_Ext(localRuntime, "Workbuddy/CodeBuddy or OpenCode", "Local SDK / CLI runtime")
+    System_Ext(localRuntime, "Workbuddy/CodeBuddy", "Local SDK / CLI runtime")
     Rel(extension, worker, "HTTPS requests")
     Rel(extension, localApi, "Loopback HTTP when Local Agent is enabled")
     Rel(worker, kv, "Read/write cache")
@@ -187,7 +187,7 @@ npm run typecheck     # 类型检查
 
 ## Literature Service（macOS）
 
-除部署到 Cloudflare Workers 的远程翻译 API 外，仓库还提供一个独立的本机 Express + TypeScript Provider，供 `saga/fanyi-extension` 将请求转交给本机 Workbuddy/CodeBuddy SDK 或 OpenCode CLI。服务使用 SQLite 记录请求历史，与 Cloudflare Worker 部署解耦。
+除部署到 Cloudflare Workers 的远程翻译 API 外，仓库还提供一个独立的本机 Express + TypeScript Provider，供 `saga/fanyi-extension` 将请求转交给本机 Workbuddy/CodeBuddy SDK。服务使用 SQLite 记录请求历史，与 Cloudflare Worker 部署解耦。
 
 启动步骤：进入 `literature-service`，运行 `npm install` 和 `npm start` 即可；`.env` 是可选的，只有需要覆盖运行时默认设置时才复制 `.env.example`。`LOCAL_AGENT_TOKEN` 可留空；服务仅监听 loopback，并拒绝普通网页来源。如需额外客户端校验，可设置随机 Token 并在扩展中填写相同值。
 
