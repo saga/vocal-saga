@@ -153,7 +153,7 @@ vocal-saga 是一个运行在 Cloudflare Workers 上的翻译代理服务，提�
 │         ▼                                                │
 │  ┌─────────────────────────────────────┐                 │
 │  │ Bindings                            │                 │
-│  │  • DB999 (D1 SQLite) — 翻译历史      │                 │
+│  │  • swdb997 (D1 SQLite) — 翻译历史    │                 │
 │  │  • VOCAL_SAGA_KV (KV) — 术语表缓存   │                 │
 │  │  • ASSETS — 静态资源                  │                 │
 │  │  • Secrets — API keys               │                 │
@@ -621,6 +621,10 @@ main = "src/worker.ts"
 
 [[kv_namespaces]]
 binding = "VOCAL_SAGA_KV"
+
+[[d1_databases]]
+binding = "swdb997"
+database_name = "swdb997"
 
 [[d1_databases]]
 binding = "DB999"

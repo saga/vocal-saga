@@ -6,6 +6,7 @@ import {
   ensurePageTranslationSchema,
   createD1FailoverDatabase,
   readPageTranslationCandidates,
+  getD1Databases,
 } from '../lib/translate/pageStore';
 
 interface FakeDb {
@@ -133,6 +134,26 @@ describe('savePageTranslation', () => {
     const db = createFakeDb([new Error('D1_ERROR: table translations has no column named content_hash')]);
     await expect(savePageTranslation(db, baseRow, { sleep })).rejects.toThrow('content_hash');
     expect(db.runs).toHaveLength(0);
+  });
+
+  it('默认主库 swdb997、旧库 SW998 / DB999 同时存在时，仅写入默认主库', async () => {
+    const primary = createFakeDb([undefined]);
+    const legacyPrimary = createFakeDb([undefined]);
+    const legacyFallback = createFakeDb([undefined]);
+    await savePageTranslation([primary, legacyPrimary, legacyFallback], baseRow, { sleep });
+    expect(primary.runs).toHaveLength(1);
+    expect(legacyPrimary.runs).toHaveLength(0);
+    expect(legacyFallback.runs).toHaveLength(0);
+  });
+
+  it('默认主库与 SW998 都失败后写入 DB999', async () => {
+    const primary = createFakeDb([new Error('D1_ERROR: table translations has no column named content_hash')]);
+    const legacyPrimary = createFakeDb([new Error('D1_ERROR: table translations has no column named content_hash')]);
+    const legacyFallback = createFakeDb([undefined]);
+    await savePageTranslation([primary, legacyPrimary, legacyFallback], baseRow, { sleep });
+    expect(primary.runs).toHaveLength(0);
+    expect(legacyPrimary.runs).toHaveLength(0);
+    expect(legacyFallback.runs).toHaveLength(1);
   });
 
   it('主库 SW998 写入成功时不触碰备用库 DB999', async () => {
@@ -329,5 +350,22 @@ describe('createD1FailoverDatabase — 读哪库就写哪库', () => {
     await db.prepare('UPDATE translations SET html = ? WHERE id = ?').bind('new', 1).run();
     expect(log).toContain('SW998:run');
     expect(log).not.toContain('DB999:run');
+  });
+});
+
+describe('getD1Databases — 绑定优先级', () => {
+  it('按 swdb997 → SW998 → DB999 排序', () => {
+    const swdb997 = { name: 'swdb997' };
+    const sw998 = { name: 'SW998' };
+    const db999 = { name: 'DB999' };
+    expect(getD1Databases({ DB999: db999, SW998: sw998, swdb997 })).toEqual([swdb997, sw998, db999]);
+  });
+
+  it('只绑定旧库时保持原有行为', () => {
+    const sw998 = { name: 'SW998' };
+    const db999 = { name: 'DB999' };
+    expect(getD1Databases({ SW998: sw998, DB999: db999 })).toEqual([sw998, db999]);
+    expect(getD1Databases({ DB999: db999 })).toEqual([db999]);
+    expect(getD1Databases({})).toEqual([]);
   });
 });

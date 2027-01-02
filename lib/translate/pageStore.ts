@@ -244,9 +244,12 @@ export async function ensurePageTranslationSchema(db: any): Promise<void> {
  * UPSERT 本身幂等，重复写入只会刷新 created_at，因此重试是安全的。
  */
 
-/** SW998 (swdb998) 为主库，DB999 为备用库。 */
+/**
+ * D1 库按优先级排列：swdb997（默认主库）→ SW998（swdb998）→ DB999（vocal-saga）。
+ * 仍支持只绑定旧库的部署环境，缺失的绑定会被忽略。
+ */
 export function getD1Databases(env: any): any[] {
-  const candidates = [env?.SW998, env?.DB999].filter(Boolean);
+  const candidates = [env?.swdb997, env?.SW998, env?.DB999].filter(Boolean);
   return candidates.filter((db, index) => candidates.indexOf(db) === index);
 }
 
@@ -386,7 +389,7 @@ export async function savePageTranslation(
   let lastError: unknown;
   let globalAttempt = 0;
 
-  // 主库先完成全部暂时性重试；最终失败后才进入备用库。
+  // 按优先级逐个库尝试：每个库先完成全部暂时性重试，最终失败后才进入下一个库。
   for (let databaseIndex = 0; databaseIndex < databases.length; databaseIndex++) {
     const currentDb = databases[databaseIndex];
     for (let attempt = 0; attempt <= retries; attempt++) {
