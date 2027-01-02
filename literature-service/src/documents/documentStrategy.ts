@@ -16,6 +16,16 @@ const configuredSourceLimitMb = Number.parseInt(process.env.LOCAL_AGENT_MAX_DOCU
 export const MAX_DOCUMENT_SOURCE_BYTES =
   (Number.isFinite(configuredSourceLimitMb) && configuredSourceLimitMb >= 20 ? configuredSourceLimitMb : 512) * 1024 * 1024;
 
+/** 环境变量里的原始配置值，可能缺失或非法，需与下限一起校验后才使用。 */
+const configuredSegmentLimit = Number.parseInt(process.env.LOCAL_AGENT_MAX_DOCUMENT_SEGMENTS || '500000', 10);
+/**
+ * 单份文档允许的片段条数上限，由 `LOCAL_AGENT_MAX_DOCUMENT_SEGMENTS` 配置（默认 500,000）。
+ * 合集类书籍按段落切分很容易超过 100,000 段，这个上限是防止畸形文件无限膨胀的安全边界，
+ * 不是正常篇幅的容量限制；低于 100,000 的配置视为误填并回落默认值。
+ */
+export const MAX_DOCUMENT_SEGMENTS =
+  Number.isFinite(configuredSegmentLimit) && configuredSegmentLimit >= 100_000 ? configuredSegmentLimit : 500_000;
+
 /**
  * 一次翻译运行的状态。
  *

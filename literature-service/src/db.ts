@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   DATA_DIR, DATABASE_PATH, WORK_DIR, MAX_HISTORY_ROWS, STORE_CONTENT,
 } from './config.ts';
+import { MAX_DOCUMENT_SEGMENTS } from './documents/documentStrategy.ts';
 
 /** 通用接口历史库的连接。`initDb` 之前为 undefined；依赖它的函数都假设启动阶段已初始化。 */
 export let db: DatabaseSync | undefined;
@@ -89,10 +90,10 @@ export function setTranslationCache(cacheKey: string, value: unknown, ttlMs: num
 
 /**
  * 将外部传入的 segment 数组归一化为标准结构：校验 id/text 类型，截断字段长度，page 非数字转 null。
- * 最多 100000 项；非法项被过滤掉，不抛错。
+ * 最多 MAX_DOCUMENT_SEGMENTS 项；非法项被过滤掉，不抛错。
  */
 export function normalizeDocumentSegments(input: unknown) {
-  if (!Array.isArray(input) || input.length > 100000) throw Object.assign(new Error('segments 必须是数组，最多 100000 项'), { status: 400 });
+  if (!Array.isArray(input) || input.length > MAX_DOCUMENT_SEGMENTS) throw Object.assign(new Error('segments 必须是数组，最多 ' + MAX_DOCUMENT_SEGMENTS + ' 项'), { status: 400 });
   return input.flatMap((raw: any) => {
     if (!raw || typeof raw.id !== 'string' || !raw.id || typeof raw.text !== 'string') return [];
     return [{

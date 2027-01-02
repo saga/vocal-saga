@@ -20,6 +20,8 @@ import { initDatabase, setTranslationCache, getTranslationCache, saveDocumentSes
 import { DocumentProjectStore, getDocumentProjectStore } from '../src/documents/projectStore.ts';
 import { createDisconnectAbortSignal } from '../src/middleware.ts';
 import { parseDocumentFile } from '../src/documents/ingest.ts';
+import { MAX_DOCUMENT_SEGMENTS } from '../src/documents/documentStrategy.ts';
+import { validateSegments } from '../src/documents/documentStoreUtils.ts';
 import { emptyTranslationContextDelta } from '../src/documents/translationContextDelta.ts';
 import { runAbortControllers } from '../src/documents/translationRun.ts';
 import {
@@ -503,6 +505,31 @@ test('EPUB 内部链接含裸 % 编码时返回 400 而非未捕获 URIError(500
   );
 });
 
+
+test('EPUB 段落数超过 100,000 时按放宽后的片段上限正常解析', async () => {
+  const paragraphCount = 100_050;
+  const body = '<p>aa</p>'.repeat(paragraphCount);
+  const container = `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`;
+  const opf = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata><dc:title>Omnibus</dc:title></metadata><manifest><item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="ch1"/></spine></package>`;
+  const zip = buildZipBuffer([
+    { name: 'META-INF/container.xml', data: Buffer.from(container) },
+    { name: 'OEBPS/content.opf', data: Buffer.from(opf) },
+    { name: 'OEBPS/ch1.xhtml', data: Buffer.from(`<html><body>${body}</body></html>`) },
+  ]);
+  const parsed = await parseDocumentFile('omnibus.epub', zip);
+  assert.equal(parsed.format, 'epub');
+  assert.ok(parsed.segments.length >= paragraphCount, '导入结果不能被旧的 100,000 段上限截断');
+  assert.equal(new Set(parsed.segments.map((segment) => segment.id)).size, parsed.segments.length);
+});
+
+test('片段上限可接受超过 100,000 段，并在超过安全上限时拒绝', () => {
+  const segments = Array.from({ length: 100_050 }, (_, index) => ({
+    id: 's' + index, text: 'aa', kind: 'paragraph', contextPath: '正文',
+  }));
+  assert.equal(validateSegments(segments).length, 100_050);
+  const oversized = new Array(MAX_DOCUMENT_SEGMENTS + 1).fill(null);
+  assert.throws(() => validateSegments(oversized), (error) => error.status === 400 && /片段|segments/.test(error.message));
+});
 
 test('日志文件超过上限时滚动到 .1 且只保留一份滚动备份，磁盘占用有界', async () => {
   const { rotateLogFileIfNeeded } = await import('../src/log.ts');

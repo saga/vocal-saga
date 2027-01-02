@@ -5,12 +5,11 @@
 import { spawn } from 'node:child_process';
 import { inflateRawSync } from 'node:zlib';
 import path from 'node:path';
-import { MAX_DOCUMENT_SOURCE_BYTES, type DocumentFormat, type ProjectSegment } from './documentStrategy.ts';
+import { MAX_DOCUMENT_SEGMENTS, MAX_DOCUMENT_SOURCE_BYTES, type DocumentFormat, type ProjectSegment } from './documentStrategy.ts';
 
 const configuredExpandedLimitMb = Number.parseInt(process.env.LOCAL_AGENT_MAX_DOCUMENT_EXPANDED_MB || '1024', 10);
 const MAX_EXPANDED_BYTES =
   (Number.isFinite(configuredExpandedLimitMb) && configuredExpandedLimitMb >= 80 ? configuredExpandedLimitMb : 1024) * 1024 * 1024;
-const MAX_SEGMENTS = 100_000;
 const PDF_EXTRACTION_TIMEOUT_MS = Math.max(20_000, Number.parseInt(process.env.LOCAL_AGENT_PDF_TIMEOUT_MS || '180000', 10) || 180_000);
 
 /** ZIP 中央目录里的一条记录。name 为归一化后的 posix 路径，localOffset 指向本地文件头。 */
@@ -308,8 +307,8 @@ function segmentsFromBlocks(
         ...(sourcePath ? { path: sourcePath } : {}),
       });
     });
-    if (result.length + startOrdinal > MAX_SEGMENTS) {
-      fail('文档片段超过 ' + MAX_SEGMENTS + ' 项上限；可调整服务端解析策略后重新导入。', 413);
+    if (result.length + startOrdinal > MAX_DOCUMENT_SEGMENTS) {
+      fail('文档片段超过 ' + MAX_DOCUMENT_SEGMENTS + ' 项上限；可调整 LOCAL_AGENT_MAX_DOCUMENT_SEGMENTS 后重新导入。', 413);
     }
   }
   return result;
@@ -461,7 +460,7 @@ function parseEpub(bytes: Buffer, fileName: string): ProjectSegment[] {
         });
         localIndex++;
       });
-      if (segments.length > MAX_SEGMENTS) fail('EPUB 正文片段超过 ' + MAX_SEGMENTS + ' 项上限；请调整服务端解析策略或拆分文档。', 413);
+      if (segments.length > MAX_DOCUMENT_SEGMENTS) fail('EPUB 正文片段超过 ' + MAX_DOCUMENT_SEGMENTS + ' 项上限；可调整 LOCAL_AGENT_MAX_DOCUMENT_SEGMENTS 或拆分文档。', 413);
     }
   }
   if (!segments.length) fail('EPUB spine 中没有可提取的 XHTML 正文。', 415);

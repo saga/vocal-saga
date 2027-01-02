@@ -266,7 +266,7 @@ Local Agent 的 Workbuddy 翻译请求（包括旧式文本/结构化请求与 p
 - `POST /api/documents/session/summary`：只返回恢复卡片所需的标题、格式与更新时间，不传回项目正文。Local Agent 模式下该 reader-session 是服务端保存的轻量项目引用，不是扩展 IndexedDB 的备份副本。
 - Local Agent 阅读器由扩展负责文件选择和 UI；EPUB/PDF 原始文件通过 `POST /api/documents/projects/import-file` 上传，由服务端解析、分段和持久化。扩展只读取分页内容，不保存第二份全书解析结果。非 Local Agent 兼容路径仍可使用浏览器解析器。
 
-这些端点只供 loopback 本机扩展使用，沿用同一可选 Token 校验。缓存值、reader-session 与请求历史是独立数据表；`LOCAL_AGENT_STORE_CONTENT=false` 只控制请求历史是否记录完整 prompt/响应，不会关闭项目数据库或 reader-session。旧版 reader-session payload 曾受序列化 JSON 5 MiB 限制；新格式只保存项目引用和轻量 UI 状态，不包含整本书内容。当前原始 source-file 二进制上传上限默认为 512 MiB（`LOCAL_AGENT_MAX_DOCUMENT_SOURCE_MB`），ZIP 展开上限默认为 1,024 MiB（`LOCAL_AGENT_MAX_DOCUMENT_EXPANDED_MB`），文档片段上限为 100,000，`/api/documents/*` 的 JSON 请求体上限为 100 MiB，其他 Local Agent JSON API 为 24 MiB。清空翻译缓存不会删除文档项目或 reader-session。清除项目内容应使用项目管理 API/界面；停止服务后删除整个 SQLite 数据库文件会删除所有本机持久化数据。
+这些端点只供 loopback 本机扩展使用，沿用同一可选 Token 校验。缓存值、reader-session 与请求历史是独立数据表；`LOCAL_AGENT_STORE_CONTENT=false` 只控制请求历史是否记录完整 prompt/响应，不会关闭项目数据库或 reader-session。旧版 reader-session payload 曾受序列化 JSON 5 MiB 限制；新格式只保存项目引用和轻量 UI 状态，不包含整本书内容。当前原始 source-file 二进制上传上限默认为 512 MiB（`LOCAL_AGENT_MAX_DOCUMENT_SOURCE_MB`），ZIP 展开上限默认为 1,024 MiB（`LOCAL_AGENT_MAX_DOCUMENT_EXPANDED_MB`），文档片段上限默认为 500,000（`LOCAL_AGENT_MAX_DOCUMENT_SEGMENTS`），`/api/documents/*` 的 JSON 请求体上限为 100 MiB，其他 Local Agent JSON API 为 24 MiB。清空翻译缓存不会删除文档项目或 reader-session。清除项目内容应使用项目管理 API/界面；停止服务后删除整个 SQLite 数据库文件会删除所有本机持久化数据。
 
 ## PDF/EPUB 的 CodeBuddy Session 策略
 
@@ -299,7 +299,7 @@ The ordinary /v1/chat/completions endpoint remains the single-call provider inte
 
 ### Service-side original-file import and Context Graph
 
-The local service parses original documents directly; Local Agent document import does not persist a browser-side copy of the parsed document. The importer accepts EPUB, DOCX, text-layer PDF, TXT, Markdown and HTML. It caps uploaded source files at 512 MiB by default (`LOCAL_AGENT_MAX_DOCUMENT_SOURCE_MB`), expanded ZIP content at 1,024 MiB by default (`LOCAL_AGENT_MAX_DOCUMENT_EXPANDED_MB`) and normalized input at 100,000 segments. These are service-side safety ceilings; format parsers may impose additional structural validation. EPUB/DOCX ZIP entries are read in memory without extracting archive paths to disk. Encrypted and ZIP64 archives are rejected rather than silently producing incomplete text.
+The local service parses original documents directly; Local Agent document import does not persist a browser-side copy of the parsed document. The importer accepts EPUB, DOCX, text-layer PDF, TXT, Markdown and HTML. It caps uploaded source files at 512 MiB by default (`LOCAL_AGENT_MAX_DOCUMENT_SOURCE_MB`), expanded ZIP content at 1,024 MiB by default (`LOCAL_AGENT_MAX_DOCUMENT_EXPANDED_MB`) and normalized input at 500,000 segments by default (`LOCAL_AGENT_MAX_DOCUMENT_SEGMENTS`). These are service-side safety ceilings; format parsers may impose additional structural validation. EPUB/DOCX ZIP entries are read in memory without extracting archive paths to disk. Encrypted and ZIP64 archives are rejected rather than silently producing incomplete text.
 
 For PDFs, the importer uses Poppler's `pdftotext` command in text-only mode. Install it on macOS with `brew install poppler`. There is no OCR path. A PDF without a usable text layer returns an explicit error.
 

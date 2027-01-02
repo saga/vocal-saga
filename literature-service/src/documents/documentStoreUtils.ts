@@ -5,6 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { DocumentFormat, ProjectSegment } from './documentStrategy.ts';
+import { MAX_DOCUMENT_SEGMENTS } from './documentStrategy.ts';
 
 /**
  * 面向用户的「有片段未完成」提示文案。
@@ -57,8 +58,8 @@ export function normalizeFormat(value: string): DocumentFormat {
  * - 全部被过滤掉时也报错，因为「零个片段」通常意味着上游解析失败，继续落库只会留下空项目。
  */
 export function validateSegments(input: unknown): ProjectSegment[] {
-  if (!Array.isArray(input) || input.length < 1 || input.length > 100_000) {
-    throw Object.assign(new Error('segments 必须是 1-100000 个片段的数组'), { status: 400 });
+  if (!Array.isArray(input) || input.length < 1 || input.length > MAX_DOCUMENT_SEGMENTS) {
+    throw Object.assign(new Error('segments 必须是 1-' + MAX_DOCUMENT_SEGMENTS + ' 个片段的数组'), { status: 400 });
   }
   const seen = new Set<string>();
   const result: ProjectSegment[] = [];
